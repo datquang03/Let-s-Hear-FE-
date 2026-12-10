@@ -1,0 +1,23 @@
+.page-transition__content {
+  min-height: 100vh;
+}
+
+.page-transition__curtain {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  visibility: hidden;
+  background:
+    radial-gradient(ellipse at 82% 18%, rgba(168, 153, 255, 0.7), transparent 38%),
+    linear-gradient(125deg, #1a1240, #3d2bff 62%, #6b5ac6);
+  pointer-events: none;
+  transform: scaleY(0);
+  transform-origin: top;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-transition__curtain {
+    display: none;
+  }
+}

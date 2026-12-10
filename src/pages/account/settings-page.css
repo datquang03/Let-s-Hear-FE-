@@ -1,0 +1,280 @@
+.settings-security-card {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(24px, 5vw, 42px);
+  border: 1px solid rgba(26, 18, 64, 0.08);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(168, 153, 255, 0.16), transparent 34%),
+    rgba(255, 255, 255, 0.84);
+  box-shadow: 0 28px 80px rgba(26, 18, 64, 0.1);
+  backdrop-filter: blur(18px);
+}
+
+.settings-security-card__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.settings-security-card__icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(61, 43, 255, 0.1);
+  border-radius: 15px;
+  background: linear-gradient(145deg, #f3f0ff, #eae6ff);
+  box-shadow: 0 8px 20px rgba(61, 43, 255, 0.09);
+  color: #5140bc;
+}
+
+.settings-security-card__eyebrow {
+  color: #6b5ac6;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: 0.15em;
+}
+
+.settings-security-card__heading h2 {
+  margin-top: 5px;
+  color: #1a1240;
+  font-size: clamp(21px, 3vw, 26px);
+  font-weight: 830;
+  letter-spacing: -0.045em;
+}
+
+.settings-security-card__heading p {
+  margin-top: 6px;
+  color: #77718d;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.settings-password-form__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.settings-password-field {
+  display: grid;
+  min-width: 0;
+  gap: 9px;
+}
+
+.settings-password-field:first-child {
+  grid-column: 1 / -1;
+}
+
+.settings-password-field__label {
+  color: #393251;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.settings-password-field__control {
+  display: flex;
+  height: 50px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  border: 1px solid rgba(26, 18, 64, 0.11);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.9);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background 180ms ease;
+}
+
+.settings-password-field__control:focus-within {
+  border-color: rgba(61, 43, 255, 0.56);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(61, 43, 255, 0.08);
+}
+
+.settings-password-field__icon {
+  flex: 0 0 auto;
+  color: #817c93;
+}
+
+.settings-password-field__control input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #1a1240;
+  font: inherit;
+  font-size: 13px;
+}
+
+.settings-password-field__control input::placeholder {
+  color: #aaa5b7;
+}
+
+.settings-password-field__toggle {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #817c93;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.settings-password-field__toggle:hover {
+  background: #f0edff;
+  color: #5140bc;
+}
+
+.settings-password-field__toggle:focus-visible {
+  outline: 2px solid #6b5ac6;
+  outline-offset: 2px;
+}
+
+.settings-password-form__guidance {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 23px;
+  padding: 13px 15px;
+  border: 1px solid rgba(61, 43, 255, 0.09);
+  border-radius: 13px;
+  background: rgba(240, 237, 255, 0.62);
+  color: #6656bb;
+}
+
+.settings-password-form__guidance svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.settings-password-form__guidance p {
+  color: #6d6685;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.settings-password-form__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 25px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(26, 18, 64, 0.07);
+}
+
+.settings-password-form__footer > span {
+  color: #817c93;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.settings-password-form__submit {
+  display: inline-flex;
+  min-height: 47px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 19px;
+  border: 0;
+  border-radius: 13px;
+  background: linear-gradient(110deg, #3d2bff, #604dff);
+  box-shadow: 0 9px 22px rgba(61, 43, 255, 0.2);
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 780;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    opacity 180ms ease;
+}
+
+.settings-password-form__submit:not(:disabled):hover {
+  box-shadow: 0 12px 28px rgba(61, 43, 255, 0.3);
+  transform: translateY(-2px);
+}
+
+.settings-password-form__submit:disabled {
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+.settings-password-form__submit:focus-visible {
+  outline: 3px solid rgba(255, 210, 63, 0.9);
+  outline-offset: 3px;
+}
+
+.settings-password-form__spinner,
+.settings-loading svg {
+  animation: settings-spin 800ms linear infinite;
+}
+
+.settings-loading {
+  display: flex;
+  min-height: 190px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid rgba(26, 18, 64, 0.08);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.76);
+  color: #6b5ac6;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+@keyframes settings-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .settings-password-form__fields {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+
+  .settings-password-field:first-child {
+    grid-column: auto;
+  }
+
+  .settings-password-form__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .settings-password-form__submit {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-password-field__control,
+  .settings-password-field__toggle,
+  .settings-password-form__submit {
+    transition-duration: 0.01ms;
+  }
+
+  .settings-password-form__spinner,
+  .settings-loading svg {
+    animation-duration: 0.01ms;
+  }
+}

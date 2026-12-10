@@ -1,0 +1,233 @@
+.account-page {
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  overflow: hidden;
+  place-items: center;
+  padding: 132px 5vw 72px;
+  background:
+    radial-gradient(ellipse at 86% 16%, rgba(168, 153, 255, 0.26), transparent 34%),
+    #f2eeff;
+  color: #1a1240;
+}
+
+.account-page__glow {
+  position: absolute;
+  top: 20%;
+  left: -10rem;
+  width: 25rem;
+  height: 25rem;
+  border-radius: 50%;
+  background: rgba(255, 210, 63, 0.13);
+  filter: blur(80px);
+  pointer-events: none;
+}
+
+.account-page__content {
+  position: relative;
+  width: min(100%, 880px);
+}
+
+.account-page__heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  margin-bottom: 34px;
+}
+
+.account-page__icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgba(61, 43, 255, 0.13);
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.74);
+  box-shadow: 0 10px 24px rgba(61, 43, 255, 0.1);
+  color: #3d2bff;
+}
+
+.account-page__heading p,
+.account-card__eyebrow {
+  color: #6b5ac6;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.account-page__heading h1 {
+  margin-top: 5px;
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+}
+
+.account-page__heading > div > span {
+  display: block;
+  margin-top: 10px;
+  color: #77718d;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.account-card {
+  border: 1px solid rgba(26, 18, 64, 0.08);
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 24px 70px rgba(26, 18, 64, 0.08);
+  backdrop-filter: blur(18px);
+}
+
+.account-profile {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  padding: clamp(22px, 5vw, 42px);
+}
+
+.account-profile__avatar {
+  display: grid;
+  width: 104px;
+  height: 104px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  place-items: center;
+  border: 4px solid white;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3d2bff, #a899ff);
+  box-shadow: 0 12px 30px rgba(61, 43, 255, 0.2);
+  color: white;
+  font-size: 38px;
+  font-weight: 850;
+}
+
+.account-profile__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.account-profile__info h2 {
+  margin-top: 9px;
+  color: #1a1240;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.account-profile__info > p {
+  margin-top: 3px;
+  color: #77718d;
+  font-size: 14px;
+}
+
+.account-profile__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.account-profile__status span {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #f0edff;
+  color: #5140bc;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.account-profile__status span:first-child svg {
+  color: #229b72;
+}
+
+.account-empty {
+  display: grid;
+  justify-items: center;
+  padding: clamp(32px, 7vw, 68px) 24px;
+  text-align: center;
+}
+
+.account-empty__icon {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 20px;
+  place-items: center;
+  border-radius: 21px;
+  background: #f0edff;
+  color: #3d2bff;
+}
+
+.account-empty h2 {
+  max-width: 560px;
+  margin-top: 11px;
+  font-size: clamp(20px, 3.2vw, 27px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.account-empty p {
+  max-width: 480px;
+  margin-top: 10px;
+  color: #77718d;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.account-empty a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 23px;
+  color: #3d2bff;
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+@media (max-width: 560px) {
+  .account-page {
+    padding-top: 112px;
+  }
+
+  .account-page__heading {
+    gap: 13px;
+  }
+
+  .account-page__icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+  }
+
+  .account-profile {
+    align-items: flex-start;
+    gap: 17px;
+  }
+
+  .account-profile__avatar {
+    width: 68px;
+    height: 68px;
+    font-size: 27px;
+  }
+
+  .account-profile__info h2 {
+    font-size: 22px;
+  }
+
+  .account-profile__info > p {
+    font-size: 12px;
+    word-break: break-word;
+  }
+
+  .account-profile__status {
+    margin-left: -85px;
+  }
+}

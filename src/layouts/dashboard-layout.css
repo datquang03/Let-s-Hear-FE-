@@ -1,0 +1,43 @@
+.site-nav--compact { padding-inline: clamp(16px, 3vw, 44px); background: #fffdf9e8; }
+.site-nav--compact .site-brand { display: grid; width: 43px; aspect-ratio: 1; place-items: center; border: 1px solid #e8dbfc; border-radius: 13px; background: #f2eaff; }
+.site-nav--compact .site-account__identity { display: none; }
+.site-nav--compact .site-account summary { gap: 6px; padding: 3px; }
+.site-nav--compact .site-nav__actions > .site-auth-links { display: flex; }
+
+.dashboard-layout {
+  --dashboard-nav: 72px;
+  display: grid;
+  min-height: 100svh;
+  grid-template-columns: minmax(205px, 245px) minmax(0, 1fr);
+  padding-top: var(--dashboard-nav);
+  background: radial-gradient(ellipse at 100% 8%, #eee1ff, transparent 42%), #f8f5ff;
+  color: #221737;
+}
+.dashboard-sidebar {
+  position: sticky;
+  top: var(--dashboard-nav);
+  align-self: start;
+  min-height: calc(100svh - var(--dashboard-nav));
+  padding: 25px 13px;
+  border-right: 1px solid #e8def6;
+  background: #fffdfc;
+}
+.dashboard-sidebar__toggle { display: none; }
+.dashboard-sidebar__menu { display: grid; gap: 7px; }
+.dashboard-sidebar__menu > span { margin: 12px 10px 3px; color: #635377; font-size: .72rem; font-weight: 800; letter-spacing: .11em; }
+.dashboard-sidebar__menu a { display: flex; align-items: center; gap: 10px; min-height: 45px; padding: 8px 10px; border: 1px solid transparent; border-radius: 12px; color: #48365e; font-weight: 720; font-size: .9rem; text-decoration: none; }
+.dashboard-sidebar__menu a:is(:hover, [aria-current="page"]) { border-color: #e1d1f8; background: #f0e7ff; color: #43258a; }
+.dashboard-sidebar__menu a svg { flex: 0 0 auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-sidebar__menu a, .site-nav--compact .site-brand { transition: background-color .22s ease, border-color .22s ease, color .22s ease; }
+  .site-nav--compact .site-brand:hover { background-color: #e9dafa; }
+}
+@media (max-width: 760px) {
+  .dashboard-layout { --dashboard-nav: 64px; grid-template-columns: minmax(0, 1fr); }
+  .dashboard-sidebar { position: relative; top: auto; min-height: 0; padding: 8px 14px; border-right: 0; border-bottom: 1px solid #e8def6; }
+  .dashboard-sidebar__toggle { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 8px; padding: 8px; border: 0; background: transparent; color: #43258a; font-weight: 760; cursor: pointer; }
+  .dashboard-sidebar__toggle svg:last-child { margin-left: auto; }
+  .dashboard-sidebar:not(.is-open) .dashboard-sidebar__menu { display: none; }
+  .dashboard-sidebar.is-open .dashboard-sidebar__toggle svg:last-child { rotate: 180deg; }
+}

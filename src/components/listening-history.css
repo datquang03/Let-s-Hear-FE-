@@ -1,0 +1,74 @@
+.listening-history {
+  display: grid;
+  gap: clamp(9px, 1.5vw, 14px);
+  color: #20192c;
+}
+
+.listening-history li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  padding-right: 6px;
+  border-radius: 12px;
+  background: #fbfaff;
+}
+
+.listening-history li:focus-within { background: #eee7fa; }
+
+.listening-history__row {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 68px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  text-align: left;
+}
+
+button.listening-history__row { cursor: pointer; }
+.music-full .listening-history__row:focus-visible { outline: 2px solid #6843b4; outline-offset: -2px; }
+
+.listening-history__art {
+  position: relative;
+  display: grid;
+  width: clamp(46px, 7vw, 58px);
+  aspect-ratio: 1;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #e8ddff;
+  color: #6742ca;
+}
+
+.listening-history__art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.listening-history__art img[hidden] { display: none; }
+.listening-history__copy { display: grid; min-width: 0; gap: 2px; line-height: 1.2; }
+.listening-history__copy > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listening-history__title { font-size: clamp(.9rem, 2vw, 1rem); font-weight: 700; }
+.listening-history__details { color: #625b6d; font-size: .82rem; }
+.music-full__history p a { color: #e9ceff; text-decoration: underline; }
+.listening-history__message button { margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #e9dfff; color: #4824a3; cursor: pointer; }
+
+@media (hover: hover) {
+  .listening-history li:hover { background: #eee7fa; }
+  .listening-history__message button:hover { background: #ddccff; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .listening-history li {
+    transition: background-color .22s ease, box-shadow .22s ease, translate .22s cubic-bezier(.2, .75, .25, 1);
+  }
+  .listening-history__art { transition: scale .22s cubic-bezier(.2, .75, .25, 1); }
+  .listening-history__title { transition: color .22s ease; }
+  .listening-history__message button { transition: background-color .22s ease; }
+  .listening-history li:focus-within { box-shadow: 0 5px 14px #12091d26; }
+
+  @media (hover: hover) {
+    .listening-history li:hover { translate: 0 -2px; box-shadow: 0 5px 14px #12091d26; }
+    .listening-history li:hover .listening-history__art { scale: 1.04; }
+    .listening-history li:hover .listening-history__title { color: #4e2b85; }
+  }
+}
