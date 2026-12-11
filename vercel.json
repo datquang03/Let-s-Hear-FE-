@@ -7,6 +7,22 @@
       "destination": "https://letshearbe.vercel.app/api/:path*"
     },
     {
+      "source": "/uploads/artist-avatars/00c60f01-fa41-4ab5-9e73-9173f092d079.jpg",
+      "destination": "/artist-avatars/00c60f01-fa41-4ab5-9e73-9173f092d079.jpg"
+    },
+    {
+      "source": "/uploads/artist-avatars/458b60d9-b53d-485b-8a99-5730ed2bac88.webp",
+      "destination": "/artist-avatars/458b60d9-b53d-485b-8a99-5730ed2bac88.webp"
+    },
+    {
+      "source": "/uploads/artist-avatars/8d8a001b-dfa5-4007-8263-310ffab8f769.jpg",
+      "destination": "/artist-avatars/8d8a001b-dfa5-4007-8263-310ffab8f769.jpg"
+    },
+    {
+      "source": "/uploads/artist-avatars/f09d8610-4f1e-4e4f-993f-5d642cbbfd87.webp",
+      "destination": "/artist-avatars/f09d8610-4f1e-4e4f-993f-5d642cbbfd87.webp"
+    },
+    {
       "source": "/uploads/:path*",
       "destination": "https://letshearbe.vercel.app/uploads/:path*"
     },
