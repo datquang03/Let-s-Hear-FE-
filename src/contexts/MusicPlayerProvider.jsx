@@ -13,12 +13,24 @@ const selectAccountId = (state) => {
 const getAccountId = (store) => selectAccountId(store.getState());
 const FAVORITES_PAGE_SIZE = 100;
 
+function supportsAnonymousCapture(source) {
+  try {
+    const url = new URL(source);
+    return url.protocol === "https:" &&
+      url.hostname.endsWith(".public.blob.vercel-storage.com") &&
+      url.pathname.startsWith("/songs/");
+  } catch {
+    return false;
+  }
+}
+
 export default function MusicPlayerProvider({ children }) {
   const detail = useMatch("/songs/:songId");
   const navigate = useNavigate();
   const store = useStore();
   const accountId = useSelector(selectAccountId);
   const audio = useRef(null);
+  const getAudioElement = useCallback(() => audio.current, []);
   const queueRequest = useRef(null);
   const playbackVersion = useRef(0);
   const [song, setSong] = useState(null);
@@ -194,6 +206,15 @@ export default function MusicPlayerProvider({ children }) {
     if (listen.current) listen.current.sample = null;
   }
 
+  function retryWithoutCapture(player) {
+    if (!player.hasAttribute("crossorigin") || player.currentTime > 0 || !player.error) return false;
+    const source = player.src;
+    player.removeAttribute("crossorigin");
+    player.src = source;
+    void resume();
+    return true;
+  }
+
   async function resume() {
     const player = audio.current;
     const version = ++playbackVersion.current;
@@ -202,6 +223,7 @@ export default function MusicPlayerProvider({ children }) {
       await player.play();
     } catch (reason) {
       if (version === playbackVersion.current && reason.name !== "AbortError") {
+        if (retryWithoutCapture(player)) return;
         setPlaying(false);
         setError("Không thể phát bài hát. Vui lòng thử lại.");
       }
@@ -218,6 +240,8 @@ export default function MusicPlayerProvider({ children }) {
     setDuration(0);
     setPlaying(false);
     player.volume = volume;
+    if (supportsAnonymousCapture(source)) player.crossOrigin = "anonymous";
+    else player.removeAttribute("crossorigin");
     player.src = source;
     void resume();
   }
@@ -287,6 +311,26 @@ export default function MusicPlayerProvider({ children }) {
     });
   }
 
+  function playCollection(tracks, id) {
+    const playable = tracks.filter(({ audioFile }) => audioFile);
+    const track = playable.find((item) => item._id === id) ?? playable[0];
+    if (!track) return false;
+    queueRequest.current?.abort();
+    setQueue(playable);
+    if (track._id === song?._id) {
+      if (audio.current.paused) void toggle();
+    } else start(track);
+    return true;
+  }
+
+  function playFromQueue(id) {
+    const track = queue.find((item) => item._id === id);
+    if (!track?.audioFile) return false;
+    if (id === song?._id) toggle();
+    else start(track);
+    return true;
+  }
+
   function skip(direction) {
     const track = index >= 0 ? queue[index + direction] : null;
     if (!track) return;
@@ -312,7 +356,7 @@ export default function MusicPlayerProvider({ children }) {
   return (
     <MusicPlayerContext.Provider value={{
       song, queue, playing, repeat, shuffle, volume, muted, position, duration, error, hasPrevious, hasNext, listenStats,
-      playSong, toggle, skip, seek, changeVolume, close,
+      getAudioElement, playSong, playCollection, playFromQueue, toggle, skip, seek, changeVolume, close,
       favoriteChanges, isFavorite, updateFavorite,
       toggleRepeat: () => setRepeat((current) => !current),
       toggleShuffle,
@@ -359,7 +403,8 @@ export default function MusicPlayerProvider({ children }) {
           } else if (hasNext) skip(1);
         }}
         onError={(event) => {
-          if (!event.currentTarget.hasAttribute("src") || !event.currentTarget.error) return;
+          const player = event.currentTarget;
+          if (!player.hasAttribute("src") || !player.error || retryWithoutCapture(player)) return;
           setPlaying(false);
           setError("Không thể tải tệp âm thanh.");
         }}

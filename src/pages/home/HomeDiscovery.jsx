@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowUpRight, AudioLines, ChevronLeft, ChevronRight, Disc3 } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react";
 import AlbumCover from "../../components/AlbumCover";
 import ArtistAvatar from "../../components/ArtistAvatar";
 import CardCarousel from "../../components/CardCarousel";
@@ -11,7 +11,7 @@ import albumApi from "../../services/albumApi";
 import artistApi from "../../services/artistApi";
 import { getMediaUrl } from "../../utils/mediaUrl";
 import useSongRequest from "../songs/useSongRequest";
-import { MusicSpotlight } from "./DiscoveryMusic";
+import SoundGallery from "./SoundGallery";
 import HomeRecommendations from "./HomeRecommendations";
 import SoundtrackOfLife from "./SoundtrackOfLife";
 import "./home-discovery.css";
@@ -33,6 +33,7 @@ function AlbumShowcase() {
   const records = result.response?.data ?? [];
   const [index, setIndex] = useState(0);
   const touch = useRef(null);
+  const swipedAt = useRef(-Infinity);
   const current = Math.min(index, Math.max(0, records.length - 1));
   const artwork = getMediaUrl(records[current]?.coverImage);
   function shift(direction) { setIndex((current + direction + records.length) % records.length); }
@@ -53,20 +54,33 @@ function AlbumShowcase() {
           touch.current = null;
           if (!start || !end || records.length < 2) return;
           const delta = start.clientX - end.clientX;
-          if (Math.abs(delta) > 40 && Math.abs(delta) > Math.abs(start.clientY - end.clientY)) shift(Math.sign(delta));
+          if (Math.abs(delta) > 40 && Math.abs(delta) > Math.abs(start.clientY - end.clientY)) {
+            swipedAt.current = performance.now();
+            shift(Math.sign(delta));
+          }
         }}>
         {artwork && <img key={artwork} className="discovery-album-backdrop" alt="" src={artwork} loading="lazy"
           onError={(event) => { event.currentTarget.hidden = true; }} />}
         {records.map((record, i) => {
           const direct = i - current;
           const wrapped = direct > records.length / 2 ? direct - records.length : direct < -records.length / 2 ? direct + records.length : direct;
-          const position = records.length === 2 && direct ? 1 : wrapped;
-          return <button type="button" className="discovery-album" key={record._id} hidden={Math.abs(position) > 2}
-            aria-label={record.name} aria-pressed={i === current} onClick={() => setIndex(i)}
-            style={{ "--offset": position, "--depth": Math.abs(position), "--layer": 5 - Math.abs(position) }}>
-            {i === current && <span className="discovery-vinyl" aria-hidden="true" />}
-            <AlbumCover coverImage={record.coverImage} />
-          </button>;
+          const style = { "--offset": wrapped, "--depth": Math.abs(wrapped), "--layer": 5 - Math.abs(wrapped) };
+          function followsSwipe(event) {
+            return event.detail > 0 && performance.now() - swipedAt.current < 350;
+          }
+          return i === current
+            ? <Link className="discovery-album" key={record._id} to={`/albums/${encodeURIComponent(record._id)}`}
+                aria-label={`Mở album ${record.name}`} style={style}
+                onClick={(event) => { if (followsSwipe(event)) event.preventDefault(); }}>
+                <span className="discovery-vinyl" aria-hidden="true" />
+                <AlbumCover coverImage={record.coverImage} />
+                <span className="discovery-album-open"><ArrowUpRight size={17} aria-hidden="true" /></span>
+              </Link>
+            : <button type="button" className="discovery-album" key={record._id} hidden={Math.abs(wrapped) > 2}
+                aria-label={`Chọn album ${record.name}`} style={style}
+                onClick={(event) => { if (!followsSwipe(event)) setIndex(i); }}>
+                <AlbumCover coverImage={record.coverImage} />
+              </button>;
         })}
       </div>
       <div className="discovery-album-caption">
@@ -105,14 +119,6 @@ export default function HomeDiscovery({ songs, result, children }) {
   useGSAP(() => {
     const motion = gsap.matchMedia();
     motion.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap.from(".discovery-intro h2 > *", {
-        clipPath: "inset(0 0 100% 0)",
-        y: 16,
-        duration: .62,
-        stagger: .09,
-        ease: "power3.out",
-        scrollTrigger: { trigger: ".discovery-intro", start: "top 85%", once: true },
-      });
       for (const heading of scope.current.querySelectorAll(".discovery-shelf-heading")) {
         gsap.from(heading, { x: -12, opacity: .28, duration: .45, ease: "power2.out",
           scrollTrigger: { trigger: heading, start: "top 93%", once: true } });
@@ -122,20 +128,11 @@ export default function HomeDiscovery({ songs, result, children }) {
   }, { scope });
   return (
     <section ref={scope} className="lh-discovery" id="tracks" aria-labelledby="lh-discovery-heading">
+      <SoundGallery songs={songs}><Status result={result} empty="Th? vi?n ch?a c? b?i h?t." /></SoundGallery>
       <div className="lh-shell discovery-editorial">
-        <header className="discovery-intro">
-          <AudioLines className="discovery-intro-wave" aria-hidden="true" strokeWidth={.6} />
-          <div>
-            <span className="discovery-kicker"><Disc3 size={17} aria-hidden="true" /> Thế giới âm thanh</span>
-            <h2 id="lh-discovery-heading"><span>Khám phá âm nhạc</span><em>theo cách của bạn.</em></h2>
-            <p>Từ một bài hát mới, tìm tiếp album, nghệ sĩ hoặc thể loại bạn muốn nghe.</p>
-          </div>
-          <Link className="lh-button lh-outline" to="/songs">Mở thư viện <ArrowUpRight size={17} aria-hidden="true" /></Link>
-        </header>
         <nav className="discovery-jumps" aria-label="Khám phá theo danh mục">
           <a href="#discovery-songs">Bài hát</a><a href="#discovery-albums">Album</a><a href="#discovery-artists">Nghệ sĩ</a><a href="#discovery-moments">Khoảnh khắc</a>
         </nav>
-        <MusicSpotlight songs={songs} />
         <section id="discovery-songs" aria-labelledby="discovery-songs-title">
           <Header id="discovery-songs-title" title="Giai điệu mới" />
           {result.status !== "ready" ? <Status result={result} /> : <HomeRecommendations>{children}</HomeRecommendations>}

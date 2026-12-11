@@ -20,6 +20,7 @@ import AlbumAdminPage from "./pages/account/AlbumAdminPage";
 import AlbumCatalogPage from "./pages/songs/AlbumCatalogPage";
 import AlbumDetailsPage from "./pages/songs/AlbumDetailsPage";
 import SongCatalogPage from "./pages/songs/SongCatalogPage";
+import SearchPage from "./pages/search/SearchPage";
 import SongDetailsPage from "./pages/songs/SongDetailsPage";
 import MusicPlayerProvider from "./contexts/MusicPlayerProvider";
 import MusicMiniPlayer from "./components/MusicMiniPlayer";
@@ -34,7 +35,7 @@ const App = () => {
             <Route element={<MainLayout />}>
               <Route path="/" element={<Homepage />} />
               <Route path="/songs" element={<SongCatalogPage />} />
-              <Route path="/search" element={<SongCatalogPage isSearch />} />
+              <Route path="/search" element={<SearchPage />} />
               <Route path="/songs/:songId" element={<SongDetailsPage />} />
               <Route path="/artists/:artistId" element={<ArtistDetailsPage />} />
               <Route path="/albums" element={<AlbumCatalogPage />} />

@@ -8,7 +8,11 @@ import { getMediaUrl } from "../utils/mediaUrl";
 import FavoriteSongButton from "./FavoriteSongButton";
 import "./listening-history.css";
 
-function ListeningTrack({ song, playSong }) {
+const dateLabel = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
+const dayLabel = new Intl.DateTimeFormat("vi-VN", { dateStyle: "full" });
+
+function ListeningTrack({ song, playSong, timestamp }) {
+  const listened = timestamp ? new Date(timestamp) : null;
   const cover = getMediaUrl(song.coverImage);
   const Row = song.audioFile ? "button" : "div";
 
@@ -26,6 +30,7 @@ function ListeningTrack({ song, playSong }) {
         <span className="listening-history__copy">
           <span className="listening-history__title">{song.title}</span>
           <span className="listening-history__details">{[song.artist, song.album].filter(Boolean).join(" — ")}</span>
+          {listened && Number.isFinite(+listened) && <time dateTime={listened.toISOString()}>{dateLabel.format(listened)}</time>}
         </span>
       </Row>
       <FavoriteSongButton song={song} />
@@ -33,7 +38,7 @@ function ListeningTrack({ song, playSong }) {
   );
 }
 
-function RecentTracks({ onNavigate }) {
+function RecentTracks({ onNavigate, showTime }) {
   const { playSong, listenStats } = useMusicPlayer();
   const [request, setRequest] = useState(0);
   const [result, setResult] = useState(null);
@@ -57,19 +62,38 @@ function RecentTracks({ onNavigate }) {
     </div>
   );
 
-  const tracks = result.entries.map(({ song }) => song).filter((song) => song?._id);
+  const tracks = result.entries.filter(({ song }) => song?._id);
   if (!tracks.length) return <p>Bạn chưa có bài hát nào trong lịch sử. <Link to="/songs" onClick={onNavigate}>Khám phá bài hát</Link></p>;
+
+  if (showTime) {
+    const grouped = new Map();
+    for (const entry of tracks) {
+      const date = entry.lastListenedAt ? new Date(entry.lastListenedAt) : null;
+      const label = date && Number.isFinite(+date) ? dayLabel.format(date) : "Lượt nghe trước";
+      const entries = grouped.get(label) ?? [];
+      entries.push(entry);
+      grouped.set(label, entries);
+    }
+    return <div className="listening-history-groups">
+      {[...grouped].map(([label, entries]) => <section key={label} aria-label={label}>
+        <h3>{label}</h3>
+        <ul className="listening-history">
+          {entries.map(({ song, lastListenedAt }) => <ListeningTrack key={song._id} song={song} playSong={playSong} timestamp={lastListenedAt} />)}
+        </ul>
+      </section>)}
+    </div>;
+  }
 
   return (
     <ul className="listening-history" aria-label="Bài hát đã nghe gần đây">
-      {tracks.map((song) => <ListeningTrack key={song._id} song={song} playSong={playSong} />)}
+      {tracks.map(({ song }) => <ListeningTrack key={song._id} song={song} playSong={playSong} />)}
     </ul>
   );
 }
 
-export default function ListeningHistory({ onNavigate }) {
+export default function ListeningHistory({ onNavigate, showTime = false }) {
   const { currentUser, isLoading } = useAuth();
   if (isLoading) return <p role="status">Đang tải tài khoản...</p>;
   if (!currentUser) return <p><Link to="/login" onClick={onNavigate}>Đăng nhập</Link> để xem lịch sử nghe của bạn.</p>;
-  return <RecentTracks key={currentUser._id ?? currentUser.id} onNavigate={onNavigate} />;
+  return <RecentTracks key={currentUser._id ?? currentUser.id} onNavigate={onNavigate} showTime={showTime} />;
 }

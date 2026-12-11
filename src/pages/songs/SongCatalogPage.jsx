@@ -1,8 +1,11 @@
-import { useCallback, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Disc3, Grid2X2, List, Play, Search, X } from "lucide-react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Disc3, Grid2X2, List, Pause, Play, Search, X } from "lucide-react";
 import SongCard from "../../components/SongCard";
-import CardCarousel from "../../components/CardCarousel";
+import gsap from "gsap";
+import AlbumCover from "../../components/AlbumCover";
+import FavoriteSongButton from "../../components/FavoriteSongButton";
+import SongArtist from "../../components/SongArtist";
 import SongShelves, { ArtistShelf } from "./SongShelves";
 import songApi from "../../services/songApi";
 import useSongRequest from "./useSongRequest";
@@ -14,6 +17,83 @@ import "./song-catalog.css";
 const PAGE_SIZE = 12;
 const SEARCH_KEYS = ["q", "title", "artist", "album", "genre"];
 const songDate = (song) => Date.parse(song.releaseDate ?? song.createdAt) || 0;
+
+function CatalogTracklist({ songs }) {
+  const player = useMusicPlayer();
+  return <ol className="song-catalog__tracks">
+    {songs.map((song, index) => {
+      const active = player.song?._id === song._id;
+      const playing = active && player.playing;
+      return <li key={song._id} data-playing={playing}>
+        <span className="song-catalog__track-index" aria-hidden="true">{playing ? <AudioLines size={16} /> : index + 1}</span>
+        <AlbumCover coverImage={song.coverImage} />
+        <div className="song-catalog__track-name">
+          <Link to={`/songs/${encodeURIComponent(song._id)}`}>{song.title}</Link>
+          <SongArtist song={song} />
+        </div>
+        <span className="song-catalog__track-genre">{song.genre}</span>
+        <span className="song-catalog__track-time">{song.duration}</span>
+        <FavoriteSongButton song={song} />
+        {song.audioFile && <button type="button" className="song-catalog__track-play"
+          aria-label={`${playing ? "Tạm dừng" : "Phát"} ${song.title}`}
+          onClick={() => active ? player.toggle() : player.playSong(song)}>
+          {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+        </button>}
+      </li>;
+    })}
+  </ol>;
+}
+
+const requestFeatured = (signal) => songApi.getAllSongs({ limit: 6 }, { signal });
+
+function CatalogFeature() {
+  const { response } = useSongRequest(requestFeatured);
+  const songs = response?.data ?? [];
+  const [index, setIndex] = useState(0);
+  const root = useRef(null);
+  const song = songs[index] ?? songs[0];
+  const player = useMusicPlayer();
+  const active = song && player.song?._id === song._id;
+  const playing = active && player.playing;
+  const cover = getMediaUrl(song?.coverImage);
+  useLayoutEffect(() => {
+    if (!root.current) return;
+    const media = gsap.matchMedia(root.current);
+    media.add("(prefers-reduced-motion: no-preference)", () => {
+      gsap.timeline({ defaults: { ease: "power3.out" } })
+        .from(".song-catalog__feature-cover", { clipPath: "inset(0 100% 0 0)", x: -14, duration: .66 })
+        .from(".song-catalog__feature-copy h2 > a", { yPercent: 98, duration: .62 }, .07)
+        .from(".song-catalog__feature-copy .song-catalog__feature-meta", { opacity: .45, y: 7, duration: .42 }, .23);
+    });
+    return () => media.revert();
+  }, [song?._id]);
+  if (!song) return null;
+
+  return <section ref={root} className="song-catalog__spotlight" aria-label="Bài hát nổi bật">
+    {cover && <img className="song-catalog__feature-backdrop" key={cover} src={cover} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
+    <Link className="song-catalog__feature-cover" to={`/songs/${encodeURIComponent(song._id)}`} aria-label={song.title}>
+      <AlbumCover coverImage={song.coverImage} />
+    </Link>
+    <div className="song-catalog__feature-copy" key={song._id}>
+      <p className="song-catalog__eyebrow">BÀI HÁT NỔI BẬT{song.genre && ` / ${song.genre}`}</p>
+      <h2><Link to={`/songs/${encodeURIComponent(song._id)}`}>{song.title}</Link></h2>
+      <div className="song-catalog__feature-meta"><SongArtist song={song} />{song.duration && <span>{song.duration}</span>}</div>
+      <div className="song-catalog__feature-actions">
+        {song.audioFile && <button type="button" className="song-catalog__feature-play" onClick={() => active ? player.toggle() : player.playSong(song)}>
+          {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+          {playing ? "Tạm dừng" : "Phát bài hát"}
+        </button>}
+        <FavoriteSongButton song={song} />
+        <Link className="song-catalog__feature-detail" to={`/songs/${encodeURIComponent(song._id)}`}>Phòng nghe <ArrowUpRight size={16} /></Link>
+      </div>
+    </div>
+    {songs.length > 1 && <div className="song-catalog__feature-nav" role="group" aria-label="Chọn bài nổi bật">
+      <button type="button" aria-label="Bài nổi bật trước" onClick={() => setIndex((index - 1 + songs.length) % songs.length)}><ArrowLeft size={17} /></button>
+      <span aria-live="polite">{index + 1} / {songs.length}</span>
+      <button type="button" aria-label="Bài nổi bật tiếp theo" onClick={() => setIndex((index + 1) % songs.length)}><ArrowRight size={17} /></button>
+    </div>}
+  </section>;
+}
 
 function SongResults({ criteria, releaseDate, page, libraryGrid, order, onOrder, viewMode, onViewMode }) {
   const request = useCallback((signal) => {
@@ -68,10 +148,9 @@ function SongResults({ criteria, releaseDate, page, libraryGrid, order, onOrder,
           </select>
         </label>}
       </header>
-      {songs.length > 0 ? (
-        <CardCarousel className={`song-catalog__carousel song-catalog__carousel--${viewMode}`} label={criteria || releaseDate ? "Kết quả tìm kiếm" : "Tất cả bài hát"}>
-          {sorted.map((song) => <SongCard key={song._id} song={song} />)}
-        </CardCarousel>
+      {songs.length > 0 ? (viewMode === "grid"
+        ? <div className="song-catalog__grid">{sorted.map((song) => <SongCard key={song._id} song={song} />)}</div>
+        : <CatalogTracklist songs={sorted} />
       ) : (
         <div className="song-page__notice">
           <Disc3 size={30} aria-hidden="true" />
@@ -93,11 +172,8 @@ function SongResults({ criteria, releaseDate, page, libraryGrid, order, onOrder,
 export default function SongCatalogPage({ isSearch = false }) {
   const [params, setParams] = useSearchParams();
   const [viewMode, setViewMode] = useState("grid");
-  const player = useMusicPlayer();
-  const featuredRequest = useCallback((signal) => songApi.getAllSongs({ limit: 8 }, { signal }), []);
-  const featuredResult = useSongRequest(featuredRequest);
-  const featuredSongs = featuredResult.response?.data ?? [];
-  const featured = featuredSongs[0];
+  const navigate = useNavigate();
+
   const filters = new URLSearchParams();
   if (isSearch) for (const key of SEARCH_KEYS) {
     const value = params.get(key)?.trim();
@@ -114,7 +190,9 @@ export default function SongCatalogPage({ isSearch = false }) {
   function submitSearch(event, key) {
     event.preventDefault();
     const value = new FormData(event.currentTarget).get(key).trim();
-    setParams(value ? { [key]: value } : {});
+    const next = value ? new URLSearchParams({ [key]: value }) : new URLSearchParams();
+    if (isSearch) setParams(next);
+    else navigate({ pathname: "/search", search: next.size ? `?${next}` : "" });
   }
 
   function changeOrder(value) {
@@ -128,39 +206,20 @@ export default function SongCatalogPage({ isSearch = false }) {
     <main className={`song-page song-catalog${!isSearch && !libraryGrid ? " song-catalog--shelves" : ""}`}>
       <section className="song-catalog__intro" aria-label={isSearch ? "Tìm kiếm bài hát" : "Thư viện bài hát"}>
         <div className="song-catalog__intro-copy">
-          <p className="song-catalog__eyebrow">LET’S HEAR / YOUR WORLD OF SOUND</p>
+          <p className="song-catalog__eyebrow">LET’S HEAR / THƯ VIỆN</p>
           <h1>{isSearch ? "Tìm kiếm bài hát" : "Thư viện âm nhạc"}</h1>
           <p>{isSearch ? "Tìm theo tên bài hát, nghệ sĩ, album hoặc thể loại." : "Tìm thấy giai điệu dành riêng cho bạn."}</p>
         </div>
-        {!isSearch && <Link className="song-catalog__hero-link" to="/search"><Search size={17} aria-hidden="true" /> Tìm bài hát</Link>}
+        {!isSearch && <nav aria-label="Duyệt thư viện"><Link aria-current={!libraryGrid ? "page" : undefined} to="/songs">Khám phá</Link><Link aria-current={libraryGrid ? "page" : undefined} to="/songs?view=all">Tất cả bài hát</Link></nav>}
       </section>
-      {!isSearch && !libraryGrid && (
-        <section className="song-catalog__spotlight" aria-label="Bài hát nổi bật">
-          <div className="song-catalog__spotlight-copy">
-            <p>THE WEEKLY SPOTLIGHT / 01</p>
-            <h2>Bắt đầu bằng<br /><em>một giai điệu.</em></h2>
-            <span>Khám phá những thanh âm mới trong thư viện của bạn.</span>
-            {featured && <button type="button" onClick={() => player.playSong(featured)}>
-              <Play size={17} fill="currentColor" aria-hidden="true" /> Phát ngay
-            </button>}
-          </div>
-          <div className="song-catalog__spotlight-art" aria-hidden="true">
-            {featured && getMediaUrl(featured.coverImage)
-              ? <img src={getMediaUrl(featured.coverImage)} alt="" />
-              : <Disc3 size={92} strokeWidth={1} />}
-            <span className="song-catalog__spotlight-orbit" />
-          </div>
-        </section>
-      )}
-      {isSearch && (
-        <form className="song-catalog__search" role="search" aria-label="Tìm trong thư viện" onSubmit={(event) => submitSearch(event, "q")}>
+      <form className="song-catalog__search" role="search" aria-label="Tìm trong thư viện" onSubmit={(event) => submitSearch(event, "q")}>
           <Search size={20} aria-hidden="true" />
           <input key={criteria || releaseDate} type="search" name="q" defaultValue={searchText} maxLength={100}
             aria-label="Từ khóa tìm bài hát" placeholder="Tên bài hát, nghệ sĩ, album…" />
           {(criteria || releaseDate) && <Link className="song-catalog__clear" to="/search" aria-label="Xóa tìm kiếm"><X size={19} aria-hidden="true" /></Link>}
           <button className="song-page__button" type="submit">Tìm kiếm</button>
-        </form>
-      )}
+      </form>
+      {!isSearch && !libraryGrid && <CatalogFeature />}
       {isSearch && <div className="song-catalog__filters">
         <form onSubmit={(event) => submitSearch(event, "genre")}>
           <label>Thể loại <input key={filters.get("genre") ?? ""} type="search" name="genre" maxLength={100} defaultValue={filters.get("genre") ?? ""} required /></label>
@@ -171,10 +230,10 @@ export default function SongCatalogPage({ isSearch = false }) {
           <button className="song-page__button" type="submit">Lọc theo ngày</button>
         </form>
       </div>}
-      {isSearch && <ArtistShelf />}
       {!isSearch && !libraryGrid
         ? <SongShelves />
         : <SongResults key={JSON.stringify([isSearch, criteria, releaseDate, page])} criteria={criteria} releaseDate={releaseDate} page={page} libraryGrid={libraryGrid} order={order} onOrder={changeOrder} viewMode={viewMode} onViewMode={setViewMode} />}
+      {isSearch && !criteria && !releaseDate && <ArtistShelf />}
     </main>
   );
 }

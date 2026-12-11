@@ -1,38 +1,44 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Disc3, History, Maximize2, X } from "lucide-react";
+import gsap from "gsap";
+import { Flip } from "gsap/Flip";
+import { Disc3, Maximize2, X } from "lucide-react";
 import { useMusicPlayer } from "../contexts/musicPlayerContext";
 import { getMediaUrl } from "../utils/mediaUrl";
 import { formatPlaybackTime } from "../utils/formatPlaybackTime";
 import { MusicSeek, MusicTransport, MusicVolume } from "./MusicControls";
-import ListeningHistory from "./ListeningHistory";
 import FavoriteSongButton from "./FavoriteSongButton";
+import { createStudioMeter } from "./studio/studioMeter";
+import StudioPlayer from "./studio/StudioPlayer";
 
-function MiniPlayerBar({ children, embedded = false, onNavigate }) {
+gsap.registerPlugin(Flip);
+const animated = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function MiniPlayerBar({ children, barRef }) {
   const { song, position, duration, error, toggle, skip } = useMusicPlayer();
   const cover = getMediaUrl(song.coverImage);
 
   return (
-    <aside className={`music-mini${embedded ? " music-mini--embedded" : ""}`} aria-label="Trình phát nhạc thu nhỏ">
+    <aside ref={barRef} className="music-mini" aria-label="Trình phát nhạc thu nhỏ">
       <div className="music-mini__song">
-        <div className="music-mini__art" aria-hidden="true">
+        <div className="music-mini__art" aria-hidden="true" data-flip-id="studio-art" data-studio-flip-id="art">
           <Disc3 size={24} />
           {cover && <img key={cover} src={cover} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
         </div>
-        <div className="music-mini__metadata">
-          <Link to={`/songs/${encodeURIComponent(song._id)}`} onClick={onNavigate}>{song.title}</Link>
+        <div className="music-mini__metadata" data-flip-id="studio-title" data-studio-flip-id="title">
+          <Link to={`/songs/${encodeURIComponent(song._id)}`}>{song.title}</Link>
           <p>{song.artist}</p>
         </div>
       </div>
       <MusicTransport onPlay={toggle} onSkip={skip} />
-      <div className="music-mini__progress">
+      <div className="music-mini__progress" data-flip-id="studio-controls" data-studio-flip-id="controls">
         <span>{formatPlaybackTime(position)}</span>
         <MusicSeek />
         <span>{duration ? formatPlaybackTime(duration) : song.duration}</span>
       </div>
       <div className="music-mini__actions">
         <MusicVolume />
-        <FavoriteSongButton key={song._id} song={song} onNavigate={onNavigate} />
+        <FavoriteSongButton key={song._id} song={song} />
         {children}
       </div>
       {error && <p className="music-mini__error" role="alert">{error}</p>}
@@ -40,176 +46,103 @@ function MiniPlayerBar({ children, embedded = false, onNavigate }) {
   );
 }
 
-export default function MusicMiniPlayer() {
-  const { song, position, duration, error, toggle, skip, close } = useMusicPlayer();
-  const fullscreenRef = useRef(null);
-  const expandRef = useRef(null);
-  const collapseRef = useRef(null);
-  const drag = useRef(null);
-  const dismissAnimation = useRef(null);
-  const [view, setView] = useState("playing");
-  const hasSong = Boolean(song);
+function MiniStudioDock({ close, getAudioElement }) {
+  const dialog = useRef(null);
+  const shell = useRef(null);
+  const bar = useRef(null);
+  const expand = useRef(null);
+  const collapse = useRef(null);
+  const closeDrawer = useRef(null);
+  const meter = useRef(null);
+  const entry = useRef(null);
+  const animation = useRef(null);
+  const closing = useRef(false);
+  const [session, setSession] = useState(null);
 
   useEffect(() => () => {
-    drag.current = null;
-    dismissAnimation.current?.cancel();
-    dismissAnimation.current = null;
-  }, [hasSong]);
+    animation.current?.kill();
+    meter.current?.dispose();
+    meter.current = null;
+    if (document.fullscreenElement?.classList.contains("immersive-studio")) void document.exitFullscreen().catch(() => {});
+  }, []);
 
-  if (!song) return null;
-  const cover = getMediaUrl(song.coverImage);
-  const songUrl = `/songs/${encodeURIComponent(song._id)}`;
-  const endTime = duration ? formatPlaybackTime(duration) : song.duration;
+  useLayoutEffect(() => {
+    if (!session || !shell.current) return;
+    collapse.current?.focus({ preventScroll: true });
+    if (!entry.current || !animated()) return;
+    const current = shell.current;
+    const animationContext = gsap.context(() => {
+      const parts = current.querySelectorAll("[data-studio-flip-id]");
+      animation.current = Flip.from(entry.current, { targets: parts, duration: .69, ease: "power3.inOut", scale: true, nested: true });
+      gsap.fromTo(".studio-chrome, .studio-visual__modes, .studio-stage canvas", { opacity: 0 }, { opacity: 1, duration: .58, delay: .19, clearProps: "opacity" });
+    }, current);
+    entry.current = null;
+    return () => animationContext.revert();
+  }, [session]);
 
-  function dismissFullscreen() {
-    fullscreenRef.current?.close();
+  function openStudio() {
+    if (dialog.current.open) return;
+    const element = getAudioElement();
+    if (!element) return;
+    meter.current ??= createStudioMeter(element);
+    if (animated()) meter.current.activate();
+    if (animated()) entry.current = Flip.getState(bar.current.querySelectorAll("[data-studio-flip-id]"));
+    dialog.current.showModal();
+    setSession(meter.current);
   }
 
-  function startDrag(event) {
-    if (drag.current || dismissAnimation.current || !event.isPrimary || event.button !== 0 ||
-      !event.target.closest("[data-player-drag]") || event.target.closest("button")) return;
-
-    drag.current = { id: event.pointerId, y: event.clientY, x: event.clientX };
-    event.currentTarget.setPointerCapture(event.pointerId);
+  function finishClose() {
+    dialog.current?.close();
   }
 
-  function moveDrag(event) {
-    const start = drag.current;
-    if (start?.id !== event.pointerId) return;
-    const distance = Math.max(0, event.clientY - start.y);
-    if (distance > Math.abs(event.clientX - start.x)) {
-      fullscreenRef.current.style.transform = `translateY(${distance}px)`;
-    } else {
-      fullscreenRef.current.style.transform = "";
-    }
-  }
-
-  function finishDrag(event) {
-    const start = drag.current;
-    if (start?.id !== event.pointerId) return;
-    drag.current = null;
-
-    const panel = fullscreenRef.current;
-    const distance = event.clientY - start.y;
-    const horizontal = event.clientX - start.x;
-    const released = event.type === "pointerup";
-    if (released && Math.abs(horizontal) >= 65 && Math.abs(horizontal) > Math.abs(distance)) {
-      setView(horizontal < 0 ? "history" : "playing");
-    }
-    const dismiss = released && distance >= 80 && distance > Math.abs(horizontal);
-    if (!dismiss && !panel.style.transform) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !panel.animate) {
-      panel.style.transform = "";
-      if (dismiss) dismissFullscreen();
+  function dismiss(event) {
+    if (event?.currentTarget?.tagName === "A" && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+    if (closing.current || !dialog.current?.open) return;
+    if (shell.current && document.fullscreenElement === shell.current) {
+      void document.exitFullscreen().catch(() => {});
+      finishClose();
       return;
     }
-
-    const offset = panel.style.transform || "none";
-    panel.style.transform = "";
-    const animation = panel.animate(
-      [{ transform: offset }, { transform: dismiss ? "translateY(100%)" : "none" }],
-      { duration: dismiss ? 210 : 170, easing: "ease-out", fill: "forwards" },
-    );
-    dismissAnimation.current = animation;
-    animation.onfinish = () => {
-      if (dismiss && panel.open) panel.close();
-      animation.cancel();
-      if (dismissAnimation.current === animation) dismissAnimation.current = null;
-    };
+    if (!animated() || event?.currentTarget?.tagName === "A" || !shell.current) {
+      finishClose();
+      return;
+    }
+    closing.current = true;
+    animation.current?.progress(1);
+    const miniature = Flip.getState(bar.current.querySelectorAll("[data-studio-flip-id]"));
+    animation.current = Flip.to(miniature, {
+      targets: shell.current.querySelectorAll("[data-studio-flip-id]"), duration: .45, scale: true, nested: true, ease: "power2.inOut",
+      onComplete: finishClose,
+    });
   }
 
-  return (
-    <>
-      <MiniPlayerBar>
-          <button
-            ref={expandRef}
-            className="music-mini__close"
-            type="button"
-            aria-label="Mở trình phát toàn màn hình"
-            title="Mở trình phát toàn màn hình"
-            aria-haspopup="dialog"
-            onClick={() => {
-              setView("playing");
-              fullscreenRef.current.showModal();
-              collapseRef.current.focus();
-            }}
-          ><Maximize2 size={18} aria-hidden="true" /></button>
-          <button className="music-mini__close" type="button" onClick={close} aria-label="Đóng trình phát" title="Đóng trình phát"><X size={20} /></button>
-      </MiniPlayerBar>
-      <dialog
-        ref={fullscreenRef}
-        className="music-full"
-        aria-label="Trình phát toàn màn hình"
-        onClose={(event) => {
-          drag.current = null;
-          dismissAnimation.current?.cancel();
-          dismissAnimation.current = null;
-          event.currentTarget.style.transform = "";
-          setView("playing");
-          expandRef.current?.focus();
-        }}
-      >
-        <div
-          className={`music-full__content${view === "history" ? " music-full__content--history" : ""}`}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          onLostPointerCapture={finishDrag}
-        >
-          <header className="music-full__header" data-player-drag>
-            <span className="music-full__handle" aria-hidden="true" />
-            <button ref={collapseRef} type="button" onClick={dismissFullscreen} aria-label="Thu nhỏ trình phát" title="Thu nhỏ trình phát (Esc)">
-              <ChevronDown size={24} aria-hidden="true" />
-            </button>
-            <div className="music-full__views" role="group" aria-label="Màn hình trình phát">
-              <button type="button" aria-pressed={view === "playing"} onClick={() => setView("playing")}>Đang phát</button>
-              <button type="button" aria-pressed={view === "history"} onClick={() => setView("history")}>
-                <History size={16} aria-hidden="true" /> Lịch sử
-              </button>
-            </div>
-          </header>
+  return <>
+    <MiniPlayerBar barRef={bar}>
+      <button ref={expand} className="music-mini__close" type="button"
+        aria-label="Mở trình phát toàn màn hình" title="Mở trình phát toàn màn hình"
+        aria-haspopup="dialog" onClick={openStudio}><Maximize2 size={18} aria-hidden="true" /></button>
+      <button className="music-mini__close" type="button" onClick={close} aria-label="Đóng trình phát" title="Đóng trình phát"><X size={20} /></button>
+    </MiniPlayerBar>
+    <dialog className="music-full studio-dialog" ref={dialog} aria-label="Phòng nghe Immersive Sound Studio"
+      onCancel={(event) => {
+        event.preventDefault();
+        if (closeDrawer.current) closeDrawer.current();
+        else dismiss();
+      }}
+      onClose={() => {
+        closing.current = false;
+        animation.current?.kill();
+        animation.current = null;
+        meter.current?.deactivate();
+        setSession(null);
+        expand.current?.focus({ preventScroll: true });
+      }}>
+      {session && <StudioPlayer meter={session} dismiss={dismiss} shellRef={shell} collapseRef={collapse} drawerCloseRef={closeDrawer} />}
+    </dialog>
+  </>;
+}
 
-          {view === "history" ? (
-            <>
-              <div className="music-full__history">
-                <ListeningHistory onNavigate={dismissFullscreen} />
-              </div>
-              <MiniPlayerBar embedded onNavigate={dismissFullscreen}>
-                <button type="button" className="music-mini__close" aria-label="Về màn hình đang phát" title="Về màn hình đang phát" onClick={() => setView("playing")}>
-                  <Maximize2 size={18} aria-hidden="true" />
-                </button>
-              </MiniPlayerBar>
-            </>
-          ) : (
-            <>
-              <div className="music-mini__art music-full__art" aria-hidden="true" data-player-drag>
-                <Disc3 size={80} strokeWidth={1} />
-                {cover && <img key={cover} src={cover} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
-              </div>
-
-              <div className="music-full__controls">
-                <div className="music-full__song">
-                  <div className="music-mini__metadata music-full__metadata">
-                    <Link to={songUrl} onClick={dismissFullscreen}>{song.title}</Link>
-                    <p>{song.artist}</p>
-                  </div>
-                  <FavoriteSongButton key={song._id} song={song} onNavigate={dismissFullscreen} />
-                </div>
-                <div className="music-full__progress">
-                  <MusicSeek />
-                  <div><span>{formatPlaybackTime(position)}</span><span>{endTime}</span></div>
-                </div>
-                <div className="music-full__transport">
-                  <MusicTransport onPlay={toggle} onSkip={skip} repeatFirst />
-                  <MusicVolume />
-                </div>
-                {error && <p className="music-mini__error" role="alert">{error}</p>}
-              </div>
-            </>
-          )}
-        </div>
-      </dialog>
-    </>
-  );
+export default function MusicMiniPlayer() {
+  const { song, close, getAudioElement } = useMusicPlayer();
+  return song ? <MiniStudioDock close={close} getAudioElement={getAudioElement} /> : null;
 }

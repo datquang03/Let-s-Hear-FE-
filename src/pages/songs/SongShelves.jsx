@@ -11,9 +11,7 @@ import useSongRequest from "./useSongRequest";
 import "./song-shelves.css";
 
 const ROW_LIMIT = 12;
-const ROWS = [
-  { field: "releaseDate", title: "Theo ngày phát hành", Icon: CalendarDays, request: songApi.getSongsByReleaseDate },
-];
+const releaseRow = { field: "releaseDate", title: "Theo ngày phát hành", Icon: CalendarDays, request: songApi.getSongsByReleaseDate };
 
 function ShelfTracks({ songs, label, details }) {
   return (
@@ -82,7 +80,7 @@ export function ArtistShelf() {
   );
 }
 
-function SongShelf({ title, value, Icon, destination, result }) {
+function SongShelf({ title, value, Icon, destination, result, children }) {
   const label = value ? `${title} · ${value}` : title;
 
   return (
@@ -91,6 +89,7 @@ function SongShelf({ title, value, Icon, destination, result }) {
         <div className="song-shelf__title"><Icon size={22} aria-hidden="true" /><div><h2>{title}</h2>{value && <p>{value}</p>}</div></div>
         <Link className="song-shelf__all" to={destination}>Xem tất cả <ArrowUpRight size={16} aria-hidden="true" /></Link>
       </header>
+      {children}
       <ShelfContent result={result} label={label} songs={result.response?.data.slice(0, ROW_LIMIT) ?? []} />
     </section>
   );
@@ -106,10 +105,11 @@ function ShelfContent({ result, label, songs, details, empty = "Chưa có bài h
   return <ShelfTracks songs={songs} label={label} details={details} />;
 }
 
-function FilteredShelf({ row, value }) {
-  const request = useCallback((signal) => row.request(value, { limit: ROW_LIMIT }, { signal }), [row, value]);
-  const result = useSongRequest(request);
-  return <SongShelf {...row} value={value} result={result} destination={`/search?${new URLSearchParams({ [row.field]: value })}`} />;
+function FilteredShelf({ row, value, children }) {
+  const request = useCallback(async (signal) => ({ ...await row.request(value, { limit: ROW_LIMIT }, { signal }), value }), [row, value]);
+  const loaded = useSongRequest(request);
+  const result = loaded.status === "ready" && loaded.response.value !== value ? { status: "loading" } : loaded;
+  return <SongShelf {...row} value={value} result={result} destination={`/search?${new URLSearchParams({ [row.field]: value })}`}>{children}</SongShelf>;
 }
 
 const requestInsights = (signal) => songApi.getMyListeningInsights({ signal });
@@ -162,6 +162,9 @@ export default function SongShelves() {
   const request = useCallback((signal) => songApi.getAllSongs({ limit: 24 }, { signal }), []);
   const latest = useSongRequest(request);
   const songs = latest.response?.data ?? [];
+  const [pickedDate, setPickedDate] = useState(null);
+  const dates = [...new Set(songs.map(song => song.releaseDate?.slice(0, 10)).filter(date => date && Number.isFinite(Date.parse(date))))].sort().reverse();
+  const activeDate = dates.includes(pickedDate) ? pickedDate : dates[0];
 
   return (
     <div className="song-shelves">
@@ -169,11 +172,12 @@ export default function SongShelves() {
         ? <ListeningInsights key={accountId} latest={latest} />
         : <SongShelf title="Bài hát mới" Icon={Music2} result={latest} destination="/songs?view=all" />}
       <ArtistShelf />
-      {ROWS.map((row) => {
-        const value = songs.find((song) => song[row.field]?.trim())?.[row.field]?.trim();
-        if (!value) return null;
-        return <FilteredShelf key={row.field} row={row} value={row.field === "releaseDate" ? value.slice(0, 10) : value} />;
-      })}
+      {activeDate && <FilteredShelf row={releaseRow} value={activeDate}>
+        <div className="song-catalog__dates" role="group" aria-label="Ch?n ng?y ph?t h?nh">
+          {dates.map(date => <button type="button" key={date} aria-pressed={activeDate === date}
+            onClick={() => setPickedDate(date)}><time dateTime={date}>{shortDate.format(new Date(`${date}T12:00:00`))}</time></button>)}
+        </div>
+      </FilteredShelf>}
     </div>
   );
 }

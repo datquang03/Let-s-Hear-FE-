@@ -9,7 +9,7 @@ import { canShowMusicStage, releaseMusicRenderer, retainMusicRenderer } from "./
 
 gsap.registerPlugin(ScrollTrigger);
 
-export function startMusicScene(stage, story, readMood, chooseStation, readBeyond) {
+export function startMusicScene(stage, story, readMood, chooseStation, readBeyond, previewStation) {
   const renderer = retainMusicRenderer();
   const scene = new T.Scene();
   const room = new RoomEnvironment();
@@ -32,6 +32,8 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
   const beyondAnchor = story.querySelector(".beyond-model-anchor");
   const beyondSection = beyondAnchor.closest("section");
   const studioAnchor = story.querySelector(".studio-model-anchor");
+  const preview = story.querySelector(".studio-preview");
+  const finale = story.querySelector(".lh-universe-visual");
   const drawSignal = makeStudioSignal(rig);
   const curve = new T.CatmullRomCurve3([
     new T.Vector3(.86, -.15, .8), new T.Vector3(2, .5, 1.4),
@@ -66,10 +68,13 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
   let previousProfile = lastMood.index;
   let profileMix = 1;
   let studioMix = 0;
+  let danceMix = 0;
+  let dancePhase = 0;
   let drag;
   let energy = 1;
   let orbitTime = 0;
   let previousTime = 0;
+  let firstFrame;
   accent.set(lastMood.color);
 
   function frameRadio(viewport, { x, y, z, width, height, mix, maxWidth, maxHeight }) {
@@ -84,13 +89,13 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
     rig.scale.lerp(location.setScalar(modelScale), mix);
   }
 
-  function targetKnob(e) {
+  function hitsStudioObject(e, object) {
     if (!active || contextLost || studioMix < .4 || !studioAnchor.contains(e.target)) return false;
     if (renderer.domElement.parentNode !== stage || e.target.closest("button, a, input")) return false;
     const rect = stage.getBoundingClientRect();
     ndc.set((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2);
     hit.setFromCamera(ndc, camera);
-    return hit.intersectObject(knobs[1], true).length > 0;
+    return hit.intersectObject(object, true).length > 0;
   }
 
   const move = (e) => {
@@ -107,7 +112,7 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
       return;
     }
     if (e.pointerType !== "mouse") return;
-    hoveredKnob = targetKnob(e);
+    hoveredKnob = hitsStudioObject(e, knobs[1]);
     story.toggleAttribute("data-knob-hover", hoveredKnob);
   };
   story.addEventListener("pointermove", move, { signal, passive: true });
@@ -117,7 +122,7 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
     story.removeAttribute("data-knob-hover");
   }, { signal });
   story.addEventListener("pointerdown", (event) => {
-    if (!event.isPrimary || event.button !== 0 || !targetKnob(event)) return;
+    if (!event.isPrimary || event.button !== 0 || !hitsStudioObject(event, knobs[1])) return;
     const start = readMood().index;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start, value: start, moved: false };
     story.setAttribute("data-knob-drag", "");
@@ -125,10 +130,16 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
   }, { signal });
   function endDrag(event) {
     if (drag?.id !== event.pointerId) return;
-    if (!drag.moved && event.type === "pointerup") chooseStation((drag.start + 1) % 5);
+    if (event.type === "pointerup") {
+      const index = drag.moved ? Math.round(drag.value) : (drag.start + 1) % 5;
+      previewStation(index);
+    }
     drag = undefined;
     story.removeAttribute("data-knob-drag");
   }
+  studioAnchor.addEventListener("click", (event) => {
+    if (hitsStudioObject(event, radio)) previewStation(readMood().index);
+  }, { signal });
   studioAnchor.addEventListener("pointerup", endDrag, { signal });
   studioAnchor.addEventListener("pointercancel", endDrag, { signal });
   studioAnchor.addEventListener("lostpointercapture", endDrag, { signal });
@@ -154,18 +165,23 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
     profileMix += (1 - profileMix) * .062;
     energy += (mood.energy - energy) * .07;
     const t = now * .001;
-    orbitTime += Math.min(.035, t - previousTime) * (.52 + energy * .48);
+    const deltaTime = Math.min(.035, t - previousTime);
+    orbitTime += deltaTime * (.52 + energy * .48);
     previousTime = t;
     pointer.lerp(aim, .07);
     const beyond = readBeyond();
     const viewport = stage.getBoundingClientRect();
+    const visibleBottom = Math.min(viewport.bottom, document.documentElement.clientHeight);
     const exhibit = beyondSection.getBoundingClientRect();
     const exhibitAnchor = beyondAnchor.getBoundingClientRect();
+    const anchor = studioAnchor.getBoundingClientRect();
     const exit = 1 - T.MathUtils.smoothstep(viewport.top - exhibit.bottom, -viewport.height * .42, viewport.height * .1);
     const rawCenter = exhibitAnchor.top + exhibitAnchor.height * .66;
-    const reveal = T.MathUtils.smoothstep(viewport.bottom - exhibit.top, 0, viewport.height * .42);
+    const reveal = T.MathUtils.smoothstep(visibleBottom - exhibitAnchor.top, 0, viewport.height * .43);
+    const finaleReveal = T.MathUtils.smoothstep(visibleBottom - finale.getBoundingClientRect().top, 0, viewport.height * .45);
     const below = T.MathUtils.smoothstep(beyond.progress, .55, .82);
-    const beyondMix = reveal * exit;
+    const studioApproach = T.MathUtils.smoothstep(visibleBottom - anchor.top, -viewport.height * .4, 0);
+    const beyondMix = reveal * exit * (1 - studioApproach);
     const assemblyProgress = T.MathUtils.lerp(.46, beyond.assembly, beyondMix);
     poseRadioAssembly(parts, assemblyProgress, compact);
     const dolly = (1 - T.MathUtils.smoothstep(assemblyProgress, 0, .42)) * beyondMix;
@@ -193,29 +209,39 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
     const showcaseY = T.MathUtils.lerp(rawCenter, Math.max(rawCenter, viewport.top + viewport.height * .24), below);
     frameRadio(viewport, {
       x: exhibitAnchor.left + exhibitAnchor.width * (.5 + .14 * below),
-      y: compact ? rawCenter : showcaseY, z: .15 - .48 * dolly,
+      y: (compact ? rawCenter : showcaseY) + (1 - reveal) * 54, z: .15 - .48 * dolly,
       width: exhibitAnchor.width * (1 - .32 * below), height: exhibitAnchor.height * (1 - .38 * below),
       mix: beyondMix, maxWidth: compact ? .73 : .72, maxHeight: compact ? .87 : .82,
     });
     rig.rotation.y = T.MathUtils.lerp(rig.rotation.y, -.25 + .42 * dolly + .31 * below, beyondMix);
     assembly.rotation.z = beyondMix * (-.18 + .16 * dolly + .12 * below);
-    const anchor = studioAnchor.getBoundingClientRect();
     const centerY = anchor.top + anchor.height * .59;
     const distance = Math.abs((centerY - viewport.top) / viewport.height - .5);
     studioMix = 1 - T.MathUtils.smoothstep(distance, .34, .79);
+    const studioReveal = T.MathUtils.smoothstep(visibleBottom - anchor.top, 0, viewport.height * .42);
+    const studioExit = T.MathUtils.smoothstep(anchor.bottom - viewport.top, -viewport.height * .25, viewport.height * .25);
+    const studioVisibility = studioReveal * studioExit;
     if (studioMix < .4 && hoveredKnob) {
       hoveredKnob = false;
       story.removeAttribute("data-knob-hover");
     }
     frameRadio(viewport, {
-      x: anchor.left + anchor.width * .5, y: centerY, z: .15, width: anchor.width, height: anchor.height,
+      x: anchor.left + anchor.width * .5, y: centerY + (1 - studioReveal) * 48, z: .15, width: anchor.width, height: anchor.height,
       mix: studioMix, maxWidth: .68, maxHeight: .83,
     });
     rig.rotation.y = T.MathUtils.lerp(rig.rotation.y, -.07 + pointer.x * .07, studioMix);
     assembly.rotation.z *= 1 - studioMix;
+    const visibility = Math.max(beyondMix, studioVisibility, finaleReveal);
+    rig.scale.multiplyScalar(.93 + .07 * visibility);
     drawSignal(previousProfile, mood.index, profileMix, orbitTime, studioMix, glow.color, compact);
-    radio.position.y = Math.sin(t * 1.55) * .1;
-    radio.rotation.set(pointer.y * -.14, pointer.x * .22, pointer.x * -.08);
+    const dancing = preview.dataset.playing === "true" && !drag ? studioVisibility * studioMix : 0;
+    danceMix = T.MathUtils.lerp(danceMix, dancing, 1 - Math.exp(-deltaTime * 10));
+    dancePhase += deltaTime * mood.bpm * Math.PI / 60;
+    const sway = Math.sin(dancePhase);
+    const bounce = (1 - Math.cos(dancePhase * 2)) * .5;
+    radio.position.set(sway * .14 * danceMix, Math.sin(t * 1.55) * .1 + bounce * .23 * danceMix, 0);
+    radio.rotation.set(pointer.y * -.14 + bounce * .045 * danceMix,
+      pointer.x * .22 + sway * .09 * danceMix, pointer.x * -.08 - sway * .15 * danceMix);
     bars.forEach((bar, i) => { bar.scale.y = .25 + (.5 + .5 * Math.sin(t * (3 + energy) + i * .8)) * (.4 + energy * .34); });
     membranes.forEach((cone, i) => { cone.scale.z = .36 + Math.sin(t * 7 + i) * .09 * energy; });
     waves.forEach((wave, i) => {
@@ -258,6 +284,10 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
     particles.material.color.lerp(accent, .06);
     renderer.toneMappingExposure = 1.26;
     renderer.render(scene, camera);
+    firstFrame ??= now;
+    const readyBlend = T.MathUtils.smoothstep(now - firstFrame, 0, 520);
+    stage.style.setProperty("--exhibition-scene-opacity", (readyBlend * visibility).toFixed(3));
+    if (story.dataset.webgl !== "ready") story.dataset.webgl = "ready";
     frame = requestAnimationFrame(render);
   }
 
@@ -286,11 +316,12 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
   document.addEventListener("visibilitychange", resume, { signal });
   renderer.domElement.addEventListener("webglcontextlost", () => {
     contextLost = true;
+    stage.style.removeProperty("--exhibition-scene-opacity");
     story.dataset.webgl = "fallback";
   }, { signal });
   resize();
-  story.dataset.webgl = "ready";
   return () => {
+    stage.style.removeProperty("--exhibition-scene-opacity");
     delete story.dataset.webgl;
     story.removeAttribute("data-knob-hover");
     story.removeAttribute("data-knob-drag");

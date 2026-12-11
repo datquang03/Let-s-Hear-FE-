@@ -14,6 +14,7 @@ export default function HomeFeatures() {
   const moodRef = useRef(mood);
   const story = useRef(null);
   const stage = useRef(null);
+  const preview = useRef(null);
   const beyondMotion = useRef({ progress: 0, assembly: 0 });
 
   const chooseStation = useCallback((next) => {
@@ -36,7 +37,10 @@ export default function HomeFeatures() {
       if (motion.matches) return;
       try {
         const { startMusicScene } = await import("./musicScene");
-        if (tick === revision) teardown = startMusicScene(canvasHost, root, () => moodRef.current, chooseStation, () => beyondMotion.current);
+        if (tick === revision) {
+          teardown = startMusicScene(canvasHost, root, () => moodRef.current, chooseStation, () => beyondMotion.current,
+            (index) => preview.current?.tune(index));
+        }
       } catch {
         if (tick === revision) root.dataset.webgl = "fallback";
       }
@@ -60,7 +64,7 @@ export default function HomeFeatures() {
     <div className="lh-exhibition-stage" ref={stage} aria-hidden="true" />
     <BeyondSound motion={beyondMotion} />
 
-    <FrequencyStudio station={mood} previous={selection.previous} chooseStation={chooseStation} />
+    <FrequencyStudio station={mood} previous={selection.previous} chooseStation={chooseStation} previewRef={preview} />
 
     <section className="lh-screen lh-exhibit lh-exhibit--final" aria-labelledby="lh-universe-title">
       <div className="lh-shell lh-universe">

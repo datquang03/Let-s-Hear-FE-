@@ -1,9 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, AudioLines, ChevronLeft, ChevronRight, Radio } from "lucide-react";
+import { ArrowUpRight, AudioLines, ChevronLeft, ChevronRight, Play, Radio, SkipForward, Square } from "lucide-react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useMusicPlayer } from "../../contexts/musicPlayerContext";
 import songApi from "../../services/songApi";
 import useSongRequest from "../songs/useSongRequest";
 import { frequencyStations } from "./frequencyStations";
@@ -25,10 +26,49 @@ function StationLink({ station }) {
 const requestForStation = frequencyStations.map(({ name }) =>
   (signal) => songApi.getSongsByGenre(name, { page: 1, limit: 1 }, { signal }));
 
-export default function FrequencyStudio({ station, previous, chooseStation }) {
+export default function FrequencyStudio({ station, previous, chooseStation, previewRef }) {
   const root = useRef(null);
   const touch = useRef(null);
+  const audio = useRef(null);
+  const request = useRef(0);
+  const requested = useRef(false);
+  const [preview, setPreview] = useState("idle");
+  const player = useMusicPlayer();
   const total = frequencyStations.length;
+
+  const stopPreview = useCallback(() => {
+    request.current++;
+    requested.current = false;
+    audio.current.pause();
+    audio.current.currentTime = 0;
+    setPreview("idle");
+  }, []);
+
+  useEffect(() => {
+    if (player?.playing && requested.current) stopPreview();
+  }, [player?.playing, stopPreview]);
+
+  async function tune(index) {
+    chooseStation(index);
+    const element = audio.current;
+    const source = `/exhibition/audio/${frequencyStations[index].slug}.wav`;
+    if (requested.current && element.getAttribute("src") === source) return;
+    if (player?.playing) player.toggle();
+    const revision = ++request.current;
+    requested.current = true;
+    setPreview("loading");
+    if (element.getAttribute("src") !== source) element.src = source;
+    else element.currentTime = 0;
+    try {
+      await element.play();
+    } catch (error) {
+      if (revision !== request.current || error.name === "AbortError") return;
+      requested.current = false;
+      setPreview("error");
+    }
+  }
+
+  useImperativeHandle(previewRef, () => ({ tune }));
 
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => {
@@ -68,7 +108,7 @@ export default function FrequencyStudio({ station, previous, chooseStation }) {
         { clipPath: "inset(-16% -5%)", y: 0, stagger: .1, duration: .55 }, .14);
   }, { scope: root, dependencies: [station.index], revertOnUpdate: true });
 
-  function step(delta) { chooseStation((station.index + delta + total) % total); }
+  function step(delta) { void tune((station.index + delta + total) % total); }
 
   function selectWithKeyboard(event) {
     if (event.target.tagName === "INPUT") return;
@@ -77,14 +117,14 @@ export default function FrequencyStudio({ station, previous, chooseStation }) {
       : (station.index + direction + total) % total;
     if (!Number.isInteger(next)) return;
     event.preventDefault();
-    chooseStation(next);
+    void tune(next);
     if (event.target.closest(".studio-stations")) {
       root.current.querySelectorAll(".studio-stations button")[next].focus();
     }
   }
 
   return <section id="frequencies" className="lh-screen frequency-studio" ref={root} aria-labelledby="studio-title"
-    data-station={station.slug} style={{ "--studio-signal": station.color, "--studio-tone": station.tone }}>
+    data-station={station.slug} style={{ "--studio-signal": station.color, "--studio-tone": station.tone, "--studio-dance-beat": `${120 / station.bpm}s` }}>
     <div className="lh-shell studio-shell">
       <header className="studio-intro">
         <div>
@@ -115,10 +155,10 @@ export default function FrequencyStudio({ station, previous, chooseStation }) {
           <span className="studio-genre-name">{station.name}</span>
           <div className="studio-halo" />
         </div>
-        <div className="studio-radio-fallback" aria-hidden="true">
+        <button className="studio-radio-fallback" type="button" aria-label={`Nghe thử ${station.name}`} onClick={() => void tune(station.index)}>
           <Radio size={45} strokeWidth={1.15} />
-          <div><span /><span /></div>
-        </div>
+          <span className="studio-radio-speakers"><i /><i /></span>
+        </button>
       </div>
       <div className="studio-tuner" role="group" aria-label="Bộ dò tần số tượng trưng" onKeyDown={selectWithKeyboard}>
         <button type="button" className="studio-step" aria-label="Trạm trước" onClick={() => step(-1)}><ChevronLeft size={21} aria-hidden="true" /></button>
@@ -128,11 +168,11 @@ export default function FrequencyStudio({ station, previous, chooseStation }) {
             <div className="studio-progress" aria-hidden="true"><i /></div>
             <input type="range" min="0" max={total - 1} step="1" value={station.index}
               aria-label="Dò tần số" aria-valuetext={`${station.frequency} FM · ${station.name}`}
-              onChange={(event) => chooseStation(Number(event.target.value))} />
+              onChange={(event) => void tune(Number(event.target.value))} />
           </div>
           <div className="studio-stations">
             {frequencyStations.map((item) => <button key={item.name} type="button" aria-pressed={item.index === station.index}
-              onClick={() => chooseStation(item.index)}>
+              onClick={() => void tune(item.index)}>
               <span>{item.frequency}</span><strong>{item.name}</strong>
             </button>)}
           </div>
@@ -153,6 +193,27 @@ export default function FrequencyStudio({ station, previous, chooseStation }) {
         <div className="studio-story-copy">
           <h3>{station.title}</h3>
           <p>{station.description}</p>
+          <div className="studio-preview" data-playing={preview === "playing"}>
+            <audio ref={audio} preload="none" onEnded={stopPreview}
+              onPlaying={() => { if (requested.current) setPreview("playing"); }}
+              onWaiting={() => { if (requested.current) setPreview("loading"); }} />
+            <div className="studio-preview-controls">
+              {preview === "playing" || preview === "loading" ? (
+                <button type="button" className="lh-button lh-outline" onClick={stopPreview}>
+                  <Square size={14} fill="currentColor" aria-hidden="true" /> Dừng nghe thử
+                </button>
+              ) : (
+                <button type="button" className="lh-button lh-outline" onClick={() => void tune(station.index)}>
+                  <Play size={15} fill="currentColor" aria-hidden="true" /> Nghe thử
+                </button>
+              )}
+              <span className="studio-preview-duration">0:15</span>
+              <button type="button" className="lh-button lh-outline" onClick={() => step(1)} aria-label="Nghe thử trạm kế tiếp">
+                <SkipForward size={16} aria-hidden="true" /> Trạm kế
+              </button>
+            </div>
+            {preview === "error" && <small role="status">Không phát được đoạn nghe thử. Bạn có thể bấm để thử lại.</small>}
+          </div>
           <StationLink key={station.name} station={station} />
         </div>
       </div>

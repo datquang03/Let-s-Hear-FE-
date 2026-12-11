@@ -344,6 +344,17 @@ body:has(.lh-home) { overflow-x: hidden; }
 .lh-account h2 { flex: 1 1 200px; font-size: clamp(1.2rem, 3vw, 2.15rem); }
 .lh-account-icon { display: grid; width: 41px; height: 41px; place-items: center; border-radius: 50%; background: #ddc9f8; color: #51337c; }
 .lh-footer { background: var(--lh-ink); color: #f5eaff; }
+body:has(.lh-home):has(.music-mini:not(.music-mini--embedded)) #root { padding-bottom: 0; }
+body:has(.music-mini:not(.music-mini--embedded)) .lh-home .lh-footer {
+  padding-bottom: calc(var(--lh-player-clearance, 100px) + env(safe-area-inset-bottom));
+}
+body:has(.music-mini:not(.music-mini--embedded) .music-mini__error) .lh-home .lh-footer {
+  --lh-player-clearance: 126px;
+}
+@media (max-width: 720px) {
+  body:has(.music-mini:not(.music-mini--embedded)) .lh-home .lh-footer { --lh-player-clearance: 126px; }
+  body:has(.music-mini:not(.music-mini--embedded) .music-mini__error) .lh-home .lh-footer { --lh-player-clearance: 154px; }
+}
 
 .lh-footer-inner, .lh-footer nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 23px; }
 .lh-footer-inner { min-height: 85px; justify-content: space-between; padding-block: 16px; }
