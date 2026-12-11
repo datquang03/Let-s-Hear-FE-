@@ -4,6 +4,9 @@ const songsPath = "/songs";
 const songPath = (id) => `${songsPath}/${encodeURIComponent(id)}`;
 
 const songApi = {
+  getUploadMode: async () => (await api.get(songsPath + "/upload-mode")).data,
+  createUploadToken: async (kind, extension) =>
+    (await api.post(songsPath + "/upload-token", { kind, extension })).data,
   getAllSongs: async (params, { signal } = {}) =>
     (await api.get(songsPath, { params, signal })).data,
   getAllArtists: async ({ signal } = {}) =>

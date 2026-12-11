@@ -25,6 +25,7 @@ export default function MusicPlayerProvider({ children }) {
   const [queue, setQueue] = useState([]);
   const [playing, setPlaying] = useState(false);
   const [repeat, setRepeat] = useState(false);
+  const [shuffle, setShuffle] = useState(false);
   const [volume, setVolume] = useState(.65);
   const [muted, setMuted] = useState(false);
   const [position, setPosition] = useState(0);
@@ -74,6 +75,7 @@ export default function MusicPlayerProvider({ children }) {
       cancelFavoriteRequests();
       close();
       setRepeat(false);
+      setShuffle(false);
       setMuted(false);
       setVolume(.65);
       setListenStats({});
@@ -232,7 +234,10 @@ export default function MusicPlayerProvider({ children }) {
       if (!related.length && !controller.signal.aborted) {
         related = playable(await songApi.getAllSongs({ limit: 20 }, options));
       }
-      if (!controller.signal.aborted) setQueue([track, ...related]);
+      if (!controller.signal.aborted) {
+        const upcoming = shuffle ? related.sort(() => Math.random() - .5) : related;
+        setQueue([track, ...upcoming]);
+      }
     } catch {
       // Playback stays available if the catalog request fails.
     }
@@ -266,6 +271,22 @@ export default function MusicPlayerProvider({ children }) {
   const hasNext = index >= 0 && index < queue.length - 1;
   const hasPrevious = index > 0;
 
+  function toggleShuffle() {
+    const next = !shuffle;
+    setShuffle(next);
+    if (!next || !song) return;
+    setQueue((currentQueue) => {
+      const currentIndex = currentQueue.findIndex((track) => track._id === song._id);
+      const currentTrack = currentIndex >= 0 ? currentQueue[currentIndex] : song;
+      const upcoming = currentQueue.filter((track) => track._id !== song._id);
+      for (let index = upcoming.length - 1; index > 0; index -= 1) {
+        const swap = Math.floor(Math.random() * (index + 1));
+        [upcoming[index], upcoming[swap]] = [upcoming[swap], upcoming[index]];
+      }
+      return [currentTrack, ...upcoming];
+    });
+  }
+
   function skip(direction) {
     const track = index >= 0 ? queue[index + direction] : null;
     if (!track) return;
@@ -290,10 +311,11 @@ export default function MusicPlayerProvider({ children }) {
 
   return (
     <MusicPlayerContext.Provider value={{
-      song, playing, repeat, volume, muted, position, duration, error, hasPrevious, hasNext, listenStats,
+      song, queue, playing, repeat, shuffle, volume, muted, position, duration, error, hasPrevious, hasNext, listenStats,
       playSong, toggle, skip, seek, changeVolume, close,
       favoriteChanges, isFavorite, updateFavorite,
       toggleRepeat: () => setRepeat((current) => !current),
+      toggleShuffle,
       toggleMute: () => {
         if (volume === 0) changeVolume(.65);
         else setMuted((current) => !current);

@@ -1,0 +1,45 @@
+.collection-detail__hero {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 4vw, 34px);
+  padding: clamp(18px, 5vw, 48px);
+  border: 1px solid #e5d8f4;
+  border-radius: 22px;
+  background: linear-gradient(145deg, #fff 25%, #f2eaff);
+  color: #24163c;
+}
+
+.collection-detail__hero :is(.artist-avatar, .album-cover) { width: clamp(64px, 16vw, 144px); font-size: clamp(1.3rem, 4vw, 2.8rem); }
+.collection-detail__title { min-width: 0; }
+.collection-detail__hero h1 { min-width: 0; font-size: clamp(1.65rem, 6vw, 4rem); font-weight: 850; line-height: 1.12; overflow-wrap: anywhere; }
+.collection-detail__songs { margin-top: clamp(18px, 4vw, 32px); }
+.collection-detail__songs h2 { margin-bottom: 12px; font-size: clamp(1.25rem, 3vw, 1.9rem); font-weight: 820; }
+
+.song-page.album-detail,
+.song-page:has(.collection-detail__hero) {
+  background: radial-gradient(circle at 88% 8%, rgba(154,119,225,.14), transparent 28%), #141019;
+  color: #faf5ff;
+}
+body:has(.collection-detail__hero) #root { background: #141019; }
+.song-page:has(.collection-detail__hero) .song-page__back { color: #d8cfe3; }
+.collection-detail__hero {
+  min-height: 300px;
+  border: 1px solid rgba(255,255,255,.08);
+  background:
+    linear-gradient(90deg, rgba(20,16,25,.92), rgba(20,16,25,.28)),
+    radial-gradient(circle at 82% 42%, #69498d, #21182d 72%);
+  color: #faf5ff;
+}
+.collection-detail__hero :is(.artist-avatar, .album-cover) {
+  width: clamp(150px, 23vw, 220px);
+  border-radius: 18px;
+  box-shadow: 0 24px 54px rgba(7,4,20,.38);
+}
+.collection-detail__title p { color: #f1cd82; font-size: .68rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+.collection-detail__songs h2,
+.collection-detail__songs-heading { color: #faf5ff; }
+.collection-detail__songs-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}

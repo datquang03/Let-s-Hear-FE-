@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, AudioLines, CalendarDays, ChevronLeft, ChevronRight, Clock3, Disc3, Headphones, Music2, UserRound } from "lucide-react";
+import { ArrowUpRight, AudioLines, CalendarDays, ChevronRight, Clock3, Headphones, Music2, UserRound } from "lucide-react";
+import ArtistAvatar from "../../components/ArtistAvatar";
+import CardCarousel from "../../components/CardCarousel";
 import SongCard from "../../components/SongCard";
 import useAuth from "../../contexts/useAuth";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
 import songApi from "../../services/songApi";
-import { getMediaUrl } from "../../utils/mediaUrl";
 import useSongRequest from "./useSongRequest";
 import "./song-shelves.css";
 
@@ -15,49 +16,23 @@ const ROWS = [
 ];
 
 function ShelfTracks({ songs, label, details }) {
-  const track = useRef(null);
-  const [edges, setEdges] = useState({ previous: false, next: false });
-  const sync = useCallback(() => {
-    if (!track.current) return;
-    const { scrollLeft, scrollWidth, clientWidth } = track.current;
-    const previous = scrollLeft > 2;
-    const next = scrollLeft + clientWidth < scrollWidth - 2;
-    setEdges((value) => value.previous === previous && value.next === next ? value : { previous, next });
-  }, []);
-
-  useEffect(() => {
-    const observer = new ResizeObserver(sync);
-    observer.observe(track.current);
-    return () => observer.disconnect();
-  }, [sync, songs.length]);
-
-  function scroll(direction) {
-    track.current.scrollBy({
-      left: track.current.clientWidth * .82 * direction,
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-    });
-  }
-
   return (
-    <div className="song-shelf__carousel">
-      <div className="song-shelf__track" ref={track} onScroll={sync} tabIndex={0} role="region" aria-label={label}>
-        {songs.map((song) => <SongCard key={song._id} song={song} detail={details?.get(song._id)} />)}
-      </div>
-      {edges.previous && <button className="song-shelf__arrow song-shelf__arrow--previous" type="button" onClick={() => scroll(-1)} aria-label={`Cuộn trái: ${label}`}><ChevronLeft size={21} /></button>}
-      {edges.next && <button className="song-shelf__arrow song-shelf__arrow--next" type="button" onClick={() => scroll(1)} aria-label={`Cuộn phải: ${label}`}><ChevronRight size={21} /></button>}
-    </div>
+    <CardCarousel className="song-shelf__carousel" label={label}>
+      {songs.map((song) => <SongCard key={song._id} song={song} detail={details?.get(song._id)} />)}
+    </CardCarousel>
   );
 }
 
 const requestArtists = (signal) => songApi.getAllArtists({ signal });
+const artistKey = ({ artistId, artist }) => artistId ?? `legacy:${artist.toLocaleLowerCase("vi")}`;
 
 export function ArtistShelf() {
   const { status, response, message, retry } = useSongRequest(requestArtists);
   const [selected, setSelected] = useState(null);
   const panelId = useId();
   const artists = response?.data ?? [];
-  const active = artists.find(({ artist }) => artist === selected) ?? artists[0];
-  const cover = getMediaUrl(active?.songs.find((song) => song.coverImage)?.coverImage);
+  const active = artists.find((artist) => artistKey(artist) === selected) ?? artists[0];
+  const activeKey = active && artistKey(active);
 
   return (
     <section className="song-shelf song-shelf--artists" aria-label="Theo nghệ sĩ">
@@ -71,35 +46,33 @@ export function ArtistShelf() {
       {status === "ready" && (active ? (
         <div className="song-shelf__artist-stage">
           <div className="song-shelf__artists" role="group" aria-label="Chọn nghệ sĩ">
-            {artists.map(({ artist, songCount }) => (
-              <button type="button" key={artist} aria-pressed={active.artist === artist} aria-controls={panelId}
-                onClick={() => setSelected(artist)}>
-                <span className="song-shelf__artist-avatar" aria-hidden="true">
-                  {artist.split(/\s+/).slice(0, 2).map((word) => Array.from(word)[0]).join("").toLocaleUpperCase("vi")}
-                </span>
+            {artists.map((entry) => (
+              <button type="button" key={artistKey(entry)} aria-pressed={activeKey === artistKey(entry)} aria-controls={panelId}
+                onClick={() => setSelected(artistKey(entry))}>
+                <ArtistAvatar className="song-shelf__artist-avatar" name={entry.artist} avatar={entry.avatar} />
                 <span className="song-shelf__artist-label">
-                  <strong>{artist}</strong>
-                  <small>{songCount.toLocaleString("vi-VN")} bài hát</small>
+                  <strong>{entry.artist}</strong>
+                  <small>{entry.songCount.toLocaleString("vi-VN")} bài hát</small>
                 </span>
                 <ChevronRight className="song-shelf__artist-chevron" size={16} aria-hidden="true" />
               </button>
             ))}
           </div>
           <div className="song-shelf__artist-songs" id={panelId}>
-            <div className="song-shelf__artist-spotlight" key={active.artist}>
+            <div className="song-shelf__artist-spotlight" key={activeKey}>
               <div className="song-shelf__artist-copy">
                 <h3 aria-live="polite">{active.artist}</h3>
                 <p><AudioLines size={16} aria-hidden="true" /> {active.songCount.toLocaleString("vi-VN")} bài hát</p>
+                {active.artistId && <Link className="song-shelf__artist-link" to={`/artists/${encodeURIComponent(active.artistId)}`}>
+                  Xem nghệ sĩ <ArrowUpRight size={16} aria-hidden="true" />
+                </Link>}
               </div>
               <div className="song-shelf__artist-art" aria-hidden="true">
                 <div className="song-shelf__artist-record" />
-                <div className="song-shelf__artist-cover">
-                  <Disc3 size={36} />
-                  {cover && <img src={cover} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
-                </div>
+                <ArtistAvatar className="song-shelf__artist-cover" name={active.artist} avatar={active.avatar} />
               </div>
             </div>
-            <div className="song-shelf__artist-tracks" key={active.artist + "-tracks"}>
+            <div className="song-shelf__artist-tracks" key={`${activeKey}-tracks`}>
               <ShelfTracks songs={active.songs} label={`Bài hát của ${active.artist}`} />
             </div>
           </div>

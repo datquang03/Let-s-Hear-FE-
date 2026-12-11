@@ -1,0 +1,75 @@
+.beyond-sound {
+  --beyond-progress: 1;
+  position: relative;
+  padding-block: clamp(21px, 4svh, 43px) clamp(33px, 6svh, 72px);
+  scroll-margin-top: var(--lh-nav-height);
+  color: #fff4ff;
+  background: radial-gradient(ellipse at 50% calc(24% + var(--beyond-progress) * 19%), #3e2454, transparent 60%),
+    linear-gradient(#160f20, #1a1126 68%, #14101e);
+}
+.beyond-sound::before {
+  position: absolute;
+  inset: 0;
+  opacity: .24;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, #ebd2ef09 0 1px, transparent 1px 4px);
+  content: "";
+}
+.beyond-header { position: relative; z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 15px; padding-block: 7px; border-bottom: 1px solid #efc4ff30; font-size: clamp(.64rem, 1.18vw, .81rem); letter-spacing: .13em; text-transform: uppercase; }
+.beyond-header span:first-child { color: #ffd188; }
+.beyond-header span:last-child { color: #ddc7eb; }
+.beyond-composition { position: relative; height: clamp(370px, 63svh, 660px); margin-block: clamp(14px, 3svh, 34px) 6px; }
+.beyond-wordmark { text-align: center; }
+.beyond-wordmark > * { position: absolute; display: block; inset-inline: 0; line-height: 1.03; }
+.beyond-wordmark span { top: 7%; color: #fff5ff; font-size: clamp(5rem, 14vw, 13.4rem); font-weight: 880; letter-spacing: -.075em; text-transform: uppercase; }
+.beyond-wordmark em { z-index: 2; bottom: 1%; color: #ffd387; font-family: Georgia, "Times New Roman", serif; font-size: clamp(2.45rem, 7.5vw, 8rem); font-weight: 500; letter-spacing: -.045em; text-wrap: balance; text-shadow: 0 8px 25px #140d20; }
+.beyond-echo { position: absolute; top: 42%; inset-inline: 0; text-align: center; color: transparent; -webkit-text-stroke: 1px #ce9ee384; font-size: clamp(3.4rem, 11vw, 11rem); font-weight: 880; line-height: 1; letter-spacing: -.075em; text-transform: uppercase; user-select: none; }
+.beyond-orbits { position: absolute; inset: 19% 13% 5%; transform: rotate(-12deg); pointer-events: none; }
+.beyond-orbits::before { position: absolute; inset: 6%; background: radial-gradient(ellipse, #d1a1ff35, transparent 73%); content: ""; }
+.beyond-orbits i { position: absolute; inset: 18% 0; border: 1px solid #e7bbfb36; border-radius: 50%; transform: rotate(-11deg); }
+.beyond-orbits i:nth-child(2) { inset: 26% 5%; transform: rotate(14deg); }
+.beyond-orbits i:nth-child(3) { inset: 34% 0; transform: rotate(-6deg); border-style: dashed; }
+.beyond-model-anchor { position: absolute; inset: 9% 17% 13%; pointer-events: none; }
+.beyond-model-anchor::after { position: absolute; inset: 63% 17% 2%; background: radial-gradient(ellipse, #0f091bab, transparent 72%); content: ""; }
+.beyond-radio-fallback { position: absolute; z-index: 1; inset: 22% 0 0; display: flex; align-items: center; justify-content: center; gap: 20px; color: #ffd794; visibility: hidden; filter: drop-shadow(0 8px 24px #13081e); }
+.beyond-radio-fallback svg:nth-child(2) { width: clamp(70px, 24vw, 175px); height: auto; color: #f0cdef; }
+.lh-exhibition[data-webgl="fallback"] .beyond-radio-fallback { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .beyond-radio-fallback { visibility: visible; } }
+.beyond-statement { position: relative; z-index: 2; margin: 19px auto clamp(20px, 4.5svh, 52px); max-width: 64ch; text-align: center; }
+.beyond-statement p:first-child { color: #fff1fc; font-size: clamp(1.07rem, 2.6vw, 1.62rem); font-weight: 750; line-height: 1.34; text-wrap: balance; }
+.beyond-statement p + p { margin-top: 9px; color: #e3cde9; font-size: clamp(.86rem, 1.5vw, 1.04rem); line-height: 1.52; }
+.beyond-features { position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr) minmax(0, .95fr); align-items: start; gap: clamp(10px, 2vw, 26px); }
+.beyond-feature:nth-child(2) { margin-top: clamp(7px, 2.4vw, 30px); }
+.beyond-feature:nth-child(3) { margin-top: clamp(4px, 1.15vw, 17px); }
+.beyond-art { position: relative; isolation: isolate; overflow: hidden; aspect-ratio: 1.45; border-radius: 12px; background: #302139; box-shadow: 0 12px 36px #1109175c; }
+.beyond-feature:nth-child(2) .beyond-art { aspect-ratio: 1.65; }
+.beyond-feature:nth-child(3) .beyond-art { aspect-ratio: 1.33; }
+.beyond-art img { display: block; width: 100%; height: 110%; margin-top: -5%; object-fit: cover; }
+.beyond-art::after { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at var(--spot-x,50%) var(--spot-y,45%), #fff0ff35, transparent 58%); opacity: 0; content: ""; }
+.beyond-feature-copy { position: relative; padding: 12px 0 4px; }
+.beyond-index { color: #ffd188; font-size: .72rem; font-weight: 740; text-transform: uppercase; letter-spacing: .12em; }
+.beyond-line { display: inline-block; width: 43px; height: 1px; margin: 0 0 4px 8px; background: #d4a1ed79; transform-origin: left; }
+.beyond-feature h3 { margin: 4px 0; color: #fff5ff; font-size: clamp(1.36rem, 2.8vw, 2.35rem); font-weight: 800; line-height: 1.1; letter-spacing: -.028em; }
+.beyond-feature p { margin: 0; max-width: 38ch; color: #e3cde9; line-height: 1.5; font-size: clamp(.85rem, 1.1vw, .98rem); }
+.beyond-next { position: relative; z-index: 2; display: flex; justify-content: center; margin-top: clamp(21px, 4svh, 44px); }
+
+@media (max-width: 759px) {
+  .beyond-header { letter-spacing: .07em; }
+  .beyond-composition { height: clamp(237px, 72vw, 425px); }
+  .beyond-wordmark span { top: 7%; font-size: clamp(2.9rem, 13.6vw, 6.3rem); letter-spacing: -.065em; }
+  .beyond-wordmark em { font-size: clamp(1.9rem, 7.8vw, 4.8rem); }
+  .beyond-model-anchor { inset-inline: 8%; }
+  .beyond-orbits { inset-inline: 4%; }
+  .beyond-features { grid-template-columns: minmax(0, 1fr); gap: clamp(17px, 5vw, 28px); }
+  .beyond-feature:nth-child(n) { margin-top: 0; }
+  .beyond-feature:nth-child(n) .beyond-art { aspect-ratio: 1.65; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .beyond-art img { transition: transform .5s cubic-bezier(.2,.75,.25,1); }
+  .beyond-art::after, .beyond-line, .beyond-feature h3, .beyond-next svg { transition: opacity .35s ease, translate .3s ease, scale .3s ease, color .25s ease; }
+  .beyond-feature:hover .beyond-art img { transform: scale(1.065) translate(calc((50% - var(--spot-x, 50%)) * .04), calc((50% - var(--spot-y, 50%)) * .04)); }
+  .beyond-feature:hover .beyond-art::after { opacity: 1; }
+  .beyond-feature:hover h3 { color: #ffd188; translate: 3px 0; }
+  .beyond-feature:hover .beyond-line { scale: 1.22 1; }
+  .beyond-next a:hover svg { translate: 0 3px; }
+}

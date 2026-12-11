@@ -14,6 +14,7 @@
     "@hookform/resolvers": "^7.0.10",
     "@reduxjs/toolkit": "^2.16.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@vercel/blob": "^2.9.0",
     "axios": "^1.22.0",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.23",
@@ -29,6 +30,7 @@
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
+    "three": "^0.187.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

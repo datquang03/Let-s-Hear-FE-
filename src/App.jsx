@@ -14,6 +14,11 @@ import ProfilePage from "./pages/account/ProfilePage";
 import FavoritesPage from "./pages/account/FavoritesPage";
 import SettingsPage from "./pages/account/SettingsPage";
 import DashboardPage from "./pages/account/DashboardPage";
+import ArtistAdminPage from "./pages/account/ArtistAdminPage";
+import ArtistDetailsPage from "./pages/songs/ArtistDetailsPage";
+import AlbumAdminPage from "./pages/account/AlbumAdminPage";
+import AlbumCatalogPage from "./pages/songs/AlbumCatalogPage";
+import AlbumDetailsPage from "./pages/songs/AlbumDetailsPage";
 import SongCatalogPage from "./pages/songs/SongCatalogPage";
 import SongDetailsPage from "./pages/songs/SongDetailsPage";
 import MusicPlayerProvider from "./contexts/MusicPlayerProvider";
@@ -31,12 +36,17 @@ const App = () => {
               <Route path="/songs" element={<SongCatalogPage />} />
               <Route path="/search" element={<SongCatalogPage isSearch />} />
               <Route path="/songs/:songId" element={<SongDetailsPage />} />
+              <Route path="/artists/:artistId" element={<ArtistDetailsPage />} />
+              <Route path="/albums" element={<AlbumCatalogPage />} />
+              <Route path="/albums/:albumId" element={<AlbumDetailsPage />} />
               <Route path="/profile" element={<ProfilePage />} />
               <Route path="/favorites" element={<FavoritesPage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/dashboard/artists" element={<ArtistAdminPage />} />
+              <Route path="/dashboard/albums" element={<AlbumAdminPage />} />
             </Route>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />

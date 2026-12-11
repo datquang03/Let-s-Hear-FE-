@@ -29,6 +29,7 @@ import "./navbar.css";
 const NAV_LINKS = [
   { label: "Trang chủ", href: "/", icon: House },
   { label: "Bài hát", href: "/songs", icon: Music2 },
+  { label: "Album", href: "/albums", icon: Disc3 },
   { label: "Tìm kiếm", href: "/search", icon: Search },
 ];
 
@@ -65,7 +66,7 @@ const UserAvatar = ({ user }) => {
   );
 };
 
-const Navbar = ({ compact = false }) => {
+const Navbar = ({ compact = false, sticky = false }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { currentUser, isLoading, logout } = useAuth();
@@ -246,7 +247,7 @@ const Navbar = ({ compact = false }) => {
   };
 
   return (
-    <header className={`nav site-nav${compact ? " site-nav--compact" : ""}${searchOpen ? " site-nav--search-open" : ""}`}>
+    <header className={`nav site-nav${compact ? " site-nav--compact" : ""}${sticky ? " site-nav--sticky" : ""}${searchOpen ? " site-nav--search-open" : ""}`}>
       <Link className="site-brand" to="/" onClick={closeMobileMenu} aria-label="Trang chủ Let’s Hear">
         <Disc3 size={26} aria-hidden="true" />
         {!compact && <span>Let's Hear</span>}

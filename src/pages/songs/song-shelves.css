@@ -16,23 +16,8 @@
 .song-shelf__title p { margin-top: 2px; color: #645079; font-size: .84rem; overflow-wrap: anywhere; }
 .song-shelf__all { display: inline-flex; align-items: center; gap: 5px; min-height: 37px; padding: 5px 8px; border-radius: 8px; color: #523489; font-size: .85rem; font-weight: 760; text-decoration: none; }
 .song-shelf__all:hover { background-color: #f0e4ff; }
-.song-shelf__carousel { position: relative; min-width: 0; }
-.song-shelf__track {
-  display: grid;
-  min-width: 0;
-  grid-auto-columns: clamp(140px, 18vw, 177px);
-  grid-auto-flow: column;
-  gap: clamp(9px, 1.45vw, 17px);
-  overflow-x: auto;
-  padding: 9px 5px 10px;
-  overscroll-behavior-inline: contain;
-  scroll-padding-inline: 5px;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-  scrollbar-color: #c6ade8 transparent;
-}
-.song-shelf__track > .song-card {
-  scroll-snap-align: start;
+.song-shelf__carousel { --carousel-card-width: clamp(140px, 18vw, 177px); --carousel-gap: clamp(9px, 1.45vw, 17px); }
+.song-shelf__carousel .song-card {
   border-radius: 14px;
   background: #fff;
   box-shadow: 0 4px 12px #2a174217;
@@ -42,30 +27,11 @@
 .song-shelf .song-card__body { padding: 9px 10px 12px; }
 .song-shelf .song-card__body h3 { font-size: .92rem; }
 .song-shelf .song-card__artist { font-size: .81rem; }
-.song-shelf .song-card__album, .song-shelf .song-card__meta { display: none; }
+.song-shelf span.song-card__album, .song-shelf .song-card__meta { display: none; }
 .song-shelf .song-card__play { right: 8px; bottom: 8px; width: 38px; height: 38px; }
 .song-shelf .song-card__genre { top: 8px; left: 8px; max-width: calc(100% - 60px); padding: 3px 7px; font-size: .66rem; }
 .song-shelf .song-card__meter { bottom: 13px; left: 10px; height: 18px; gap: 2px; }
 .song-shelf .song-card__meter i { width: 3px; }
-.song-shelf__arrow {
-  position: absolute;
-  z-index: 6;
-  top: 43%;
-  display: grid;
-  width: 38px;
-  height: 38px;
-  place-items: center;
-  border: 1px solid #d8c2f4;
-  border-radius: 50%;
-  background: #fff;
-  color: #442382;
-  box-shadow: 0 4px 18px #30195642;
-  cursor: pointer;
-  transform: translateY(-50%);
-}
-.song-shelf__arrow--previous { left: -4px; }
-.song-shelf__arrow--next { right: -4px; }
-.song-shelf__arrow:hover { background-color: #efddff; }
 .song-shelf__notice { padding: 16px 0 5px; color: #645079; }
 .song-shelf__notice button { margin-top: 8px; color: #523489; font-weight: 750; text-decoration: underline; cursor: pointer; }
 .song-shelf--artists { background: radial-gradient(ellipse at 100% 0%, #f0e1fc, transparent 62%), #fff; }
@@ -146,12 +112,13 @@
 }
 .song-shelf__artist-copy h3 { font-size: clamp(1.5rem, 4.8vw, 3.35rem); font-weight: 850; letter-spacing: -.05em; line-height: 1.02; overflow-wrap: anywhere; }
 .song-shelf__artist-copy p { display: flex; align-items: center; gap: 6px; margin-top: 9px; color: #f2ddff; font-size: .85rem; }
+.song-shelf__artist-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; color: #fff; font-size: .85rem; font-weight: 750; }
+.song-shelf__artist-link:hover { text-decoration: underline; }
 .song-shelf__artist-art { position: relative; width: clamp(68px, 16vw, 165px); aspect-ratio: 1.48; }
 .song-shelf__artist-record, .song-shelf__artist-cover { position: absolute; top: 0; display: grid; height: 100%; aspect-ratio: 1; place-items: center; }
 .song-shelf__artist-record { right: 0; border: 1px solid #d4b2ff8c; border-radius: 50%; background: radial-gradient(circle, #ffd693 0 14%, transparent 15%), conic-gradient(transparent, #e6c5ff57, transparent 35%, #a6a0ff50, transparent 74%), repeating-radial-gradient(circle, #161122 0 2px, #48305a 3px 4px); box-shadow: 0 0 24px #bc90ff69; }
 .song-shelf__artist-cover { left: 0; overflow: hidden; border: 1px solid #ebd4ff9c; border-radius: 11px; background: radial-gradient(circle at 20% 20%, #8771dd, #32234f); color: #ffe4fb; box-shadow: 0 8px 24px #140a2b9c; }
-.song-shelf__artist-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.song-shelf__artist-cover img[hidden] { display: none; }
+.artist-avatar.song-shelf__artist-cover { width: auto; font-size: clamp(1rem, 3vw, 2rem); }
 .song-shelf__artist-tracks { margin-top: 8px; }
 .song-insights__views { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 12px 4px; }
 .song-insights__views button {
@@ -182,7 +149,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .song-shelf { animation: song-shelf-in .45s ease-out both; }
-  .song-shelf__all, .song-shelf__arrow, .song-shelf__artists button { transition: background-color .2s ease, border-color .2s ease; }
+  .song-shelf__all, .song-shelf__artists button { transition: background-color .2s ease, border-color .2s ease; }
   .song-shelf__artist-spotlight, .song-shelf__artist-tracks { animation: song-shelf-in .34s cubic-bezier(.23,.7,.25,1) both; }
   .song-shelf__artist-chevron { transition: opacity .2s ease; }
   .song-shelf__artist-record { animation: song-artist-record 1.5s ease-out both; transition: translate .35s ease; }
@@ -190,3 +157,41 @@
 }
 @keyframes song-shelf-in { from { opacity: 0; translate: 0 9px; } to { opacity: 1; translate: 0 0; } }
 @keyframes song-artist-record { from { rotate: -100deg; } to { rotate: 0deg; } }
+
+.song-catalog .song-shelves .song-shelf {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #faf5ff;
+  padding-inline: 0;
+}
+.song-catalog .song-shelves .song-shelf__title > svg,
+.song-catalog .song-shelves .song-shelf__all { color: #f1cd82; }
+.song-catalog .song-shelves .song-shelf__title h2 { color: #faf5ff; }
+.song-catalog .song-shelves .song-shelf__title p,
+.song-catalog .song-shelves .song-shelf__notice { color: #bfb3c8; }
+.song-catalog .song-shelves .song-shelf__all:hover { background: rgba(255,255,255,.06); }
+.song-catalog .song-shelves .song-card {
+  border: 1px solid rgba(255,255,255,.07);
+  background: #1c1624;
+  color: #faf5ff;
+  box-shadow: none;
+}
+.song-catalog .song-shelves .song-card__cover { border-radius: 13px 13px 0 0; }
+.song-catalog .song-shelves .song-card__body h3,
+.song-catalog .song-shelves .song-card__artist,
+.song-catalog .song-shelves .song-card__album { color: #faf5ff; }
+.song-catalog .song-shelves .song-card__artist { color: #bfb3c8; }
+.song-catalog .song-shelves .song-shelf__artists,
+.song-catalog .song-shelves .song-insights__views button {
+  border-color: rgba(255,255,255,.08);
+  background: #1c1624;
+  color: #faf5ff;
+}
+.song-catalog .song-shelves .song-shelf__artists button { color: #faf5ff; }
+.song-catalog .song-shelves .song-shelf__artists button:hover,
+.song-catalog .song-shelves .song-shelf__artists button[aria-pressed="true"] {
+  border-color: rgba(167,139,250,.28);
+  background: #292131;
+  box-shadow: inset 2px 0 #a78bfa;
+}

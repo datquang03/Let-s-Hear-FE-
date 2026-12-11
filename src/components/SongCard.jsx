@@ -4,6 +4,8 @@ import { Clock3, Disc3, Headphones, Play } from "lucide-react";
 import { useMusicPlayer } from "../contexts/musicPlayerContext";
 import { getMediaUrl } from "../utils/mediaUrl";
 import FavoriteSongButton from "./FavoriteSongButton";
+import SongArtist from "./SongArtist";
+import SongAlbum from "./SongAlbum";
 import "./song-card.css";
 
 const formatListens = new Intl.NumberFormat("vi-VN");
@@ -19,7 +21,7 @@ const NOTE_BURST = [
 const METER = [44, 74, 48, 100, 58, 87, 38];
 
 export default function SongCard({ song, detail, alreadySaved }) {
-  const { _id, title, artist, album, genre, duration, coverImage } = song;
+  const { _id, title, genre, duration, coverImage } = song;
   const coverUrl = getMediaUrl(coverImage);
   const destination = `/songs/${encodeURIComponent(_id)}`;
   const navigate = useNavigate();
@@ -81,8 +83,8 @@ export default function SongCard({ song, detail, alreadySaved }) {
       </div>
       <div className="song-card__body">
         <h3><Link className="song-card__link" to={destination} onClick={openSong}>{title}</Link></h3>
-        <p className="song-card__artist">{artist}</p>
-        {album && <p className="song-card__album">{album}</p>}
+        <SongArtist song={song} className="song-card__artist" />
+        <SongAlbum song={song} className="song-card__album" />
         {detail && <p className="song-card__detail">{detail}</p>}
         <div className="song-card__meta">
           {duration && <span><Clock3 size={15} aria-hidden="true" />{duration}</span>}

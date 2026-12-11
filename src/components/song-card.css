@@ -110,8 +110,13 @@
 .song-card__link { color: inherit; text-decoration: none; }
 .song-card__link::after { position: absolute; z-index: 2; inset: 0; border-radius: 22px; content: ""; }
 .song-card__link:focus-visible::after { outline: 3px solid #8060dc; outline-offset: 3px; }
-.song-card__artist { margin-top: 5px; color: #514366; }
-.song-card__album { margin-top: 3px; color: #685d79; font-size: .875rem; }
+.song-card__artist { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 6px; margin-top: 5px; color: #514366; overflow-wrap: anywhere; }
+.song-card__artist .artist-avatar { width: 23px; font-size: .6rem; }
+a.song-card__artist { position: relative; z-index: 3; }
+a.song-card__artist:hover { text-decoration: underline; }
+.song-card__album { display: block; width: fit-content; max-width: 100%; margin-top: 3px; color: #685d79; font-size: .875rem; }
+a.song-card__album { position: relative; z-index: 3; }
+a.song-card__album:hover { text-decoration: underline; }
 .song-card__meta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 14px; color: #5d506f; font-size: .8125rem; }
 .song-card__meta span { display: inline-flex; align-items: center; gap: 6px; }
 .song-card--burst { z-index: 5; }

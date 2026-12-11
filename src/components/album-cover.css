@@ -1,0 +1,15 @@
+.album-cover {
+  position: relative;
+  display: grid;
+  width: 44px;
+  aspect-ratio: 1;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #eee3fc, #d9c5fa);
+  color: #54358b;
+}
+
+.album-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.album-cover img[hidden] { display: none; }

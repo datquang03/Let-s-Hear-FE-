@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Heart } from "lucide-react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import SongCard from "../../components/SongCard";
+import CardCarousel from "../../components/CardCarousel";
 import useAuth from "../../contexts/useAuth";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
 import songApi from "../../services/songApi";
@@ -27,9 +28,9 @@ function FavoriteList({ page }) {
   return (
     <>
       {songs.length ? (
-        <div className="favorites-page__grid">
+        <CardCarousel label="Nhạc đã thích">
           {songs.map((song) => <SongCard key={song._id} song={song} alreadySaved />)}
-        </div>
+        </CardCarousel>
       ) : (
         <div className="favorites-page__notice">
           <p>{page > 1 ? "Trang này chưa có bài hát." : "Bạn chưa có bài hát nào trong danh sách yêu thích."}</p>

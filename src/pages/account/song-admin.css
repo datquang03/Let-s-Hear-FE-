@@ -74,6 +74,8 @@
 .song-admin .song-admin__primary:hover:not(:disabled) { background-color: #6342ab; }
 .song-admin .song-admin__danger { border-color: #f2c6cd; background: #fff1f3; color: #a22040; }
 .song-admin .song-admin__danger:hover:not(:disabled) { background-color: #ffe0e7; }
+.song-admin__artist-link { display: inline-flex; align-items: center; gap: 6px; min-height: 39px; padding: 7px 12px; border-radius: 10px; background: #4a2e89; color: #fff; font-weight: 750; }
+.song-admin__artist-link:hover { background: #6342ab; }
 .song-admin__list { display: grid; gap: 8px; list-style: none; padding: 0; }
 .song-admin__list li {
   display: grid;
@@ -87,6 +89,8 @@
   background: #fdfbff;
 }
 .song-admin__list li:hover { border-color: #d8c3f2; background-color: #f8f1ff; }
+.song-admin__list.collection-admin__list li { grid-template-columns: minmax(0, 1fr) auto; }
+.collection-admin__list .artist-avatar { width: 44px; }
 .song-admin__track { min-width: 0; }
 .song-admin__cover { position: relative; display: grid; width: 44px; aspect-ratio: 1; flex: 0 0 auto; place-items: center; overflow: hidden; border-radius: 9px; background: linear-gradient(140deg,#ebe2ff,#c9a9f4); color: #563a99; }
 .song-admin__cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -126,8 +130,8 @@ body:has(.song-studio[open]) { overflow: hidden; }
 .song-studio__fields, .song-studio__uploads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .song-studio__wide { grid-column: 1 / -1; }
 .song-studio__fields label { display: grid; min-width: 0; gap: 5px; font-size: .84rem; font-weight: 720; }
-.song-studio__fields input { width: 100%; max-width: 100%; min-width: 0; min-height: 43px; padding: 8px; border: 1px solid #ddcfee; border-radius: 10px; background: #fbf7ff; color: #211732; }
-.song-studio__fields input:focus { border-color: #a27adc; background-color: #fff; box-shadow: 0 0 0 2px #e8d6ff; }
+.song-studio__fields input, .song-studio__fields select { width: 100%; max-width: 100%; min-width: 0; min-height: 43px; padding: 8px; border: 1px solid #ddcfee; border-radius: 10px; background: #fbf7ff; color: #211732; }
+.song-studio__fields input:focus, .song-studio__fields select:focus { border-color: #a27adc; background-color: #fff; box-shadow: 0 0 0 2px #e8d6ff; }
 .song-studio__upload { display: grid; min-width: 0; align-content: start; gap: 5px; }
 .song-studio__drop { position: relative; display: grid; min-height: 113px; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 9px; padding: 11px; border: 1px dashed #b999e2; border-radius: 12px; background: #faf3ff; cursor: pointer; }
 .song-studio__drop:is(:hover, :focus-within, .is-dragging) { border-color: #754eb7; background-color: #f1e3ff; }
@@ -152,6 +156,7 @@ body:has(.song-studio[open]) { overflow: hidden; }
 }
 @media (max-width: 480px) {
   .song-admin__list li { grid-template-columns: minmax(0, 1fr); }
+  .song-admin__list.collection-admin__list li { grid-template-columns: minmax(0, 1fr); }
   .song-admin__list li > .song-admin__actions { grid-column: 1; grid-row: auto; justify-content: start; }
   .song-studio__uploads { grid-template-columns: minmax(0, 1fr); }
   .song-studio__drop { min-height: 84px; }

@@ -12,6 +12,8 @@
   backdrop-filter: blur(18px);
 }
 
+.site-nav--sticky { position: sticky; }
+
 .site-brand {
   display: inline-flex;
   align-items: center;

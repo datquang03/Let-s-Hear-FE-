@@ -57,7 +57,6 @@
 }
 .song-page__button:hover { background: #5c3596; }
 .song-page__count { margin: 24px 0 14px; color: #56476c; }
-.song-page__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 3vw, 26px); }
 .song-page__notice {
   display: grid;
   justify-items: center;
@@ -76,10 +75,8 @@
 
 @media (max-width: 760px) {
   .song-page { padding: 88px 20px 48px; }
-  .song-page__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 480px) {
   .song-page__hero { grid-template-columns: 1fr; }
   .song-page__vinyl { display: none; }
-  .song-page__grid { grid-template-columns: 1fr; }
 }

@@ -2,61 +2,22 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Link } from "react-router-dom";
 import { AudioLines, Disc3, FileAudio, Headphones, Image, Library, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import useAuth from "../../contexts/useAuth";
+import albumApi from "../../services/albumApi";
+import artistApi from "../../services/artistApi";
 import songApi from "../../services/songApi";
+import uploadSongBlob from "../../services/uploadSongBlob";
 import { getErrorMessage } from "../../utils/errorHandler";
 import { getMediaUrl } from "../../utils/mediaUrl";
 import useSongRequest from "../songs/useSongRequest";
+import AdminUploadField from "./AdminUploadField";
 import "./song-admin.css";
 
 const PAGE_SIZE = 12;
-const FIELDS = [["title", "Tên bài hát", 200], ["artist", "Nghệ sĩ", 100], ["album", "Album", 100], ["genre", "Thể loại", 50]];
+const FIELDS = [["title", "Tên bài hát", 200], ["genre", "Thể loại", 50]];
 const AUDIO_LIMIT = 100 * 1024 ** 2;
 const COVER_LIMIT = 5 * 1024 ** 2;
 const formatNumber = new Intl.NumberFormat("vi-VN");
 const WAVE = [16, 31, 44, 28, 63, 49, 78, 100, 65, 46, 73, 35, 51, 25, 17];
-
-function UploadField({ name, label, accept, hint, file, onFile, disabled, Icon, preview, image = false }) {
-  const input = useRef(null);
-  const imageRef = useRef(null);
-  const [dragging, setDragging] = useState(false);
-  useEffect(() => {
-    if (!file || !imageRef.current) return;
-    const url = URL.createObjectURL(file);
-    imageRef.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
-
-  return (
-    <div className="song-studio__upload">
-      <label className={`song-studio__drop${dragging ? " is-dragging" : ""}`}
-        onDragOver={(event) => { event.preventDefault(); if (!disabled) setDragging(true); }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          if (!disabled && event.dataTransfer.files[0]) {
-            input.current.value = "";
-            onFile(event.dataTransfer.files[0]);
-          }
-        }}>
-        <span className="song-studio__upload-art" aria-hidden="true">
-          <Icon size={25} />
-          {image && file ? <img key="local" ref={imageRef} alt="" onError={(event) => { event.currentTarget.hidden = true; }} onLoad={(event) => { event.currentTarget.hidden = false; }} />
-            : preview && <img key={preview} src={preview} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
-        </span>
-        <span className="song-studio__upload-copy">
-          <strong>{label}</strong><span>{file?.name || "Kéo thả hoặc chọn tệp"}</span><small>{hint}</small>
-        </span>
-        <input ref={input} name={name} type="file" accept={accept} disabled={disabled} aria-label={label}
-          onChange={(event) => onFile(event.currentTarget.files[0] ?? null)} />
-      </label>
-      {file && <button className="song-studio__clear" type="button" disabled={disabled} onClick={() => {
-        input.current.value = "";
-        onFile(null);
-      }}><X size={14} aria-hidden="true" /> Bỏ tệp đã chọn</button>}
-    </div>
-  );
-}
 
 function AdminSongRow({ song, busy, onEdit, onDelete }) {
   const cover = getMediaUrl(song.coverImage);
@@ -69,7 +30,7 @@ function AdminSongRow({ song, busy, onEdit, onDelete }) {
         </span>
         <div>
           <Link to={"/songs/" + encodeURIComponent(song._id)}>{song.title}</Link>
-          <small>{[song.artist, song.genre].filter(Boolean).join(" · ")}</small>
+          <small>{[song.artistDetails?.name ?? song.artist, song.genre].filter(Boolean).join(" · ")}</small>
         </div>
       </div>
       <div className="song-admin__track-meta">
@@ -109,6 +70,19 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
   const [coverFile, setCoverFile] = useState(null);
   const [removeCoverPreview, setRemoveCoverPreview] = useState(false);
   const dialog = useRef(null);
+  const { response, status, message, retry: reloadArtists } = useSongRequest(artistApi.list);
+  const artists = response?.data ?? [];
+  const artistNameCounts = new Map();
+  for (const { name } of artists) artistNameCounts.set(name, (artistNameCounts.get(name) ?? 0) + 1);
+  const initialArtistId = song?.artistId ?? song?.artistDetails?._id ?? "";
+  const artistName = song?.artistDetails?.name ?? song?.artist;
+  const [artistId, setArtistId] = useState(initialArtistId);
+  const { response: albumsResponse, status: albumsStatus, message: albumsMessage, retry: reloadAlbums } = useSongRequest(albumApi.list);
+  const albums = albumsResponse?.data ?? [];
+  const initialAlbumId = song?.albumId ?? song?.albumDetails?._id ?? "";
+  const albumName = song?.albumDetails?.name ?? song?.album;
+  const [albumId, setAlbumId] = useState(initialAlbumId);
+  const managementTab = useRef(null);
   const initialDate = song?.releaseDate?.slice(0, 10) || "";
 
   useLayoutEffect(() => {
@@ -116,6 +90,17 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
     element.showModal();
     return () => element.close();
   }, []);
+
+  useEffect(() => {
+    const refreshOnReturn = () => {
+      const catalog = managementTab.current;
+      managementTab.current = null;
+      if (catalog === "artists") reloadArtists();
+      if (catalog === "albums") reloadAlbums();
+    };
+    window.addEventListener("focus", refreshOnReturn);
+    return () => window.removeEventListener("focus", refreshOnReturn);
+  }, [reloadArtists, reloadAlbums]);
 
   async function save(event) {
     event.preventDefault();
@@ -130,6 +115,17 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
     for (const [field] of FIELDS) {
       const value = form.get(field).trim();
       if (!song || value !== (song[field] ?? "")) changes[field] = value;
+    }
+    if (artistId && artistId !== initialArtistId) changes.artistId = artistId;
+    if (!song && !artistId) return setError({ message: "Hãy chọn nghệ sĩ." });
+    if (changes.artistId && !artists.some(({ _id }) => _id === artistId)) {
+      return setError({ message: "Hãy chọn một nghệ sĩ trong danh sách hiện tại." });
+    }
+    if (albumId !== initialAlbumId) {
+      if (albumId && !albums.some(({ _id }) => _id === albumId)) {
+        return setError({ message: "Hãy chọn một album trong danh sách hiện tại." });
+      }
+      changes.albumId = albumId || null;
     }
     const releaseDate = form.get("releaseDate");
     if (releaseDate !== initialDate) changes.releaseDate = releaseDate || null;
@@ -152,7 +148,15 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
     setError(null);
     let savedUpload = false;
     try {
-      if (hasAudio || hasCover) {
+      const mode = hasAudio || hasCover ? (await songApi.getUploadMode()).data : null;
+      if (mode?.blob) {
+        if (hasAudio) changes.blobAudioUrl = await uploadSongBlob(audio, "audio");
+        if (hasCover) changes.blobCoverUrl = await uploadSongBlob(cover, "cover");
+        if (removeCover) changes.coverImage = null;
+        if (song) await songApi.updateSong(song._id, changes);
+        else await songApi.createSong(changes);
+      } else if (mode) {
+        if (mode.vercel) throw new Error("Backend chưa cấu hình Vercel Blob.");
         const data = new FormData();
         for (const [field, value] of Object.entries(changes)) data.set(field, value ?? "");
         if (hasAudio) data.set("audioFile", audio);
@@ -197,15 +201,47 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
                   {label}<input name={field} defaultValue={song?.[field] ?? ""} maxLength={maxLength} required={field === "title"} />
                 </label>
               ))}
+              <label>Nghệ sĩ
+                <select name="artistId" value={artistId} onChange={(event) => setArtistId(event.target.value)} required={!song}>
+                  <option value="" disabled={Boolean(initialArtistId)}>{artistName && !initialArtistId ? `${artistName} (chưa liên kết)` : "Chọn nghệ sĩ"}</option>
+                  {initialArtistId && !artists.some(({ _id }) => _id === initialArtistId) &&
+                    <option value={initialArtistId}>{artistName}</option>}
+                  {artists.map(({ _id, name }) => <option key={_id} value={_id}>
+                    {artistNameCounts.get(name) > 1 ? `${name} · ${_id.slice(-6)}` : name}
+                  </option>)}
+                </select>
+              </label>
+              {status === "loading" && <p role="status">Đang tải nghệ sĩ…</p>}
+              {(status === "error" || status === "missing") && <SongError error={{ message }} />}
+              {status !== "loading" && <div className="song-studio__wide song-admin__actions">
+                {status === "ready" && !artists.length && <Link className="song-admin__artist-link" to="/dashboard/artists" target="_blank" rel="noopener"
+                  onClick={() => { managementTab.current = "artists"; }}><Plus size={16} aria-hidden="true" /> Thêm nghệ sĩ</Link>}
+                <button type="button" onClick={reloadArtists}>Tải lại danh sách nghệ sĩ</button>
+              </div>}
+              <label>Album
+                <select name="albumId" value={albumId} onChange={(event) => setAlbumId(event.target.value)}>
+                  <option value="">{albumName && !initialAlbumId ? `${albumName} (chưa liên kết)` : "Không gắn album"}</option>
+                  {initialAlbumId && !albums.some(({ _id }) => _id === initialAlbumId) &&
+                    <option value={initialAlbumId}>{albumName}</option>}
+                  {albums.map(({ _id, name }) => <option key={_id} value={_id}>{name}</option>)}
+                </select>
+              </label>
               <label>Ngày phát hành<input name="releaseDate" type="date" defaultValue={initialDate} /></label>
+              {albumsStatus === "loading" && <p role="status">Đang tải album…</p>}
+              {(albumsStatus === "error" || albumsStatus === "missing") && <SongError error={{ message: albumsMessage }} />}
+              {albumsStatus !== "loading" && <div className="song-studio__wide song-admin__actions">
+                <Link className="song-admin__artist-link" to="/dashboard/albums" target="_blank" rel="noopener"
+                  onClick={() => { managementTab.current = "albums"; }}><Plus size={16} aria-hidden="true" /> Thêm album</Link>
+                <button type="button" onClick={reloadAlbums}>Tải lại danh sách album</button>
+              </div>}
             </div>
           </fieldset>
           <fieldset disabled={saving}>
             <legend>Tệp tải lên</legend>
             <div className="song-studio__uploads">
-              <UploadField name="audioFile" label="Tệp nhạc" accept=".mp3,.mp4" hint="MP3 hoặc MP4 · tối đa 100 MiB"
+              <AdminUploadField name="audioFile" label="Tệp nhạc" accept=".mp3,.mp4" hint="MP3 hoặc MP4 · tối đa 100 MiB"
                 file={audioFile} onFile={setAudioFile} disabled={saving} Icon={FileAudio} />
-              <UploadField name="coverImage" label="Ảnh bìa" accept=".jpg,.jpeg,.png,.webp,.gif" hint="JPG, PNG, WEBP hoặc GIF · tối đa 5 MiB"
+              <AdminUploadField name="coverImage" label="Ảnh bìa" accept=".jpg,.jpeg,.png,.webp,.gif" hint="JPG, PNG, WEBP hoặc GIF · tối đa 5 MiB"
                 file={coverFile} onFile={(file) => { setCoverFile(file); if (file) setRemoveCoverPreview(false); }}
                 preview={removeCoverPreview ? null : getMediaUrl(song?.coverImage)} disabled={saving} Icon={Image} image />
             </div>
