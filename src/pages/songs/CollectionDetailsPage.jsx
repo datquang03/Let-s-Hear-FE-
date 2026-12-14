@@ -43,7 +43,7 @@ function CollectionSongs({ id, page, label, getSongs }) {
 }
 
 function CollectionProfile({ id, page, config }) {
-  const { get, getSongs, label, Cover } = config;
+  const { get, getSongs, label, Cover, ProfileContent } = config;
   const request = useCallback((signal) => get(id, { signal }), [get, id]);
   const subject = label.toLocaleLowerCase("vi");
   const { status, response, message, retry } = useSongRequest(request);
@@ -64,6 +64,7 @@ function CollectionProfile({ id, page, config }) {
           <h1>{record.name}</h1>
         </div>
       </header>
+      {ProfileContent && <ProfileContent record={record} />}
       <CollectionSongs key={page} id={id} page={page} label={label} getSongs={getSongs} />
     </>
   );

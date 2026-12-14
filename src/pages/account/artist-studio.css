@@ -27,7 +27,7 @@
 .artist-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 9px; border: 1px solid var(--manage-line); background: var(--manage-surface); border-radius: 10px; }
 .artist-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; flex: 1 1 170px; color: var(--manage-muted); }
 .artist-search input { min-width: 0; width: 100%; min-height: 44px; color: var(--manage-text); }
-.artist-toolbar select, .artist-name-label input {
+.artist-toolbar select, .artist-name-label input, .artist-name-label textarea {
   min-height: 44px; padding: 6px 9px; border: 1px solid var(--manage-line); border-radius: 7px;
   color: var(--manage-text); background: var(--manage-rise); color-scheme: dark;
 }
@@ -109,7 +109,8 @@ body:has(.artist-dialog[open]) { overflow: hidden; }
 .artist-preview strong, .artist-detail-hero h3 { overflow-wrap: anywhere; font-size: clamp(1.12rem, 3vw, 1.75rem); }
 .artist-editor-layout fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; align-content: start; gap: 10px; }
 .artist-name-label { display: grid; gap: 6px; font-size: .87rem; }
-.artist-name-label input { width: 100%; }
+.artist-name-label :is(input, textarea) { width: 100%; }
+.artist-name-label textarea { resize: vertical; font: inherit; }
 .artist-name-label small { justify-self: end; color: var(--manage-muted); }
 .artist-drop { position: relative; display: flex; align-items: center; gap: 9px; min-height: 95px; padding: 10px; border: 1px dashed var(--manage-line); border-radius: 9px; cursor: pointer; }
 .artist-drop:is(:hover,:focus-within,.is-dragging) { border-color: var(--manage-primary); background: var(--manage-rise); }

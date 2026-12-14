@@ -143,6 +143,21 @@
 }
 .auth-submit:hover:not(:disabled) { background-color: #4e37ac; box-shadow: 0 8px 20px #4e37ac40; }
 .auth-submit:disabled { opacity: .62; cursor: default; }
+.auth-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--auth-muted);
+  border-radius: 12px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: none;
+}
+.auth-google:hover { background: #7c65bc1a; }
+.auth-google-error { margin-top: 8px; color: #b42345; font-size: .88rem; }
 .auth-switch { margin-top: 16px; font-size: .88rem; }
 .auth-switch--secondary { margin-top: 8px; }
 .auth-field__hint { font-size: .8rem; }

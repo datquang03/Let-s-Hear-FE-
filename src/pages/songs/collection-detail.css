@@ -11,6 +11,18 @@
 
 .collection-detail__hero :is(.artist-avatar, .album-cover) { width: clamp(64px, 16vw, 144px); font-size: clamp(1.3rem, 4vw, 2.8rem); }
 .collection-detail__title { min-width: 0; }
+.collection-detail__bio {
+  margin-top: clamp(18px, 4vw, 32px);
+  padding: clamp(18px, 4vw, 36px);
+  border: 1px solid rgba(255,255,255,.13);
+  border-radius: 18px;
+  background: #21182d;
+}
+.collection-detail__bio h2 { margin: 0 0 1rem; font-size: clamp(1.25rem, 3vw, 1.9rem); }
+.collection-detail__bio dl { display: flex; flex-wrap: wrap; gap: 1rem 2rem; margin: 0 0 1rem; }
+.collection-detail__bio dt { color: #f1cd82; font-size: .82rem; }
+.collection-detail__bio dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.collection-detail__bio p { max-width: 72ch; margin: 0; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .collection-detail__hero h1 { min-width: 0; font-size: clamp(1.65rem, 6vw, 4rem); font-weight: 850; line-height: 1.12; overflow-wrap: anywhere; }
 .collection-detail__songs { margin-top: clamp(18px, 4vw, 32px); }
 .collection-detail__songs h2 { margin-bottom: 12px; font-size: clamp(1.25rem, 3vw, 1.9rem); font-weight: 820; }

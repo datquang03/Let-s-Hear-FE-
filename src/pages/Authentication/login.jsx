@@ -1,12 +1,24 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, LockKeyhole, UserRound } from "lucide-react";
 import AuthLayout, { AuthField, AuthSubmit } from "./AuthLayout";
 import useAuth from "../../contexts/useAuth";
+import { apiBaseUrl } from "../../config/apiBaseUrl";
 import { notifySuccess } from "../../components/musicToastService";
 import { handleApiError } from "../../utils/errorHandler";
 
+const googleErrors = new Map([
+  ["unavailable", "Đăng nhập Google chưa được cấu hình."],
+  ["expired", "Phiên đăng nhập Google đã hết hạn. Hãy thử lại."],
+  ["cancelled", "Bạn đã hủy đăng nhập Google."],
+  ["email_in_use", "Email này đã có tài khoản. Hãy đăng nhập bằng tên người dùng và mật khẩu."],
+  ["blocked", "Tài khoản này hiện không thể đăng nhập."],
+  ["failed", "Đăng nhập Google thất bại. Hãy thử lại."],
+]);
+
 const Login = () => {
+  const [params] = useSearchParams();
+  const googleError = googleErrors.get(params.get("google"));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
   const { login } = useAuth();
@@ -71,6 +83,10 @@ const Login = () => {
           {isSubmitting ? "Đang đăng nhập..." : "Đăng nhập"}
         </AuthSubmit>
       </form>
+      <a className="auth-google" href={`${apiBaseUrl.replace(/\/$/, "")}/auth/google`}>
+        Đăng nhập với Google
+      </a>
+      {googleError && <p className="auth-google-error" role="alert">{googleError}</p>}
       <p className="auth-switch">
         Chưa có tài khoản?{" "}
         <Link className="auth-link" to="/register">
