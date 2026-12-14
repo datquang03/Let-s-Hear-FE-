@@ -31,7 +31,7 @@ export default function AdminUploadField({ name, label, accept, hint, file, onFi
             : preview && <img key={preview} src={preview} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
         </span>
         <span className="song-studio__upload-copy">
-          <strong>{label}</strong><span>{file?.name || "Kéo thả hoặc chọn tệp"}</span><small>{hint}</small>
+          <strong>{label}</strong><span>{file?.name || "Kéo thả hoặc chọn tệp"}</span><small>{file ? `Đã chọn · ${(file.size / 1024 ** 2).toFixed(2)} MiB` : hint}</small>
         </span>
         <input ref={input} name={name} type="file" accept={accept} disabled={disabled} aria-label={label}
           onChange={(event) => {

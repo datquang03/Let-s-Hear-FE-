@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import gsap from "gsap";
 import { Flip } from "gsap/Flip";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
+  AlignLeft,
   ArrowLeft,
   ArrowUpRight,
   AudioLines,
@@ -34,6 +35,8 @@ import useAuth from "../../contexts/useAuth";
 import songApi from "../../services/songApi";
 import useSongRequest from "./useSongRequest";
 import VinylScene from "./VinylScene";
+import SongLyrics from "./SongLyrics";
+import { parseLyrics } from "../../utils/lyrics";
 import "./song-pages.css";
 import "./song-detail.css";
 
@@ -211,7 +214,7 @@ function useShelfReveal(itemCount) {
       const items = section.current.querySelectorAll(".song-detail__queue-row, .song-card__media");
       const timeline = gsap.timeline({ scrollTrigger: trigger, defaults: { ease: "power2.out" } })
         .from(".song-detail__section-heading h2, .song-detail__artist-profile h2", {
-          clipPath: "inset(0 0 100%)", duration: .55,
+          opacity: 0, y: 10, duration: .55, clearProps: "opacity,transform",
         });
       if (portrait) timeline.from(portrait, { clipPath: "inset(0 100% 0 0)", duration: .55 }, 0);
       if (items.length) timeline.from(items, { opacity: .48, y: 10, stagger: .045, duration: .43 }, .12);
@@ -273,7 +276,7 @@ const modes = [
   { id: "immersive", label: "Đắm chìm", Icon: Maximize2 },
 ];
 
-function SongStudio({ song }) {
+function SongStudio({ song, hasLyrics }) {
   const player = useMusicPlayer();
   const { currentUser } = useAuth();
   const [mode, setMode] = useState("standard");
@@ -457,6 +460,7 @@ function SongStudio({ song }) {
             <div className="song-detail__action-row">
               <FavoriteSongButton key={song._id} song={song} />
               {audio && <MusicVolume />}
+              {hasLyrics && mode !== "immersive" && <a className="song-detail__icon-button" href="#song-lyrics" aria-label="Đến lời bài hát" title="Lời bài hát"><AlignLeft size={19} /></a>}
               {hasQueue && mode !== "immersive" && <a className="song-detail__icon-button" href="#song-studio-queue" aria-label="Đến hàng đợi" title="Hàng đợi"><ListMusic size={19} /></a>}
               {(typeof navigator.share === "function" || navigator.clipboard) && <details className="song-detail__more">
                 <summary className="song-detail__icon-button" aria-label="Tùy chọn bài hát"><Ellipsis size={21} /></summary>
@@ -486,6 +490,7 @@ function SongDetails({ songId }) {
   const request = useCallback(async (signal) => ({ ...await songApi.getSongById(songId, { signal }), requestedId: songId }), [songId]);
   const { status, response, message, retry } = useSongRequest(request);
 
+  const lyrics = useMemo(() => parseLyrics(response?.data?.lyrics), [response?.data?.lyrics]);
   if (status === "loading") return <p className="song-page__notice" role="status">Đang tải bài hát…</p>;
   if (status !== "ready") return (
     <div className="song-page__notice">
@@ -500,7 +505,14 @@ function SongDetails({ songId }) {
 
   return (
     <div className="song-detail-layout" inert={loadingTrack || undefined} aria-busy={loadingTrack}>
-      <SongStudio song={song} />
+      <SongStudio song={song} hasLyrics={lyrics.kind !== "empty"} />
+      {song.description?.trim() && (
+        <section className="song-detail__description" aria-labelledby="song-description-heading">
+          <h2 id="song-description-heading">Về bài hát</h2>
+          <p>{song.description}</p>
+        </section>
+      )}
+      {lyrics.kind !== "empty" && <SongLyrics key={song._id} song={song} lyrics={lyrics} />}
       <ListeningQueue song={song} />
       <ArtistSpotlight key={song._id} song={song} />
       {song.genre?.trim() && <RelatedSongs key={song._id} song={song} />}

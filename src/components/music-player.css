@@ -46,7 +46,7 @@
 .music-seek { width: 100%; min-width: 0; accent-color: #9bf5dd; cursor: pointer; }
 .music-seek:disabled { cursor: default; }
 
-body:has(.music-mini) #root { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
+body:has(.music-mini):where(:not(:has(.dashboard-layout))) #root { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
 body:has(.song-detail-page) #root { background: #fff; }
 .music-mini {
   position: fixed;

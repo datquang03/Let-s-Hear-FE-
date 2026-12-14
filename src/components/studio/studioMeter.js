@@ -1,8 +1,13 @@
-﻿export function createStudioMeter(element) {
+import { smoothStudioBands } from "./studioBands";
+import { createDecodedStudioMeter } from "./decodedStudioMeter";
+
+export function createStudioMeter(element) {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   const capture = element.captureStream ?? element.mozCaptureStream;
   const signal = { bass: 0, mid: 0, treble: 0, rms: 0, transient: 0, spectrum: null, waveform: null, available: false };
-  if (!Context || !capture) return { read: () => signal, activate() {}, deactivate() {}, dispose() {} };
+  if (!Context) return { read: () => signal, activate() {}, deactivate() {}, dispose() {} };
+
+  if (!capture) return createDecodedStudioMeter(element, Context, signal);
 
   // Capture a copy of the media output. The original element still plays directly.
   // In particular, a CORS failure must never route the audible signal into a silent graph.
@@ -117,7 +122,7 @@
   }
 
   function read(dt) {
-    const listening = Boolean(enabled && !element.paused && !element.ended && connection && !capturedTrack?.muted && context.state === "running");
+    const listening = Boolean(enabled && !element.paused && !element.ended && !element.seeking && element.readyState >= 3 && connection && !capturedTrack?.muted && context.state === "running");
     let bass = 0;
     let mid = 0;
     let treble = 0;
@@ -151,6 +156,7 @@
       cooldown = .22;
     }
     previousBass = bass;
+    smoothStudioBands(signal, dt);
     return signal;
   }
 

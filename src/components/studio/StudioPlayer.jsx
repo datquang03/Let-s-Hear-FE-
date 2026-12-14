@@ -1,7 +1,7 @@
-﻿import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
-import { AudioLines, ChevronDown, Disc3, Droplet, History, ListMusic, Maximize, Minimize, Moon, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { AudioLines, ChevronDown, Disc3, Droplet, History, ListMusic, Maximize, Minimize, Moon, Mic2, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Waves, X } from "lucide-react";
 import AlbumCover from "../AlbumCover";
 import FavoriteSongButton from "../FavoriteSongButton";
 import ListeningHistory from "../ListeningHistory";
@@ -11,55 +11,93 @@ import SongArtist from "../SongArtist";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
 import { formatPlaybackTime } from "../../utils/formatPlaybackTime";
 import { getMediaUrl } from "../../utils/mediaUrl";
+import songApi from "../../services/songApi";
+import { parseLyrics } from "../../utils/lyrics";
+import StudioLyrics from "./StudioLyrics";
 import StudioStage, { StudioAtmosphere } from "./StudioStage";
 import "./studio-player.css";
 
 const modes = [
+  { id: "fluid", label: "Fluid", Icon: Waves },
+  { id: "orbit", label: "Orbit", Icon: Disc3 },
+  { id: "liquid", label: "Aurora", Icon: Droplet },
   { id: "halo", label: "Spectrum", Icon: AudioLines },
-  { id: "liquid", label: "Liquid", Icon: Droplet },
-  { id: "universe", label: "Universe", Icon: Sparkles },
-  { id: "vinyl", label: "Vinyl", Icon: Disc3 },
-  { id: "pure", label: "Pure", Icon: Moon },
+  { id: "pure", label: "Minimal", Icon: Moon },
 ];
 
 function Waveform({ data, progress }) {
+  const gradient = useId();
   return <svg className="studio-timeline__waveform" aria-hidden="true"
     viewBox={`0 0 ${data.width} 100`} preserveAspectRatio="none">
+    <defs><linearGradient id={gradient}><stop stopColor="var(--studio-ink)" /><stop offset="1" stopColor="var(--studio-gold)" /></linearGradient></defs>
     <path className="studio-timeline__waveform-track" d={data.path} />
     <path className="studio-timeline__waveform-played" d={data.path}
-      style={{ clipPath: `inset(0 ${100 - progress}% 0 0)` }} />
+      style={{ clipPath: `inset(0 ${100 - progress}% 0 0)`, stroke: `url(#${gradient})` }} />
   </svg>;
 }
 
 function StudioTimeline({ player }) {
   const { duration, position, song, seek } = player;
   const [hover, setHover] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const dragging = useRef(false);
+  const [compact, setCompact] = useState(() => matchMedia("(max-width: 650px)").matches);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 650px)");
+    const sync = () => setCompact(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const canSeek = Number.isFinite(duration) && duration > 0;
   const metadataDuration = Number.isFinite(song.durationSeconds) && song.durationSeconds > 0 ? song.durationSeconds : 0;
   const total = canSeek ? duration : metadataDuration;
-  const progress = total ? Math.max(0, Math.min(100, (position / total) * 100)) : 0;
+  const progress = total ? Math.max(0, Math.min(100, ((draft ?? position) / total) * 100)) : 0;
+  const preview = draft !== null && total ? draft / total : hover;
   const waveform = useMemo(() => {
     const peaks = song.peaks;
     if (!Array.isArray(peaks) || !peaks.length || !peaks.every(Number.isFinite)) return null;
-    const path = peaks.map((peak, index) => {
-      const height = Math.max(2, Math.min(100, peak * 100));
-      return `M ${index * 4 + .5} ${(100 - height) / 2} h 3 v ${height} h -3 z`;
+    const count = Math.min(peaks.length, compact ? 84 : 192);
+    const path = Array.from({ length: count }, (_, index) => {
+      const begin = Math.floor(index * peaks.length / count);
+      const end = Math.floor((index + 1) * peaks.length / count);
+      const peak = Math.max(...peaks.slice(begin, end));
+      const height = Math.max(4, Math.min(100, peak * 100));
+      const x = index * 4 + 2;
+      return `M ${x} ${(100 - height) / 2} v ${height}`;
     }).join(" ");
-    return { width: peaks.length * 4, path };
-  }, [song.peaks]);
+    return { width: count * 4, path };
+  }, [song.peaks, compact]);
   return <div className="studio-timeline">
     <div className="studio-timeline__rail" data-waveform={Boolean(waveform)} style={{ "--studio-progress": `${progress}%` }} onPointerLeave={() => setHover(null)}>
       {waveform && <Waveform data={waveform} progress={progress} />}
-      <input type="range" min="0" max={total || 1} step=".1" value={Math.min(position, total || 1)}
+      {waveform && <i className="studio-timeline__head" aria-hidden="true" />}
+      <input type="range" min="0" max={total || 1} step=".1" value={Math.min(draft ?? position, total || 1)}
         aria-label="Vị trí phát" aria-valuetext={formatPlaybackTime(position)} disabled={!canSeek}
-        onChange={(event) => seek(Number(event.target.value))}
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) return;
+          dragging.current = true;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerUp={(event) => {
+          if (!dragging.current) return;
+          dragging.current = false;
+          seek(Number(event.currentTarget.value));
+          setDraft(null);
+        }}
+        onPointerCancel={() => { dragging.current = false; setDraft(null); }}
+        onBlur={() => { dragging.current = false; setDraft(null); }}
+        onChange={(event) => {
+          const next = Number(event.target.value);
+          if (dragging.current) setDraft(next);
+          else seek(next);
+        }}
         onPointerMove={(event) => {
           if (!canSeek || event.pointerType !== "mouse") return;
           const rect = event.currentTarget.getBoundingClientRect();
           setHover(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)));
         }} />
-      {canSeek && hover !== null && <span className="studio-timeline__tooltip" style={{ left: `${Math.max(5, Math.min(95, hover * 100))}%` }} aria-hidden="true">
-        {formatPlaybackTime(hover * total)}
+      {canSeek && preview !== null && <span className="studio-timeline__tooltip" style={{ left: `${Math.max(5, Math.min(95, preview * 100))}%` }} aria-hidden="true">
+        {formatPlaybackTime(preview * total)}
       </span>}
     </div>
     <div className="studio-timeline__times"><span>{formatPlaybackTime(position)}</span><span>{total ? formatPlaybackTime(total) : song.duration ?? "—"}</span></div>
@@ -102,7 +140,29 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
   const player = useMusicPlayer();
   const song = player.song;
   const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [mode, setMode] = useState(reduced ? "pure" : "halo");
+  const [mode, setMode] = useState(reduced ? "pure" : "fluid");
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const lyricsButton = useRef(null);
+  const lyricsPanel = useRef(null);
+  const lyricsExit = useRef(null);
+  const layoutBeforeLyrics = useRef(null);
+  const [lyricsResponse, setLyricsResponse] = useState(null);
+  const lyricsSource = song.lyrics === undefined && lyricsResponse?.id === song._id ? lyricsResponse?.value : song.lyrics;
+  const lyrics = useMemo(() => parseLyrics(lyricsSource), [lyricsSource]);
+
+  useEffect(() => {
+    if (song.lyrics !== undefined) return;
+    const controller = new AbortController();
+    songApi.getSongById(song._id, { signal: controller.signal }).then(response => {
+      if (!controller.signal.aborted) setLyricsResponse({ id: song._id, value: response.data?.lyrics });
+    }, () => {});
+    return () => controller.abort();
+  }, [song._id, song.lyrics]);
+
+  useEffect(() => () => {
+    lyricsExit.current?.revert();
+    lyricsExit.current = null;
+  }, [song._id]);
   const [drawer, setDrawer] = useState(null);
   const [cinema, setCinema] = useState(false);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
@@ -201,6 +261,51 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
     setDrawer(name);
   }
 
+  useLayoutEffect(() => {
+    const positions = layoutBeforeLyrics.current;
+    layoutBeforeLyrics.current = null;
+    if (!positions || reduced) return;
+    const context = gsap.context(() => {
+      for (const [element, previous] of positions) {
+        const next = element.getBoundingClientRect();
+        gsap.from(element, {
+          x: previous.left - next.left,
+          y: previous.top - next.top,
+          duration: .37,
+          ease: "power3.out",
+          clearProps: "transform",
+        });
+      }
+    }, shellRef.current);
+    return () => context.revert();
+  }, [lyricsOpen, reduced, shellRef]);
+  function toggleLyrics() {
+    function capture() {
+      if (reduced) return;
+      layoutBeforeLyrics.current = Array.from(
+        shellRef.current.querySelectorAll(".studio-info__title,.studio-controls"),
+        element => [element, element.getBoundingClientRect()],
+      );
+    }
+    if (!lyricsOpen) {
+      capture();
+      setCinema(false);
+      setIdle(false);
+      setLyricsOpen(true);
+      return;
+    }
+    const finish = () => {
+      lyricsExit.current = null;
+      capture();
+      setLyricsOpen(false);
+      lyricsButton.current?.focus({ preventScroll: true });
+    };
+    if (reduced || !lyricsPanel.current) finish();
+    else if (!lyricsExit.current) lyricsExit.current = gsap.to(lyricsPanel.current, {
+      opacity: 0, x: 12, duration: .18, ease: "power2.in", onComplete: finish,
+    });
+  }
+
   function toggleCinema() {
     setCinema(value => !value);
     setIdle(false);
@@ -218,7 +323,7 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
   const audioStatus = mode === "pure" ? "Chế độ tĩnh" : analysis && player.playing
     ? "Đang phân tích âm thanh" : player.playing ? "Hiệu ứng nền · chưa có tín hiệu phân tích" : "Đang tạm dừng";
   const drawerTitle = drawer === "queue" ? "Hàng đợi" : drawer === "history" ? "Lịch sử nghe" : "Hiệu ứng hình ảnh";
-  return <div className="immersive-studio" ref={shellRef} data-cinema={cinema} data-idle={idle} data-playing={player.playing} data-visual={mode}
+  return <div className="immersive-studio" ref={shellRef} data-cinema={cinema} data-idle={idle} data-playing={player.playing} data-visual={mode} data-lyrics={lyricsOpen}
     onPointerMove={userActivity} onPointerDown={userActivity} onKeyDown={userActivity} onFocusCapture={userActivity}>
     <StudioAtmosphere artwork={cover} previous={artwork.previous} />
     <header className="studio-chrome">
@@ -244,6 +349,7 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
         <div className="studio-visual__modes"><ModeButtons mode={mode} select={selectMode} reduced={reduced} /></div>
       </div>
       <section className="studio-info" aria-label="Bài hát và điều khiển">
+        {lyricsOpen && <div className="studio-lyrics__mini-art"><AlbumCover coverImage={song.coverImage} /></div>}
         <div className="studio-info__title" data-flip-id="studio-title" data-studio-flip-id="title">
           <p>{song.genre || "Đang nghe"}</p>
           <h1 data-direction={artwork.direction}><span key={song._id}>{song.title}</span></h1>
@@ -267,6 +373,8 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
           <div className="studio-controls__extra">
             <FavoriteSongButton key={song._id} song={song} onNavigate={dismiss} />
             <MusicVolume />
+            <button ref={lyricsButton} type="button" className="studio-icon" aria-label="Lời bài hát" title="Lời bài hát"
+              aria-pressed={lyricsOpen} aria-controls={lyricsOpen ? "studio-lyrics" : undefined} disabled={!lyricsOpen && lyrics.kind === "empty"} onClick={toggleLyrics}><Mic2 size={19} /></button>
             <Link className="studio-detail-link" to={`/songs/${encodeURIComponent(song._id)}`} onClick={dismiss}>Chi tiết bài hát</Link>
             <button type="button" className="studio-cinema" aria-pressed={cinema} onClick={toggleCinema}>
               {cinema ? <Minimize size={16} /> : <Maximize size={16} />} Cinema
@@ -276,6 +384,9 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
           {player.error && <p className="studio-error" role="alert">{player.error}</p>}
         </div>
       </section>
+      {lyricsOpen && <div ref={lyricsPanel} className="studio-lyrics-pane">
+        <StudioLyrics key={song._id} lyrics={lyrics} player={player} reduced={reduced} analysis={analysis && mode !== "pure"} onClose={toggleLyrics} />
+      </div>}
     </div>
 
     {drawer && <>

@@ -14,6 +14,7 @@ import ProfilePage from "./pages/account/ProfilePage";
 import FavoritesPage from "./pages/account/FavoritesPage";
 import SettingsPage from "./pages/account/SettingsPage";
 import DashboardPage from "./pages/account/DashboardPage";
+import AdminOverviewPage from "./pages/account/AdminOverviewPage";
 import ArtistAdminPage from "./pages/account/ArtistAdminPage";
 import ArtistDetailsPage from "./pages/songs/ArtistDetailsPage";
 import AlbumAdminPage from "./pages/account/AlbumAdminPage";
@@ -45,7 +46,8 @@ const App = () => {
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route element={<DashboardLayout />}>
-              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/dashboard" element={<AdminOverviewPage />} />
+              <Route path="/dashboard/songs" element={<DashboardPage />} />
               <Route path="/dashboard/artists" element={<ArtistAdminPage />} />
               <Route path="/dashboard/albums" element={<AlbumAdminPage />} />
             </Route>

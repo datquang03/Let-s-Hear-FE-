@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { createSoundRibbon } from "./soundRibbon";
+import { useEffect, useRef, useState } from "react";
 import AlbumCover from "../AlbumCover";
 import { getMediaUrl } from "../../utils/mediaUrl";
 
@@ -69,7 +70,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     renderControl.current?.wake();
   }, [playing, meter, mode, color, artwork, shellRef]);
 
-  const wantsWebGL = ["liquid", "universe", "vinyl"].includes(mode);
+  const wantsWebGL = mode === "liquid";
   useEffect(() => {
     if (!wantsWebGL || graphics.current) return;
     const canvas = webgl.current;
@@ -89,6 +90,8 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     const canvas = halo.current;
     const canvas3d = webgl.current;
     const context = canvas.getContext("2d");
+    const ribbon = context && createSoundRibbon(context);
+    let averageFrame = 16.7, previousFrame = 0, saver = false;
     const shell = shellRef.current;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     const barCount = 108;
@@ -119,7 +122,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       const base = Math.min(width, height);
       const centerX = width * .5 + x * 4;
       const centerY = height * .5 + y * 4;
-      const radius = base * .378;
+      const radius = base * (.378 + (audio.sub ?? 0) * .019);
       const opacity = modeName === "halo" ? .75 : .43;
       context.lineWidth = 1;
       context.strokeStyle = tint;
@@ -139,18 +142,26 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       context.lineWidth = base < 420 ? 1.35 : 1.7;
       const spectrum = audio.spectrum;
       const maxBin = Math.round(Math.min(spectrum?.length ?? 0, audio.hzPerBin ? 16000 / audio.hzPerBin : 680));
+      if (modeName === "orbit") context.beginPath();
       for (let index = 0; index < barCount; index++) {
         const band = Math.floor(Math.exp((index / barCount) * Math.log(Math.max(2, maxBin))));
         const target = spectrum ? (spectrum[band] ?? 0) / 255 : 0;
         bars[index] += (target - bars[index]) * (1 - Math.exp(-dt * 14));
         const [cos, sin] = angles[index];
         const length = 2.5 + bars[index] * base * .097;
+        if (modeName === "orbit") {
+          const px = centerX + cos * (radius + length);
+          const py = centerY + sin * (radius + length) * .92;
+          if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
+          continue;
+        }
         context.strokeStyle = index % 3 === 0 ? "#f1cd82" : tint;
         context.beginPath();
         context.moveTo(centerX + cos * radius, centerY + sin * radius);
         context.lineTo(centerX + cos * (radius + length), centerY + sin * (radius + length));
         context.stroke();
       }
+      if (modeName === "orbit") { context.closePath(); context.stroke(); }
       context.globalAlpha = 1;
     }
 
@@ -158,6 +169,12 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       frame = 0;
       if (document.hidden) return;
       const current = state.current;
+      if (previousFrame && now - previousFrame < 100) averageFrame += ((now - previousFrame) - averageFrame) * .035;
+      previousFrame = now;
+      const compact = width < 520;
+      if (averageFrame > 27) saver = true;
+      else if (averageFrame < 20) saver = false;
+      if (last && (compact || saver) && now - last < 31) { frame = requestAnimationFrame(render); return; }
       const dt = last ? Math.min((now - last) / 1000, .05) : .016;
       last = now;
       const isPure = current.mode === "pure" || reduced.matches;
@@ -172,12 +189,13 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       y += ((isPure ? 0 : pointer.current.y) - y) * ease;
       lastEnergy += ((audio.bass * .68 + audio.rms * .38) - lastEnergy) * ease;
       shell?.style.setProperty("--studio-drive", lastEnergy.toFixed(3));
-      element.style.setProperty("--studio-tilt-x", `${(y * -7).toFixed(2)}deg`);
-      element.style.setProperty("--studio-tilt-y", `${(x * 9).toFixed(2)}deg`);
-      element.style.setProperty("--studio-pulse", (1 + audio.bass * .026 + audio.transient * .021).toFixed(3));
+      element.style.setProperty("--studio-tilt-x", `${(y * -3).toFixed(2)}deg`);
+      element.style.setProperty("--studio-tilt-y", `${(x * 4).toFixed(2)}deg`);
+      element.style.setProperty("--studio-pulse", (1 + Math.min(.025, audio.bass * .021 + audio.transient * .009)).toFixed(3));
       const chosen = current.mode;
-      const use3D = chosen !== "halo" && graphics.current && !contextLost;
-      if (!isPure && (!use3D || chosen === "vinyl")) drawHalo(audio, current.color, dt, chosen);
+      const use3D = chosen === "liquid" && graphics.current && !contextLost;
+      if (!isPure && (chosen === "fluid" || (chosen === "liquid" && !use3D))) ribbon?.draw(audio, current.color, width, height, x, y, dt, compact, saver);
+      else if (!isPure && !use3D) drawHalo(audio, current.color, dt, chosen);
       if (!isPure && use3D) graphics.current.draw(chosen, audio, current.color, x, y, dt, current.playing, current.artwork);
       settle -= dt;
       if (!isPure && (current.playing || settle > 0)) frame = requestAnimationFrame(render);
@@ -198,7 +216,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     canvas3d.addEventListener("webglcontextlost", lost);
     document.addEventListener("visibilitychange", visibility);
     reduced.addEventListener("change", wake);
-    renderControl.current = { resize, wake };
+    renderControl.current = { resize, wake, tap(x, y) { ribbon?.tap(x, y); wake(); } };
     resize();
     return () => {
       observer.disconnect();
@@ -214,7 +232,11 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
   }, [onAnalysis, shellRef]);
 
   return <div ref={host} className="studio-stage" data-mode={mode} data-webgl={glStatus}
-    onPointerMove={(event) => {
+    onPointerDown={(event) => {
+      if (event.pointerType !== "touch" || matchMedia("(prefers-reduced-motion: reduce)").matches || mode !== "fluid") return;
+      const bounds = event.currentTarget.getBoundingClientRect();
+      renderControl.current?.tap((event.clientX - bounds.left) / bounds.width, (event.clientY - bounds.top) / bounds.height);
+    }} onPointerMove={(event) => {
       if (event.pointerType !== "mouse" || mode === "pure") return;
       const bounds = event.currentTarget.getBoundingClientRect();
       pointer.current.x = 2 * (event.clientX - bounds.left) / bounds.width - 1;
