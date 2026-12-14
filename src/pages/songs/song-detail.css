@@ -318,15 +318,6 @@ body:has(.song-detail-page) #root { background: #110d19; }
   border-radius: 1rem;
 }
 .song-lyrics__plain { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
-.song-lyrics__lines { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
-.song-lyrics__lines li { opacity: .7; overflow-wrap: anywhere; font-size: clamp(1rem, 2.5vw, 1.45rem); }
-.song-lyrics__lines li[aria-current="true"] { opacity: 1; color: var(--detail-gold); }
-@media (prefers-reduced-motion: no-preference) {
-  .song-lyrics__lines li { transform-origin: left center; transition: color .24s ease, opacity .24s ease, transform .32s ease; }
-  .song-lyrics__lines li[aria-current="true"] { transform: translateX(.2em); }
-}
-.song-lyrics__lines button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.song-lyrics__lines button:hover { text-decoration: underline; }
 .song-detail__description {
   margin-top: clamp(24px, 4vw, 48px);
   padding: clamp(20px, 3.5vw, 40px);

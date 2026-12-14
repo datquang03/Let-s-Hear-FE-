@@ -487,7 +487,7 @@ function SongStudio({ song, hasLyrics }) {
 }
 
 function SongDetails({ songId }) {
-  const request = useCallback(async (signal) => ({ ...await songApi.getSongById(songId, { signal }), requestedId: songId }), [songId]);
+  const request = useCallback(signal => songApi.getSongById(songId, { signal }), [songId]);
   const { status, response, message, retry } = useSongRequest(request);
 
   const lyrics = useMemo(() => parseLyrics(response?.data?.lyrics), [response?.data?.lyrics]);
@@ -501,10 +501,9 @@ function SongDetails({ songId }) {
   );
 
   const song = response.data;
-  const loadingTrack = response.requestedId !== songId;
 
   return (
-    <div className="song-detail-layout" inert={loadingTrack || undefined} aria-busy={loadingTrack}>
+    <div className="song-detail-layout">
       <SongStudio song={song} hasLyrics={lyrics.kind !== "empty"} />
       {song.description?.trim() && (
         <section className="song-detail__description" aria-labelledby="song-description-heading">
@@ -512,7 +511,7 @@ function SongDetails({ songId }) {
           <p>{song.description}</p>
         </section>
       )}
-      {lyrics.kind !== "empty" && <SongLyrics key={song._id} song={song} lyrics={lyrics} />}
+      {lyrics.kind !== "empty" && <SongLyrics lyrics={lyrics} />}
       <ListeningQueue song={song} />
       <ArtistSpotlight key={song._id} song={song} />
       {song.genre?.trim() && <RelatedSongs key={song._id} song={song} />}
@@ -529,7 +528,7 @@ export default function SongDetailsPage() {
         <Link className="song-page__back" to="/songs"><ArrowLeft size={17} aria-hidden="true" /> Thư viện âm nhạc</Link>
         <span aria-current="page">Phòng nghe</span>
       </nav>
-      <SongDetails songId={songId} />
+      <SongDetails key={songId} songId={songId} />
     </main>
   );
 }
