@@ -5,6 +5,7 @@ import useLyricsSync from "./useLyricsSync";
 import "./studio-lyrics.css";
 
 const emptyCues = [];
+const sparks = [[-29, -19], [-14, -35], [7, -40], [26, -27], [39, -9], [27, 16]];
 
 function useLyricsAutoScroll(viewport, active, { index, jump, running, follow, reduced }) {
   const lastJump = useRef(-1);
@@ -18,9 +19,15 @@ function useLyricsAutoScroll(viewport, active, { index, jump, running, follow, r
       area.scrollTo({ top: area.scrollTop, behavior: "instant" });
       return;
     }
+    let scroll;
     function center(instant) {
       const top = row ? row.offsetTop + row.offsetHeight / 2 - area.clientHeight / 2 : 0;
-      area.scrollTo({ top, behavior: instant ? "instant" : "smooth" });
+      scroll?.kill();
+      if (instant) area.scrollTo({ top, behavior: "instant" });
+      else scroll = gsap.to(area, {
+        scrollTop: Math.max(0, Math.min(top, area.scrollHeight - area.clientHeight)),
+        duration: .56, ease: "power3.out", overwrite: "auto",
+      });
     }
     center(reduced || jumped || !running);
     let viewportHeight = area.clientHeight;
@@ -33,7 +40,7 @@ function useLyricsAutoScroll(viewport, active, { index, jump, running, follow, r
     });
     resize.observe(area);
     if (row) resize.observe(row);
-    return () => resize.disconnect();
+    return () => { resize.disconnect(); scroll?.kill(); };
   }, [viewport, active, index, jump, running, follow, reduced]);
 }
 
@@ -57,6 +64,7 @@ function LyricsCue({ cue, index, activeIndex, rowRef, seek, duration, fill }) {
   const text = <span ref={line ? content : null} dir="auto" data-fill={line && fill && !wrapped}>{cue.lines.join("\n")}</span>;
   return <li ref={line ? rowRef : null} data-distance={Math.min(4, Math.abs(index - activeIndex))}
     data-before={index < activeIndex} aria-current={line ? "true" : undefined}>
+    {line && cue.lines.length > 0 && <span className="studio-lyrics__sparks" aria-hidden="true">{sparks.map(([x, y]) => <i key={x} data-x={x} data-y={y} />)}</span>}
     {cue.lines.length ? <button type="button" disabled={duration <= 0 || cue.time > duration} onClick={() => seek(cue.time)}>{text}</button>
       : <span className="studio-lyrics__rest" aria-label="Đoạn nhạc không lời">· · ·</span>}
   </li>;
@@ -88,14 +96,21 @@ export default function StudioLyrics({ lyrics, player, reduced, analysis, onClos
     return () => context.revert();
   }, [reduced]);
 
+  const previousCue = useRef(null);
   useEffect(() => {
-    if (reduced || !running || !active.current) return;
-    const row = active.current.firstElementChild;
-    if (!row) return;
-    const tween = gsap.fromTo(row, { opacity: .65 }, { opacity: 1, duration: .24, clearProps: "opacity" });
-    return () => tween.progress(1).kill();
-  }, [activeIndex, running, reduced]);
-
+    const previous = previousCue.current;
+    previousCue.current = { activeIndex, jump };
+    if (!previous || previous.jump !== jump || previous.activeIndex + 1 !== activeIndex ||
+      reduced || flat || !running || !follow) return;
+    const particles = active.current?.querySelectorAll(".studio-lyrics__sparks i");
+    if (!particles?.length) return;
+    const burst = gsap.fromTo(particles, { x: 0, y: 0, scale: .35, opacity: .78 }, {
+      x: (_, node) => Number(node.dataset.x), y: (_, node) => Number(node.dataset.y),
+      scale: .15, opacity: 0, stagger: .018, duration: .55, ease: "power2.out",
+      clearProps: "transform,opacity",
+    });
+    return () => burst.revert();
+  }, [activeIndex, jump, reduced, flat, running, follow]);
   function seek(time) {
     player.seek(time);
     setFollow(true);

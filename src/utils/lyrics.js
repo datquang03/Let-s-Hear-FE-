@@ -63,7 +63,8 @@ export function parseLyrics(value) {
       }
       while (line[start] === " " || line[start] === "\t") start++;
     }
-    for (const time of times) events.push({ time, text: line.slice(start).trim() });
+    const text = line.slice(start).trim();
+    for (const time of times) events.push({ time, text: /^[.·…\s]+$/.test(text) ? "" : text });
   }
 
   if (!events.some(event => event.text)) {

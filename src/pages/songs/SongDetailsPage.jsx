@@ -151,6 +151,8 @@ function ArtistSpotlight({ song }) {
 }
 
 function AlbumTracks({ song }) {
+  const player = useMusicPlayer();
+  const navigate = useNavigate();
   const album = song.albumDetails?.name ?? song.album;
   const albumId = song.albumDetails?._id ?? song.albumId;
   const identifier = albumId ?? album;
@@ -168,37 +170,41 @@ function AlbumTracks({ song }) {
         <div><p>FROM THIS ALBUM</p><h2 id="song-album-heading">Thêm từ {album}</h2></div>
         {albumId && <Link to={`/albums/${encodeURIComponent(albumId)}`}>Xem album <ArrowUpRight size={16} /></Link>}
       </header>
-      <CardCarousel label={`Bài hát khác trong album ${album}`}>
-        {tracks.map((track) => <SongCard key={track._id} song={track} />)}
-      </CardCarousel>
+      <div className="song-detail__queue-list">
+        {tracks.map((track, index) => <TrackRow key={track._id} track={track} index={index}
+          activeId={player.song?._id} player={player} navigate={navigate} inQueue={false} />)}
+      </div>
     </section>
   );
 }
 
 function RelatedSongs({ song }) {
-  const player = useMusicPlayer();
-  const navigate = useNavigate();
-  const hasQueue = player.queue.some(track => track._id === player.song?._id);
   const genre = song.genre?.trim();
   const request = useCallback((signal) => songApi.getSongsByGenre(genre, { limit: 12 }, { signal }), [genre]);
   const { status, response, message, retry } = useSongRequest(request);
-  const related = response?.data.filter((item) => item._id !== song._id).slice(0, 6) ?? [];
-  const section = useShelfReveal(hasQueue ? `cards:${related.length}` : `tracks:${related.length}`);
+  const albumId = song.albumDetails?._id ?? song.albumId;
+  const albumName = (song.albumDetails?.name ?? song.album)?.trim().toLocaleLowerCase("vi");
+  const related = response?.data.filter(item => {
+    if (item._id === song._id) return false;
+    const candidateId = item.albumDetails?._id ?? item.albumId;
+    if (albumId && candidateId) return albumId !== candidateId;
+    const candidateName = (item.albumDetails?.name ?? item.album)?.trim().toLocaleLowerCase("vi");
+    return !albumName || albumName !== candidateName;
+  }).slice(0, 6) ?? [];
+  const section = useShelfReveal(related.length);
   if (!genre || (status === "ready" && !related.length)) return null;
 
   return (
     <section ref={section} className="song-detail__section song-related" aria-labelledby="song-related-heading">
       <header className="song-detail__section-heading">
-        <div><p>CURATED FOR YOUR NEXT LISTEN</p><h2 id="song-related-heading">Tiếp tục khám phá</h2><span>Những giai điệu có thể bạn sẽ yêu thích.</span></div>
+        <div><p>CURATED FOR YOUR NEXT LISTEN</p><h2 id="song-related-heading">Tiếp tục khám phá</h2><span>Bài cùng thể loại từ ngoài album này.</span></div>
         <Link to={`/search?${new URLSearchParams({ genre })}`}>Tìm {genre} <ArrowUpRight size={16} aria-hidden="true" /></Link>
       </header>
       {status === "loading" && <p className="song-detail__inline-notice" role="status">Đang tìm giai điệu tiếp theo…</p>}
       {(status === "error" || status === "missing") && <div className="song-detail__inline-notice"><p role="alert">{message}</p><button type="button" onClick={retry}>Thử lại</button></div>}
-      {status === "ready" && (hasQueue
-        ? <CardCarousel className="song-detail__related-tracks" label="Giai điệu được đề xuất">{related.map((item) => <SongCard key={item._id} song={item} />)}</CardCarousel>
-        : <div className="song-detail__queue-list">{related.map((track, index) => (
-          <TrackRow key={track._id} track={track} index={index} activeId={player.song?._id} player={player} navigate={navigate} inQueue={false} />
-        ))}</div>)}
+      {status === "ready" && <CardCarousel className="song-detail__related-tracks" label="Giai điệu được đề xuất">
+        {related.map(item => <SongCard key={item._id} song={item} />)}
+      </CardCarousel>}
     </section>
   );
 }
