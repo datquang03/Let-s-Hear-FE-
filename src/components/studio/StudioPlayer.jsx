@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
-import { AudioLines, ChevronDown, Disc3, Droplet, History, ListMusic, Maximize, Minimize, Moon, Mic2, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Waves, X } from "lucide-react";
+import { AudioLines, ChevronDown, Disc3, Droplet, History, Info, ListMusic, Maximize, Minimize, Moon, Mic2, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Waves, X } from "lucide-react";
 import AlbumCover from "../AlbumCover";
 import FavoriteSongButton from "../FavoriteSongButton";
 import ListeningHistory from "../ListeningHistory";
@@ -16,6 +16,7 @@ import { parseLyrics } from "../../utils/lyrics";
 import StudioLyrics from "./StudioLyrics";
 import StudioStage, { StudioAtmosphere } from "./StudioStage";
 import "./studio-player.css";
+import "./studio-dock.css";
 
 const modes = [
   { id: "fluid", label: "Fluid", Icon: Waves },
@@ -29,7 +30,7 @@ function Waveform({ data, progress }) {
   const gradient = useId();
   return <svg className="studio-timeline__waveform" aria-hidden="true"
     viewBox={`0 0 ${data.width} 100`} preserveAspectRatio="none">
-    <defs><linearGradient id={gradient}><stop stopColor="var(--studio-ink)" /><stop offset="1" stopColor="var(--studio-gold)" /></linearGradient></defs>
+    <defs><linearGradient id={gradient}><stop stopColor="var(--dock-light)" /><stop offset="1" stopColor="var(--studio-gold)" /></linearGradient></defs>
     <path className="studio-timeline__waveform-track" d={data.path} />
     <path className="studio-timeline__waveform-played" d={data.path}
       style={{ clipPath: `inset(0 ${100 - progress}% 0 0)`, stroke: `url(#${gradient})` }} />
@@ -68,11 +69,11 @@ function StudioTimeline({ player }) {
     return { width: count * 4, path };
   }, [song.peaks, compact]);
   return <div className="studio-timeline">
-    <div className="studio-timeline__rail" data-waveform={Boolean(waveform)} style={{ "--studio-progress": `${progress}%` }} onPointerLeave={() => setHover(null)}>
+    <div className="studio-timeline__rail" data-dragging={draft !== null} data-waveform={Boolean(waveform)} style={{ "--studio-progress": `${progress}%` }} onPointerLeave={() => setHover(null)}>
       {waveform && <Waveform data={waveform} progress={progress} />}
       {waveform && <i className="studio-timeline__head" aria-hidden="true" />}
       <input type="range" min="0" max={total || 1} step=".1" value={Math.min(draft ?? position, total || 1)}
-        aria-label="Vị trí phát" aria-valuetext={formatPlaybackTime(position)} disabled={!canSeek}
+        aria-label="Vị trí phát" aria-valuetext={formatPlaybackTime(draft ?? position)} disabled={!canSeek}
         onPointerDown={(event) => {
           if (!event.isPrimary || event.button !== 0) return;
           dragging.current = true;
@@ -100,7 +101,7 @@ function StudioTimeline({ player }) {
         {formatPlaybackTime(preview * total)}
       </span>}
     </div>
-    <div className="studio-timeline__times"><span>{formatPlaybackTime(position)}</span><span>{total ? formatPlaybackTime(total) : song.duration ?? "—"}</span></div>
+    <div className="studio-timeline__times"><span>{formatPlaybackTime(draft ?? position)}</span><span>{total ? formatPlaybackTime(total) : song.duration ?? "—"}</span></div>
   </div>;
 }
 
@@ -283,7 +284,7 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
     function capture() {
       if (reduced) return;
       layoutBeforeLyrics.current = Array.from(
-        shellRef.current.querySelectorAll(".studio-info__title,.studio-controls"),
+        shellRef.current.querySelectorAll(".studio-controls"),
         element => [element, element.getBoundingClientRect()],
       );
     }
@@ -332,7 +333,9 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
       </button>
       <div className="studio-chrome__label"><span>Let’s Hear / Listening Studio</span><strong>Đang nghe</strong></div>
       <div className="studio-chrome__actions">
-        <button type="button" className="studio-icon" title="Hàng đợi" aria-label="Hàng đợi" aria-expanded={drawer === "queue"} onClick={(event) => openDrawer("queue", event)}><ListMusic size={19} /></button>
+        <button type="button" className="studio-cinema" aria-pressed={cinema} onClick={toggleCinema}>
+          {cinema ? <Minimize size={16} /> : <Maximize size={16} />} Cinema
+        </button>
         <button type="button" className="studio-icon" title="Lịch sử nghe" aria-label="Lịch sử nghe" aria-expanded={drawer === "history"} onClick={(event) => openDrawer("history", event)}><History size={19} /></button>
         <button type="button" className="studio-icon" title="Hiệu ứng hình ảnh" aria-label="Hiệu ứng hình ảnh" aria-expanded={drawer === "effects"} onClick={(event) => openDrawer("effects", event)}><SlidersHorizontal size={19} /></button>
         {document.fullscreenEnabled && <button type="button" className="studio-icon studio-native" onClick={() => void toggleNative()} aria-pressed={nativeFullscreen}
@@ -349,36 +352,38 @@ export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseR
         <div className="studio-visual__modes"><ModeButtons mode={mode} select={selectMode} reduced={reduced} /></div>
       </div>
       <section className="studio-info" aria-label="Bài hát và điều khiển">
-        {lyricsOpen && <div className="studio-lyrics__mini-art"><AlbumCover coverImage={song.coverImage} /></div>}
-        <div className="studio-info__title" data-flip-id="studio-title" data-studio-flip-id="title">
-          <p>{song.genre || "Đang nghe"}</p>
-          <h1 data-direction={artwork.direction}><span key={song._id}>{song.title}</span></h1>
-          <div className="studio-info__metadata" key={song._id}>
-            <SongArtist song={song} className="studio-info__artist" />
-            <SongAlbum song={song} className="studio-info__album" />
-          </div>
-        </div>
         <div className="studio-controls" data-flip-id="studio-controls" data-studio-flip-id="controls">
+          <div className="studio-now">
+            <div className="studio-now__art">
+              {artwork.previous && artwork.previous !== cover && <img key={artwork.previous} src={artwork.previous} alt="" />}
+              <AlbumCover key={song._id} coverImage={song.coverImage} />
+            </div>
+            <div className="studio-info__title" data-flip-id="studio-title" data-studio-flip-id="title">
+              <h1 data-direction={artwork.direction}><span key={song._id}>{song.title}</span></h1>
+              <div className="studio-info__metadata" key={song._id}>
+                <SongArtist song={song} className="studio-info__artist" />
+                <SongAlbum song={song} className="studio-info__album" />
+              </div>
+            </div>
+            <FavoriteSongButton key={song._id} song={song} onNavigate={dismiss} />
+          </div>
           <StudioTimeline key={song._id} player={player} />
           <div className="studio-controls__transport" role="group" aria-label="Điều khiển phát nhạc">
             <button type="button" className="studio-icon" aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên" aria-pressed={player.shuffle} onClick={player.toggleShuffle}><Shuffle size={20} /></button>
-            <button type="button" className="studio-icon" aria-label="Bài trước" title="Bài trước" disabled={!player.hasPrevious} onClick={() => player.skip(-1)}><SkipBack size={23} /></button>
+            <button type="button" className="studio-icon" aria-label="Bài trước" title="Bài trước" disabled={!player.hasPrevious} onClick={() => player.skip(-1)}><SkipBack size={26} fill="currentColor" /></button>
             <button type="button" className="studio-play" aria-label={player.playing ? "Tạm dừng" : "Phát bài hát"} title={player.playing ? "Tạm dừng" : "Phát bài hát"}
               onClick={() => { if (mode !== "pure" && !matchMedia("(prefers-reduced-motion: reduce)").matches) meter.activate(); player.toggle(); }}>
-              {player.playing ? <Pause size={29} fill="currentColor" /> : <Play size={29} fill="currentColor" />}
+              <span aria-hidden="true" className="studio-play-glyph" />
             </button>
-            <button type="button" className="studio-icon" aria-label="Bài tiếp theo" title="Bài tiếp theo" disabled={!player.hasNext} onClick={() => player.skip(1)}><SkipForward size={23} /></button>
+            <button type="button" className="studio-icon" aria-label="Bài tiếp theo" title="Bài tiếp theo" disabled={!player.hasNext} onClick={() => player.skip(1)}><SkipForward size={26} fill="currentColor" /></button>
             <button type="button" className="studio-icon" aria-label="Lặp lại bài hát" title="Lặp lại bài hát" aria-pressed={player.repeat} onClick={player.toggleRepeat}><Repeat1 size={20} /></button>
           </div>
           <div className="studio-controls__extra">
-            <FavoriteSongButton key={song._id} song={song} onNavigate={dismiss} />
             <MusicVolume />
-            <button ref={lyricsButton} type="button" className="studio-icon" aria-label="Lời bài hát" title="Lời bài hát"
+            <button ref={lyricsButton} type="button" className="studio-icon studio-lyrics-toggle" aria-label="Lời bài hát" title="Lời bài hát"
               aria-pressed={lyricsOpen} aria-controls={lyricsOpen ? "studio-lyrics" : undefined} disabled={!lyricsOpen && lyrics.kind === "empty"} onClick={toggleLyrics}><Mic2 size={19} /></button>
-            <Link className="studio-detail-link" to={`/songs/${encodeURIComponent(song._id)}`} onClick={dismiss}>Chi tiết bài hát</Link>
-            <button type="button" className="studio-cinema" aria-pressed={cinema} onClick={toggleCinema}>
-              {cinema ? <Minimize size={16} /> : <Maximize size={16} />} Cinema
-            </button>
+            <button type="button" className="studio-icon" title="Hàng đợi" aria-label="Hàng đợi" aria-expanded={drawer === "queue"} onClick={(event) => openDrawer("queue", event)}><ListMusic size={19} /></button>
+            <Link aria-label="Chi tiết bài hát" title="Chi tiết bài hát" className="studio-detail-link" to={`/songs/${encodeURIComponent(song._id)}`} onClick={dismiss}><Info size={20} /></Link>
           </div>
           <p className="studio-analysis" data-live={analysis && player.playing}>{audioStatus}</p>
           {player.error && <p className="studio-error" role="alert">{player.error}</p>}

@@ -18,7 +18,7 @@ const duration = (seconds) => seconds < 60 ? `${number.format(Math.floor(seconds
   : `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(seconds / 3600)} giờ`;
 
 const libraryMetrics = [
-  ["users", "Tài khoản", Users], ["songs", "Bài hát", Music2, "/dashboard/songs"],
+  ["users", "Tài khoản", Users, "/dashboard/users"], ["songs", "Bài hát", Music2, "/dashboard/songs"],
   ["albums", "Album", Disc3, "/dashboard/albums"], ["artists", "Nghệ sĩ", UserRound, "/dashboard/artists"],
 ];
 const listeningMetrics = [

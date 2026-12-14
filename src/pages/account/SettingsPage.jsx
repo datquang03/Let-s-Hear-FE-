@@ -1,230 +1,151 @@
-import { useState } from "react";
-import { Navigate } from "react-router-dom";
-import {
-  Eye,
-  EyeOff,
-  KeyRound,
-  LoaderCircle,
-  LockKeyhole,
-  Settings,
-  ShieldCheck,
-} from "lucide-react";
-import AccountPageLayout from "./AccountPageLayout";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight, Check, Circle, CircleCheck, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
 import useAuth from "../../contexts/useAuth";
-import { notifyError, notifySuccess } from "../../components/musicToastService";
-import { handleApiError } from "../../utils/errorHandler";
+import { getErrorMessage } from "../../utils/errorHandler";
+import AccountLayout from "./AccountLayout";
 import "./settings-page.css";
 
-const PASSWORD_RULE =
-  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+const unsupported = /[^A-Za-z0-9@$!%*?&]/;
+const requirements = [
+  ["Ít nhất 8 ký tự", value => value.length >= 8],
+  ["Có chữ hoa (A–Z)", value => /[A-Z]/.test(value)],
+  ["Có chữ thường (a–z)", value => /[a-z]/.test(value)],
+  ["Có chữ số (0–9)", value => /[0-9]/.test(value)],
+  ["Ký tự đặc biệt chỉ dùng @$!%*?&", value => /[@$!%*?&]/.test(value) && !unsupported.test(value)],
+];
 
-const PasswordField = ({
-  id,
-  label,
-  value,
-  onChange,
-  autoComplete,
-  placeholder,
-  minLength,
-}) => {
-  const [isVisible, setIsVisible] = useState(false);
-
-  return (
-    <div className="settings-password-field">
-      <label className="settings-password-field__label" htmlFor={id}>
-        {label}
-      </label>
-      <span className="settings-password-field__control">
-        <LockKeyhole
-          className="settings-password-field__icon"
-          size={17}
-          aria-hidden="true"
-        />
-        <input
-          id={id}
-          name={id}
-          type={isVisible ? "text" : "password"}
-          value={value}
-          onChange={onChange}
-          autoComplete={autoComplete}
-          placeholder={placeholder}
-          minLength={minLength}
-          required
-        />
-        <button
-          className="settings-password-field__toggle"
-          type="button"
-          aria-label={isVisible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-          onClick={() => setIsVisible((visible) => !visible)}
-        >
-          {isVisible ? (
-            <EyeOff size={17} aria-hidden="true" />
-          ) : (
-            <Eye size={17} aria-hidden="true" />
-          )}
-        </button>
-      </span>
+function PasswordField({ name, label, value, change, error, match, children }) {
+  const [visible, setVisible] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const id = "settings-" + name;
+  const current = name === "current-password";
+  const message = error || (touched && !value ? "Vui lòng nhập " + label.toLowerCase() + "." : "");
+  return <div className="security-field">
+    <label htmlFor={id}>{label}</label>
+    <div className="security-input" data-invalid={!!message}>
+      <LockKeyhole size={18} aria-hidden="true" />
+      <input id={id} name={name} type={visible ? "text" : "password"} required
+        autoComplete={current ? "current-password" : "new-password"}
+        minLength={current ? undefined : 8} spellCheck={false} autoCapitalize="none"
+        aria-invalid={!!message} aria-describedby={id + "-feedback" + (children ? " security-rules" : "")}
+        value={value} onBlur={() => setTouched(true)} onChange={event => change(event.target.value)} />
+      <button type="button" aria-label={(visible ? "Ẩn " : "Hiện ") + label.toLowerCase()}
+        aria-controls={id} onClick={() => setVisible(!visible)}>
+        {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+      </button>
     </div>
-  );
-};
+    <div id={id + "-feedback"} aria-live="polite">
+      {message ? <p className="security-warning">{message}</p> : match &&
+        <p className="security-match"><CircleCheck size={16} /> Mật khẩu trùng khớp</p>}
+    </div>
+    {children}
+  </div>;
+}
 
-const SettingsPage = () => {
-  const { currentUser, isLoading, changePassword } = useAuth();
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+function Requirements({ checks }) {
+  const count = checks.filter(Boolean).length;
+  return <div className="security-rules" id="security-rules">
+    <div aria-live="polite" aria-atomic="true">Yêu cầu mật khẩu <strong>{count}/{checks.length}</strong></div>
+    <div className="security-meter" aria-hidden="true" data-ready={count === checks.length}>
+      {requirements.map(([label], index) => <i key={label} data-filled={index < count} />)}
+    </div>
+    <ul>{requirements.map(([label], index) =>
+      <li key={label} data-met={checks[index]}>
+        {checks[index] ? <CircleCheck size={16} aria-label="Đạt" /> : <Circle size={15} aria-label="Chưa đạt" />}
+        {label}
+      </li>)}</ul>
+  </div>;
+}
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
+function ChangePassword({ user }) {
+  const { changePassword } = useAuth();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [result, setResult] = useState(null);
+  const [reset, setReset] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const checks = requirements.map(([, test]) => test(next));
+  const invalidChars = unsupported.test(next);
+  const same = !!next && next === current;
+  const matches = !!confirm && confirm === next;
+  const valid = current && checks.every(Boolean) && !same && matches;
 
-    if (newPassword !== confirmPassword) {
-      notifyError("Mật khẩu mới chưa trùng khớp. Hãy kiểm tra và thử lại.");
-      return;
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    function revealInput() {
+      const input = document.activeElement;
+      if (input?.matches(".security-input input")) input.scrollIntoView({ block: "center", behavior: "instant" });
     }
+    viewport?.addEventListener("resize", revealInput);
+    return () => viewport?.removeEventListener("resize", revealInput);
+  }, []);
 
-    if (!PASSWORD_RULE.test(newPassword)) {
-      notifyError(
-        "Mật khẩu mới cần ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt (@$!%*?&).",
-      );
-      return;
-    }
-
-    if (currentPassword === newPassword) {
-      notifyError("Mật khẩu mới phải khác mật khẩu hiện tại.");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const response = await changePassword({ currentPassword, newPassword });
-      notifySuccess(
-        "Đổi mật khẩu thành công",
-        response?.message || "Mật khẩu tài khoản của bạn đã được cập nhật.",
-      );
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (error) {
-      handleApiError(error, "Không thể đổi mật khẩu. Vui lòng thử lại.");
-    } finally {
-      setIsSubmitting(false);
-    }
+  const change = setter => value => {
+    setter(value);
+    setResult(null);
   };
 
-  if (isLoading) {
-    return (
-      <AccountPageLayout
-        icon={Settings}
-        eyebrow="CÁ NHÂN HÓA"
-        title="Cài đặt"
-        description="Quản lý bảo mật tài khoản của bạn."
-      >
-        <div className="settings-loading" role="status">
-          <LoaderCircle size={20} aria-hidden="true" />
-          Đang tải cài đặt...
+  async function submit(event) {
+    event.preventDefault();
+    if (!valid || pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    setResult(null);
+    try {
+      const response = await changePassword({ currentPassword: current, newPassword: next });
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      setReset(value => value + 1);
+      setResult({ success: true, message: response?.message || "Đổi mật khẩu thành công." });
+    } catch (reason) {
+      const message = getErrorMessage(reason, "Không thể đổi mật khẩu. Vui lòng thử lại.");
+      setResult({ message, current: /mật khẩu hiện tại không đúng/i.test(message) });
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
+  return <section className="space-view security-view" aria-labelledby="security-title">
+    <h2 id="security-title">Đổi mật khẩu</h2>
+    <form onSubmit={submit} method="post" aria-busy={saving}>
+      <input type="text" hidden readOnly autoComplete="username" name="username" value={user.username || user.email || ""} />
+      <fieldset key={reset} disabled={saving}>
+        <PasswordField name="current-password" label="Mật khẩu hiện tại" value={current}
+          change={change(setCurrent)} error={result?.current ? result.message : ""} />
+        <PasswordField name="new-password" label="Mật khẩu mới" value={next} change={change(setNext)}
+          error={invalidChars ? "Chỉ dùng chữ A–Z, a–z, số 0–9 và @$!%*?&." : same ? "Mật khẩu mới phải khác mật khẩu hiện tại." : ""}>
+          <Requirements checks={checks} />
+        </PasswordField>
+        <PasswordField name="confirm-password" label="Xác nhận mật khẩu mới" value={confirm}
+          change={change(setConfirm)} match={matches} error={confirm && !matches ? "Mật khẩu xác nhận chưa trùng khớp." : ""} />
+      </fieldset>
+      <div className="security-submit">
+        <button className="space-primary" type="submit" disabled={!valid || saving}>
+          {saving ? <><LoaderCircle size={18} className="space-spin" /> Đang cập nhật...</> :
+            <><ShieldCheck size={18} /> Cập nhật mật khẩu</>}
+        </button>
+        <div aria-live="polite">
+          {result && !result.current && <p className="space-feedback" role={result.success ? "status" : "alert"}>
+            {result.success && <Check size={20} />}{result.message}
+          </p>}
         </div>
-      </AccountPageLayout>
-    );
-  }
+      </div>
+    </form>
+    <div className="security-recovery">
+      <p>Quên mật khẩu hoặc đăng nhập bằng Google và chưa có mật khẩu?</p>
+      <Link className="space-link" to="/forgot-password">Đặt lại qua email <ArrowUpRight size={16} /></Link>
+    </div>
+  </section>;
+}
 
-  if (!currentUser) {
-    return <Navigate to="/login" replace state={{ from: "/settings" }} />;
-  }
-
-  return (
-    <AccountPageLayout
-      icon={Settings}
-      eyebrow="CÁ NHÂN HÓA"
-      title="Cài đặt"
-      description="Quản lý bảo mật tài khoản của bạn."
-    >
-      <section className="settings-security-card">
-        <header className="settings-security-card__heading">
-          <span className="settings-security-card__icon">
-            <KeyRound size={20} aria-hidden="true" />
-          </span>
-          <div>
-            <span className="settings-security-card__eyebrow">
-              BẢO MẬT TÀI KHOẢN
-            </span>
-            <h2>Đổi mật khẩu</h2>
-            <p>
-              Xác nhận mật khẩu hiện tại để thiết lập mật khẩu mới an toàn hơn.
-            </p>
-          </div>
-        </header>
-
-        <form className="settings-password-form" onSubmit={handleSubmit}>
-          <div className="settings-password-form__fields">
-            <PasswordField
-              id="settings-current-password"
-              label="Mật khẩu hiện tại"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              autoComplete="current-password"
-              placeholder="Nhập mật khẩu hiện tại"
-            />
-            <PasswordField
-              id="settings-new-password"
-              label="Mật khẩu mới"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              autoComplete="new-password"
-              placeholder="Tạo mật khẩu mới"
-              minLength={8}
-            />
-            <PasswordField
-              id="settings-confirm-password"
-              label="Xác nhận mật khẩu mới"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              autoComplete="new-password"
-              placeholder="Nhập lại mật khẩu mới"
-              minLength={8}
-            />
-          </div>
-
-          <div className="settings-password-form__guidance">
-            <ShieldCheck size={18} aria-hidden="true" />
-            <p>
-              Mật khẩu cần tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số
-              và một ký tự đặc biệt trong nhóm @$!%*?&.
-            </p>
-          </div>
-
-          <div className="settings-password-form__footer">
-            <span>
-              Mật khẩu hiện tại sẽ được xác thực trước khi thay đổi.
-            </span>
-            <button
-              className="settings-password-form__submit"
-              type="submit"
-              disabled={
-                isSubmitting ||
-                !currentPassword ||
-                !newPassword ||
-                !confirmPassword
-              }
-            >
-              {isSubmitting ? (
-                <>
-                  <LoaderCircle
-                    className="settings-password-form__spinner"
-                    size={17}
-                    aria-hidden="true"
-                  />
-                  Đang cập nhật...
-                </>
-              ) : (
-                "Cập nhật mật khẩu"
-              )}
-            </button>
-          </div>
-        </form>
-      </section>
-    </AccountPageLayout>
-  );
-};
-
-export default SettingsPage;
+export default function SettingsPage() {
+  const { currentUser } = useAuth();
+  return <AccountLayout active="security">
+    <ChangePassword key={currentUser._id} user={currentUser} />
+  </AccountLayout>;
+}

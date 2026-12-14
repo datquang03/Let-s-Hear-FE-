@@ -102,7 +102,8 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     });
     let width = 1, height = 1, frame = 0, last = 0, settle = 1.2, x = 0, y = 0;
     let reported = false;
-    let lastEnergy = 0;
+    let lastEnergy = 0, mid = 0, high = 0;
+    const dock = shell?.querySelector(".studio-controls");
     let contextLost = false;
 
     function resize() {
@@ -187,16 +188,24 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       const ease = 1 - Math.exp(-dt * 12);
       x += ((isPure ? 0 : pointer.current.x) - x) * ease;
       y += ((isPure ? 0 : pointer.current.y) - y) * ease;
-      lastEnergy += ((audio.bass * .68 + audio.rms * .38) - lastEnergy) * ease;
+      const live = available && current.playing;
+      const blend = isPure ? 1 : ease;
+      lastEnergy += ((live ? audio.bass * .68 + audio.rms * .38 : 0) - lastEnergy) * blend;
+      mid += ((live ? audio.mid : 0) - mid) * blend;
+      high += ((live ? audio.treble : 0) - high) * blend;
+      dock?.style.setProperty("--dock-mid", mid.toFixed(3));
+      dock?.style.setProperty("--dock-high", high.toFixed(3));
       shell?.style.setProperty("--studio-drive", lastEnergy.toFixed(3));
       element.style.setProperty("--studio-tilt-x", `${(y * -3).toFixed(2)}deg`);
       element.style.setProperty("--studio-tilt-y", `${(x * 4).toFixed(2)}deg`);
       element.style.setProperty("--studio-pulse", (1 + Math.min(.025, audio.bass * .021 + audio.transient * .009)).toFixed(3));
       const chosen = current.mode;
       const use3D = chosen === "liquid" && graphics.current && !contextLost;
-      if (!isPure && (chosen === "fluid" || (chosen === "liquid" && !use3D))) ribbon?.draw(audio, current.color, width, height, x, y, dt, compact, saver);
-      else if (!isPure && !use3D) drawHalo(audio, current.color, dt, chosen);
-      if (!isPure && use3D) graphics.current.draw(chosen, audio, current.color, x, y, dt, current.playing, current.artwork);
+      if (!isPure && width > 1 && height > 1) {
+        if (chosen === "fluid" || (chosen === "liquid" && !use3D)) ribbon?.draw(audio, current.color, width, height, x, y, dt, compact, saver);
+        else if (!use3D) drawHalo(audio, current.color, dt, chosen);
+        else graphics.current.draw(chosen, audio, current.color, x, y, dt, current.playing, current.artwork);
+      }
       settle -= dt;
       if (!isPure && (current.playing || settle > 0)) frame = requestAnimationFrame(render);
       else last = 0;
@@ -228,6 +237,8 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       graphics.current = null;
       renderControl.current = null;
       shell?.style.removeProperty("--studio-drive");
+      dock?.style.removeProperty("--dock-mid");
+      dock?.style.removeProperty("--dock-high");
     };
   }, [onAnalysis, shellRef]);
 

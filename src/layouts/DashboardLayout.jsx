@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Disc3, ExternalLink, LayoutDashboard, LogOut, Menu, Music2, PanelLeftClose, PanelLeftOpen, Search, Settings, UserRound, X } from "lucide-react";
+import { ChevronDown, Disc3, ExternalLink, LayoutDashboard, LogOut, Menu, Music2, PanelLeftClose, PanelLeftOpen, Search, Settings, UserRound, Users, X } from "lucide-react";
 import { getMediaUrl } from "../utils/mediaUrl";
 import useAuth from "../contexts/useAuth";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import "./dashboard-layout.css";
 const workspaceLinks = [
   ["/dashboard", "Tổng quan", LayoutDashboard], ["/dashboard/songs", "Quản lý bài hát", Music2],
   ["/dashboard/artists", "Nghệ sĩ", UserRound], ["/dashboard/albums", "Album", Disc3],
+  ["/dashboard/users", "Quản lý người dùng", Users],
 ];
 
 function StudioNavigation({ onNavigate }) {
@@ -79,6 +80,7 @@ export default function DashboardLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const current = workspaceLinks.find(([path]) => path === pathname);
+  const accountLabel = { "/settings": "Bảo mật", "/profile": "Hồ sơ", "/favorites": "Nhạc đã thích" }[pathname];
   const name = currentUser?.username?.trim() || currentUser?.email || "Tài khoản";
   const role = currentUser?.role === "admin" ? "Quản trị viên" : "Người nghe";
   const close = () => drawer.current?.close();
@@ -99,7 +101,7 @@ export default function DashboardLayout() {
         <button type="button" className="studio-desktop-toggle" aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
           onClick={() => setCollapsed(value => !value)}>{collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}</button>
         <button ref={drawerTrigger} type="button" className="studio-mobile-toggle" aria-label="Mở menu quản trị" aria-haspopup="dialog" onClick={() => drawer.current.showModal()}><Menu size={21} /></button>
-        <nav aria-label="Đường dẫn"><Link to="/dashboard">Studio</Link><span aria-current="page">{current?.[1] ?? "Quản trị"}</span></nav>
+        <nav aria-label="Đường dẫn"><Link to="/dashboard">Studio</Link><span aria-current="page">{current?.[1] ?? accountLabel ?? "Quản trị"}</span></nav>
         <form role="search" onSubmit={event => {
           event.preventDefault();
           const q = new FormData(event.currentTarget).get("q").trim();

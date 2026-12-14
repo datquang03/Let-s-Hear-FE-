@@ -11,10 +11,12 @@ import MainLayout from "./layouts/MainLayout";
 import DashboardLayout from "./layouts/DashboardLayout";
 import PageTransition from "./components/PageTransition";
 import ProfilePage from "./pages/account/ProfilePage";
+import AccountShell from "./pages/account/AccountShell";
 import FavoritesPage from "./pages/account/FavoritesPage";
 import SettingsPage from "./pages/account/SettingsPage";
 import DashboardPage from "./pages/account/DashboardPage";
 import AdminOverviewPage from "./pages/account/AdminOverviewPage";
+import UserAdminPage from "./pages/account/UserAdminPage";
 import ArtistAdminPage from "./pages/account/ArtistAdminPage";
 import ArtistDetailsPage from "./pages/songs/ArtistDetailsPage";
 import AlbumAdminPage from "./pages/account/AlbumAdminPage";
@@ -41,12 +43,15 @@ const App = () => {
               <Route path="/artists/:artistId" element={<ArtistDetailsPage />} />
               <Route path="/albums" element={<AlbumCatalogPage />} />
               <Route path="/albums/:albumId" element={<AlbumDetailsPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
+            </Route>
+            <Route element={<AccountShell />}>
               <Route path="/favorites" element={<FavoritesPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
               <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={<AdminOverviewPage />} />
+              <Route path="/dashboard/users" element={<UserAdminPage />} />
               <Route path="/dashboard/songs" element={<DashboardPage />} />
               <Route path="/dashboard/artists" element={<ArtistAdminPage />} />
               <Route path="/dashboard/albums" element={<AlbumAdminPage />} />

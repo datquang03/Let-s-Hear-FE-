@@ -9,6 +9,8 @@ const authApi = {
     (await api.post("/auth/change-password", details)).data,
   changeEmail: async (details) =>
     (await api.post("/auth/change-email", details)).data,
+  resendVerification: async (email) =>
+    (await api.post("/auth/resend-verification", { email })).data,
   forgotPassword: async (details) =>
     (await api.post("/auth/forgot-password", details)).data,
   verifyPasswordResetOtp: async (details) =>
