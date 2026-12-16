@@ -11,7 +11,7 @@ import "./listening-history.css";
 const dateLabel = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
 const dayLabel = new Intl.DateTimeFormat("vi-VN", { dateStyle: "full" });
 
-function ListeningTrack({ song, playSong, timestamp }) {
+function ListeningTrack({ song, playSong, timestamp = undefined }) {
   const listened = timestamp ? new Date(timestamp) : null;
   const cover = getMediaUrl(song.coverImage);
   const Row = song.audioFile ? "button" : "div";

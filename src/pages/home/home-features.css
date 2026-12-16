@@ -13,6 +13,9 @@
 .lh-universe h2, .lh-universe-links { position: relative; z-index: 2; }
 .lh-universe-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; }
 .lh-universe-visual { min-height: 35svh; }
+@media (max-width: 759px) {
+  .lh-universe-visual { place-self: stretch; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .lh-exhibition { transition: --exhibit-accent .55s ease; }

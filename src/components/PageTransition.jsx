@@ -13,6 +13,12 @@ const PageTransition = ({ children }) => {
     if (previousPathname.current === location.pathname) return undefined;
     previousPathname.current = location.pathname;
 
+    const detail = /^\/songs\/[^/]+$/;
+    if (detail.test(previousPathname.current) && detail.test(location.pathname)) {
+      previousPathname.current = location.pathname;
+      window.scrollTo(0, 0);
+      return;
+    }
     const stopScroll = scrollToTop();
     const page = contentRef.current?.lastElementChild;
     const stopTransition = pageTransition(page, curtainRef.current);

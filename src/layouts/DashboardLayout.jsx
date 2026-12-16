@@ -92,7 +92,7 @@ export default function DashboardLayout() {
 
   return <div className="dashboard-layout" data-collapsed={collapsed}>
     <aside className="dashboard-sidebar">
-      <Link className="studio-workspace" to="/dashboard" title="Let’s Hear Studio"><Disc3 size={26} /><span><strong>Let’s Hear Studio</strong><small>Admin Workspace</small></span></Link>
+      <Link className="studio-workspace" to="/" title="Về trang chủ"><Disc3 size={26} /><span><strong>Let’s Hear Studio</strong><small>Admin Workspace</small></span></Link>
       <StudioNavigation />
       {currentUser && <div className="studio-sidebar-account"><StudioAvatar user={currentUser} name={name} /><span><strong>{name}</strong><small>{role}</small></span></div>}
     </aside>
@@ -115,7 +115,7 @@ export default function DashboardLayout() {
     </div>
     <dialog ref={drawer} className="studio-mobile-drawer" aria-label="Menu quản trị" onClose={() => drawerTrigger.current?.focus()}
       onClick={event => { if (event.target === event.currentTarget) close(); }}>
-      <div><header><Link className="studio-workspace" to="/dashboard" onClick={close}><Disc3 size={26} /><strong>Let’s Hear Studio</strong></Link>
+      <div><header><Link className="studio-workspace" to="/" title="Về trang chủ" onClick={close}><Disc3 size={26} /><strong>Let’s Hear Studio</strong></Link>
         <button type="button" autoFocus onClick={close} aria-label="Đóng menu"><X size={22} /></button></header><StudioNavigation onNavigate={close} /></div>
     </dialog>
   </div>;

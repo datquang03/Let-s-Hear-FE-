@@ -20,7 +20,7 @@ const NOTE_BURST = [
 ];
 const METER = [44, 74, 48, 100, 58, 87, 38];
 
-export default function SongCard({ song, detail, alreadySaved }) {
+export default function SongCard({ song, detail = undefined, alreadySaved = false }) {
   const { _id, title, genre, duration, coverImage } = song;
   const coverUrl = getMediaUrl(coverImage);
   const destination = `/songs/${encodeURIComponent(_id)}`;

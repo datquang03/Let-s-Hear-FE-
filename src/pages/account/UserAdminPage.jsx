@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import OnlineDot from "../../components/OnlineDot";
 import { BadgeCheck, Camera, ChevronLeft, ChevronRight, LockKeyhole, LockKeyholeOpen, Pencil, RefreshCw, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import useAuth from "../../contexts/useAuth";
@@ -290,7 +291,7 @@ function UserManager({ ownId }) {
               const label = (user.isActive ? "Khóa " : "Mở khóa ") + user.username;
               return <tr key={user._id}>
                 <td><div className="ua-person"><Avatar user={user} /><div>
-                  <strong>{user.username}{self && <em> (Bạn)</em>}</strong>
+                  <strong>{user.username}<OnlineDot user={user} />{self && <em> (Bạn)</em>}</strong>
                   <small>{user.email} {user.isEmailVerified && <BadgeCheck size={14} aria-label="Email đã xác minh" />}</small>
                 </div></div></td>
                 <td>{roles[user.role]}</td>

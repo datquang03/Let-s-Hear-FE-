@@ -4,7 +4,7 @@ import { ArrowUpRight, AudioLines, ChevronLeft, ChevronRight, Play, Radio, SkipF
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { useMusicPlayer } from "../../contexts/musicPlayerContext";
+import { registerAudioSource, requestAudioFocus } from "../../contexts/audioFocus";
 import songApi from "../../services/songApi";
 import useSongRequest from "../songs/useSongRequest";
 import { frequencyStations } from "./frequencyStations";
@@ -33,7 +33,6 @@ export default function FrequencyStudio({ station, previous, chooseStation, prev
   const request = useRef(0);
   const requested = useRef(false);
   const [preview, setPreview] = useState("idle");
-  const player = useMusicPlayer();
   const total = frequencyStations.length;
 
   const stopPreview = useCallback(() => {
@@ -44,16 +43,16 @@ export default function FrequencyStudio({ station, previous, chooseStation, prev
     setPreview("idle");
   }, []);
 
-  useEffect(() => {
-    if (player?.playing && requested.current) stopPreview();
-  }, [player?.playing, stopPreview]);
+  useEffect(() => registerAudioSource("station", () => {
+    if (requested.current) stopPreview();
+  }), [stopPreview]);
 
   async function tune(index) {
     chooseStation(index);
     const element = audio.current;
     const source = `/exhibition/audio/${frequencyStations[index].slug}.wav`;
     if (requested.current && element.getAttribute("src") === source) return;
-    if (player?.playing) player.toggle();
+    requestAudioFocus("station");
     const revision = ++request.current;
     requested.current = true;
     setPreview("loading");

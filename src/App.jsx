@@ -11,6 +11,7 @@ import MainLayout from "./layouts/MainLayout";
 import DashboardLayout from "./layouts/DashboardLayout";
 import PageTransition from "./components/PageTransition";
 import ProfilePage from "./pages/account/ProfilePage";
+import MemberProfilePage from "./pages/account/MemberProfilePage";
 import AccountShell from "./pages/account/AccountShell";
 import FavoritesPage from "./pages/account/FavoritesPage";
 import SettingsPage from "./pages/account/SettingsPage";
@@ -40,6 +41,7 @@ const App = () => {
               <Route path="/songs" element={<SongCatalogPage />} />
               <Route path="/search" element={<SearchPage />} />
               <Route path="/songs/:songId" element={<SongDetailsPage />} />
+              <Route path="/profile/:userId" element={<MemberProfilePage />} />
               <Route path="/artists/:artistId" element={<ArtistDetailsPage />} />
               <Route path="/albums" element={<AlbumCatalogPage />} />
               <Route path="/albums/:albumId" element={<AlbumDetailsPage />} />

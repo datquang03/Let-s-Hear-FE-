@@ -109,7 +109,7 @@ export default function StudioLyrics({ lyrics, player, reduced, analysis, onClos
       scale: .15, opacity: 0, stagger: .018, duration: .55, ease: "power2.out",
       clearProps: "transform,opacity",
     });
-    return () => burst.revert();
+    return () => { burst.revert(); };
   }, [activeIndex, jump, reduced, flat, running, follow]);
   function seek(time) {
     player.seek(time);

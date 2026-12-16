@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import useAuth from "../contexts/useAuth";
 import { useMusicPlayer } from "../contexts/musicPlayerContext";
 
-export default function FavoriteSongButton({ song, onNavigate, alreadySaved = false }) {
+export default function FavoriteSongButton({ song, onNavigate = undefined, alreadySaved = false }) {
   const { currentUser, isLoading } = useAuth();
   const { isFavorite, updateFavorite } = useMusicPlayer();
   const [pending, setPending] = useState(false);

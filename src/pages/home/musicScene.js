@@ -178,7 +178,8 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
     const exit = 1 - T.MathUtils.smoothstep(viewport.top - exhibit.bottom, -viewport.height * .42, viewport.height * .1);
     const rawCenter = exhibitAnchor.top + exhibitAnchor.height * .66;
     const reveal = T.MathUtils.smoothstep(visibleBottom - exhibitAnchor.top, 0, viewport.height * .43);
-    const finaleReveal = T.MathUtils.smoothstep(visibleBottom - finale.getBoundingClientRect().top, 0, viewport.height * .45);
+    const finaleRect = finale.getBoundingClientRect();
+    const finaleReveal = T.MathUtils.smoothstep(visibleBottom - finaleRect.top, 0, viewport.height * .45);
     const below = T.MathUtils.smoothstep(beyond.progress, .55, .82);
     const studioApproach = T.MathUtils.smoothstep(visibleBottom - anchor.top, -viewport.height * .4, 0);
     const beyondMix = reveal * exit * (1 - studioApproach);
@@ -208,7 +209,7 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
     camera.updateMatrixWorld();
     const showcaseY = T.MathUtils.lerp(rawCenter, Math.max(rawCenter, viewport.top + viewport.height * .24), below);
     frameRadio(viewport, {
-      x: exhibitAnchor.left + exhibitAnchor.width * (.5 + .14 * below),
+      x: exhibitAnchor.left + exhibitAnchor.width * .5,
       y: (compact ? rawCenter : showcaseY) + (1 - reveal) * 54, z: .15 - .48 * dolly,
       width: exhibitAnchor.width * (1 - .32 * below), height: exhibitAnchor.height * (1 - .38 * below),
       mix: beyondMix, maxWidth: compact ? .73 : .72, maxHeight: compact ? .87 : .82,
@@ -231,6 +232,16 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
     });
     rig.rotation.y = T.MathUtils.lerp(rig.rotation.y, -.07 + pointer.x * .07, studioMix);
     assembly.rotation.z *= 1 - studioMix;
+    // Keep the mobile scene inside the grid row between the title and links.
+    const mobileFinale = compact && finaleReveal > 0 && !studioVisibility && !beyondMix;
+    if (mobileFinale) {
+      frameRadio(viewport, {
+        x: finaleRect.left + finaleRect.width / 2,
+        y: finaleRect.top + finaleRect.height * .54,
+        z: phase.z, width: finaleRect.width, height: finaleRect.height,
+        mix: 1, maxWidth: .55, maxHeight: .62,
+      });
+    }
     const visibility = Math.max(beyondMix, studioVisibility, finaleReveal);
     rig.scale.multiplyScalar(.93 + .07 * visibility);
     drawSignal(previousProfile, mood.index, profileMix, orbitTime, studioMix, glow.color, compact);
@@ -252,7 +263,8 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
       wave.material.opacity = (1 - progress) * progress * .56 * (1 - studioMix * .89) * resonance;
       wave.material.color.lerp(accent, .06);
     });
-    const orbitScale = T.MathUtils.lerp(phase.spread * fit, rig.scale.x * .95, Math.max(studioMix, beyondMix));
+    const sceneFit = mobileFinale ? rig.scale.x / phase.scale : fit;
+    const orbitScale = T.MathUtils.lerp(phase.spread * sceneFit, rig.scale.x * .95, Math.max(studioMix, beyondMix));
     for (let i = 0; i < notes.length; i++) {
       const path = (orbitTime * (.075 + i * .002) + i / notes.length) % 1;
       curve.getPoint(path, location);
@@ -267,10 +279,10 @@ export function startMusicScene(stage, story, readMood, chooseStation, readBeyon
         location.z + rig.position.z + Math.sin(t * .7 + i) * .34);
       notes[i].rotation.set(t * .39 + i, t * .51 + i, Math.sin(t + i) * .65);
       const noteSize = T.MathUtils.lerp(.48 + i % 4 * .15, .25 + i % 4 * .075, Math.max(studioMix, beyondMix));
-      notes[i].scale.setScalar(fit * noteSize * (.7 + .3 * Math.sin(Math.PI * path)));
+      notes[i].scale.setScalar(sceneFit * noteSize * (.7 + .3 * Math.sin(Math.PI * path)));
     }
     ornaments.visible = phase.finish > .035 && studioMix < .96;
-    ornaments.scale.setScalar(Math.max(.001, phase.finish * fit * (1 - studioMix)));
+    ornaments.scale.setScalar(Math.max(.001, phase.finish * sceneFit * (1 - studioMix)));
     ornaments.position.copy(rig.position);
     record.position.set(-2.8, -.55, .25);
     record.rotation.set(-.2, t * .42, -.2);

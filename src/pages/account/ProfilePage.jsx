@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import OnlineDot from "../../components/OnlineDot";
 import { ArrowUpRight, BadgeCheck, Camera, Check, Heart, LoaderCircle, Mail, UserRound, X } from "lucide-react";
 import AccountLayout from "./AccountLayout";
 import useAuth from "../../contexts/useAuth";
+import api from "../../services/api";
 import userApi from "../../services/userApi";
 import songApi from "../../services/songApi";
 import { getMediaUrl } from "../../utils/mediaUrl";
@@ -85,7 +87,7 @@ function Identity({ user }) {
     </button>
     <input hidden ref={input} type="file" accept={formats.join(",")} onChange={choose} aria-label="Tải ảnh đại diện lên" disabled={saving} />
     <div className="space-name">
-      <h2 title={user.username}>{user.username}</h2>
+      <h2 title={user.username}>{user.username}<OnlineDot user={user} /></h2>
       <p>{user.role === "admin" ? "Quản trị viên" : "Người nghe"}
         {user.isEmailVerified && <span><BadgeCheck size={15} /> Email đã xác minh</span>}
       </p>
@@ -105,6 +107,26 @@ function Identity({ user }) {
     {saved && <p className="space-feedback" role="status"><Check size={17} /> Đã lưu ảnh đại diện.</p>}
     {error && <p className="space-feedback" role="alert">{error}</p>}
   </section>;
+}
+
+function ListeningPrivacy({ user }) {
+  const { updateCurrentUser } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function toggle(event) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { data } = await api.patch("/me/listening-privacy", { shareListening: event.target.checked });
+      updateCurrentUser(data.data);
+    } catch { setFailed(true); }
+    finally { setBusy(false); }
+  }
+  return <div>
+    <label><input type="checkbox" checked={!!user.shareListening} disabled={busy} onChange={toggle} />
+      {" "}Cho người dùng khác xem bài tôi đang nghe</label>
+    {failed && <p role="alert">Không thể lưu lựa chọn. Hãy thử lại.</p>}
+  </div>;
 }
 
 function PersonalInfo({ user }) {
@@ -135,6 +157,7 @@ function PersonalInfo({ user }) {
         <dd><Link className="space-link" to="/profile?tab=email">Thay đổi email <ArrowUpRight size={16} /></Link></dd>
       </div>
     </dl>
+    <ListeningPrivacy user={user} />
     <FavoritesLink />
   </>;
 }

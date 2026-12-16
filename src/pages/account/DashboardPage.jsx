@@ -104,7 +104,7 @@ function EditorPreview({ song, audio, artwork, title, artist, album, genre, medi
   useEffect(() => {
     const element = media.current;
     if (player.playing && element && !element.paused) element.pause();
-  }, [player.playing]);
+  }, [player.playing, media]);
   return <div className="manage-editor-preview">
     <AlbumCover coverImage={artwork} />
     <div><strong>{title || "Tên bài hát"}</strong><p>{[artist, album, genre].filter(Boolean).join(" · ")}</p></div>
@@ -147,9 +147,9 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
   const matches = (name, text) => name.toLocaleLowerCase("vi").includes(text.trim().toLocaleLowerCase("vi"));
   function requestClose() { if (dirty) setDiscard(true); else onCancel(); }
   function pick(file, image) {
-    const pattern = image ? /\.(jpe?g|png|webp|gif)$/i : /\.(mp3|mp4)$/i;
+    const pattern = image ? /\.(jpe?g|png|webp|gif)$/i : /\.(mp3|aac|mp4)$/i;
     if (file && (!pattern.test(file.name) || !file.size || file.size > (image ? COVER_LIMIT : AUDIO_LIMIT))) {
-      setError({ message: image ? "Ảnh bìa phải đúng định dạng và tối đa 5 MiB." : "Tệp nhạc phải là MP3 hoặc MP4, tối đa 100 MiB." });
+      setError({ message: image ? "Ảnh bìa phải đúng định dạng và tối đa 5 MiB." : "Tệp nhạc phải là MP3, AAC hoặc MP4, tối đa 100 MiB." });
       return false;
     }
     setDirty(true); setError(null);
@@ -212,6 +212,10 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
       const value = form.get(field).trim();
       if (!song || value !== (song[field] ?? "")) changes[field] = value;
     }
+    for (const field of ["moods", "tags"]) {
+      const values = [...new Set(form.get(field).split(",").map(s => s.trim().toLowerCase()).filter(Boolean))];
+      if (JSON.stringify(values) !== JSON.stringify(song?.[field] ?? [])) changes[field] = values;
+    }
     for (const field of ["description", "lyrics"]) {
       const value = form.get(field).trim();
       if (value !== (song?.[field] ?? "")) changes[field] = value || null;
@@ -232,8 +236,8 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
 
     if (!form.get("title").trim()) return setError({ message: "Hãy nhập tên bài hát." });
     if (!song && !hasAudio) return setError({ message: "Hãy chọn tệp nhạc." });
-    if (hasAudio && (!/\.(mp3|mp4)$/i.test(audio.name) || audio.size > AUDIO_LIMIT || !audio.size)) {
-      return setError({ message: "Tệp nhạc phải là MP3 hoặc MP4, tối đa 100 MiB." });
+    if (hasAudio && (!/\.(mp3|aac|mp4)$/i.test(audio.name) || audio.size > AUDIO_LIMIT || !audio.size)) {
+      return setError({ message: "Tệp nhạc phải là MP3, AAC hoặc MP4, tối đa 100 MiB." });
     }
     if (hasCover && (!/\.(jpe?g|png|webp|gif)$/i.test(cover.name) || cover.size > COVER_LIMIT || !cover.size)) {
       return setError({ message: "Ảnh bìa phải là JPG, PNG, WEBP hoặc GIF, tối đa 5 MiB." });
@@ -258,7 +262,7 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
       } else if (mode) {
         if (mode.vercel) throw new Error("Backend chưa cấu hình Vercel Blob.");
         const data = new FormData();
-        for (const [field, value] of Object.entries(changes)) data.set(field, value ?? "");
+        for (const [field, value] of Object.entries(changes)) data.set(field, Array.isArray(value) ? JSON.stringify(value) : value ?? "");
         if (hasAudio) data.set("audioFile", audio);
         if (hasCover) data.set("coverImage", cover);
         if (song) await songApi.updateSong(song._id, data);
@@ -329,6 +333,14 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
                   {albums.filter(({ _id, name }) => _id === albumId || matches(name, albumSearch)).map(({ _id, name }) => <option key={_id} value={_id}>{name}</option>)}
                 </select>
               </label>
+              <label className="song-studio__wide">Tâm trạng
+                <input name="moods" defaultValue={song?.moods?.join(", ") ?? ""} placeholder="chill, focus" />
+                <small>Phân cách bằng dấu phẩy. Chọn từ chill, sad, happy, romantic, energetic, relaxing, nostalgic, focus.</small>
+              </label>
+              <label className="song-studio__wide">Thẻ
+                <input name="tags" defaultValue={song?.tags?.join(", ") ?? ""} placeholder="lofi, acoustic, cà phê" />
+                <small>Tối đa 15 thẻ, mỗi thẻ tối đa 40 ký tự, phân cách bằng dấu phẩy.</small>
+              </label>
               <label>Ngày phát hành<input name="releaseDate" type="date" defaultValue={initialDate} /></label>
               <label className="song-studio__wide">
                 Mô tả bài hát (tùy chọn)
@@ -365,7 +377,7 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
               artist={artists.find(item => item._id === artistId)?.name ?? artistName}
               album={albums.find(item => item._id === albumId)?.name ?? (albumId === initialAlbumId ? albumName : "")} />
             <div className="song-studio__uploads">
-              <AdminUploadField name="audioFile" label="Tệp nhạc" accept=".mp3,.mp4" hint="MP3 hoặc MP4 · tối đa 100 MiB"
+              <AdminUploadField name="audioFile" label="Tệp nhạc" accept=".mp3,.aac,.mp4" hint="MP3, AAC hoặc MP4 · tối đa 100 MiB"
                 file={audioFile} onFile={file => pick(file, false)} disabled={saving} Icon={FileAudio} />
               <AdminUploadField name="coverImage" label="Ảnh bìa" accept=".jpg,.jpeg,.png,.webp,.gif" hint="JPG, PNG, WEBP hoặc GIF · tối đa 5 MiB"
                 file={coverFile} onFile={file => pick(file, true)}

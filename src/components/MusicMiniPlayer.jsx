@@ -1,4 +1,4 @@
-﻿import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { Flip } from "gsap/Flip";
@@ -47,6 +47,7 @@ function MiniPlayerBar({ children, barRef }) {
 }
 
 function MiniStudioDock({ close, getAudioElement }) {
+  const { studioRef } = useMusicPlayer();
   const dialog = useRef(null);
   const shell = useRef(null);
   const bar = useRef(null);
@@ -80,15 +81,25 @@ function MiniStudioDock({ close, getAudioElement }) {
     return () => animationContext.revert();
   }, [session]);
 
-  function openStudio() {
+  function getMeter() {
+    return meter.current ??= createStudioMeter(getAudioElement());
+  }
+
+  useImperativeHandle(studioRef, () => ({
+    openLyrics: () => openStudio(true),
+    getMeter,
+    dialog: dialog.current,
+  }));
+
+  function openStudio(lyrics = false) {
     if (dialog.current.open) return;
     const element = getAudioElement();
     if (!element) return;
-    meter.current ??= createStudioMeter(element);
+    const shared = getMeter();
     if (animated()) meter.current.activate();
     if (animated()) entry.current = Flip.getState(bar.current.querySelectorAll("[data-studio-flip-id]"));
     dialog.current.showModal();
-    setSession(meter.current);
+    setSession({ meter: shared, lyrics });
   }
 
   function finishClose() {
@@ -120,7 +131,7 @@ function MiniStudioDock({ close, getAudioElement }) {
     <MiniPlayerBar barRef={bar}>
       <button ref={expand} className="music-mini__close" type="button"
         aria-label="Mở trình phát toàn màn hình" title="Mở trình phát toàn màn hình"
-        aria-haspopup="dialog" onClick={openStudio}><Maximize2 size={18} aria-hidden="true" /></button>
+        aria-haspopup="dialog" onClick={() => openStudio()}><Maximize2 size={18} aria-hidden="true" /></button>
       <button className="music-mini__close" type="button" onClick={close} aria-label="Đóng trình phát" title="Đóng trình phát"><X size={20} /></button>
     </MiniPlayerBar>
     <dialog className="music-full studio-dialog" ref={dialog} aria-label="Phòng nghe Immersive Sound Studio"
@@ -137,7 +148,7 @@ function MiniStudioDock({ close, getAudioElement }) {
         setSession(null);
         expand.current?.focus({ preventScroll: true });
       }}>
-      {session && <StudioPlayer meter={session} dismiss={dismiss} shellRef={shell} collapseRef={collapse} drawerCloseRef={closeDrawer} />}
+      {session && <StudioPlayer meter={session.meter} initialLyrics={session.lyrics} dismiss={dismiss} shellRef={shell} collapseRef={collapse} drawerCloseRef={closeDrawer} />}
     </dialog>
   </>;
 }

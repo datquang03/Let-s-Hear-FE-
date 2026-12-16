@@ -46,7 +46,7 @@ export function MusicVolume() {
       }}
     >
       <button ref={trigger} type="button" aria-label="Chỉnh âm lượng" aria-expanded={open} aria-controls={panelId}
-        onClick={(event) => setOpen((visible) => event.detail > 0 && event.nativeEvent.pointerType === "mouse" ? true : !visible)}>
+        onClick={(event) => setOpen((visible) => event.detail > 0 && "pointerType" in event.nativeEvent && event.nativeEvent.pointerType === "mouse" ? true : !visible)}>
         <VolumeIcon size={20} aria-hidden="true" />
       </button>
       <div className="music-volume__panel" id={panelId} hidden={!open}>

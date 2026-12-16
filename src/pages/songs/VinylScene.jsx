@@ -36,7 +36,7 @@ export default function VinylScene({ playing, cover, mode }) {
     }
     const surface = host.parentElement;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, matchMedia("(pointer: coarse)").matches ? 1.1 : 1.5));
     renderer.setClearColor(0x000000, 0);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 

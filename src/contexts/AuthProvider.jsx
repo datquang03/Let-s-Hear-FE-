@@ -31,6 +31,35 @@ const AuthProvider = ({ children }) => {
   );
   const initializationStarted = useRef(false);
   const authRequestVersion = useRef(0);
+  const userId = currentUser?._id ?? currentUser?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    let pending = false;
+    async function heartbeat() {
+      if (pending || controller.signal.aborted || document.hidden) return;
+      pending = true;
+      try {
+        await authApi.heartbeat(controller.signal);
+      } catch (error) {
+        // Transient failures can wait until the next tick.
+        if (!controller.signal.aborted && error.response?.status === 401) {
+          controller.abort();
+          dispatch(clearCurrentUser());
+        }
+      } finally {
+        pending = false;
+      }
+    }
+    const timer = setInterval(heartbeat, 60000);
+    document.addEventListener("visibilitychange", heartbeat);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", heartbeat);
+    };
+  }, [dispatch, userId]);
 
   useEffect(() => {
     if (initializationStarted.current) return;

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector, useStore } from "react-redux";
 import { useMatch, useNavigate } from "react-router-dom";
 import { MusicPlayerContext } from "./musicPlayerContext";
+import { registerAudioSource, requestAudioFocus } from "./audioFocus";
+import api from "../services/api";
 import songApi from "../services/songApi";
 import { getMediaUrl } from "../utils/mediaUrl";
 
@@ -29,8 +31,20 @@ export default function MusicPlayerProvider({ children }) {
   const navigate = useNavigate();
   const store = useStore();
   const accountId = useSelector(selectAccountId);
+  const shareListening = useSelector(state => state.auth.currentUser?.shareListening === true);
   const audio = useRef(null);
+  const fadeTimer = useRef(null);
+  const fadeIn = useRef(false);
+  const targetVolume = useRef(.65);
+  const cancelFade = useCallback(() => {
+    clearInterval(fadeTimer.current);
+    fadeTimer.current = null;
+    fadeIn.current = false;
+    if (audio.current) audio.current.volume = targetVolume.current;
+  }, []);
+  const studioRef = useRef(null);
   const getAudioElement = useCallback(() => audio.current, []);
+  useEffect(() => registerAudioSource("music", () => audio.current?.pause()), []);
   const queueRequest = useRef(null);
   const playbackVersion = useRef(0);
   const [song, setSong] = useState(null);
@@ -50,6 +64,31 @@ export default function MusicPlayerProvider({ children }) {
   const listen = useRef(null);
   const listenRequests = useRef(null);
 
+  const trackId = song?._id;
+  const presenceQueue = useRef(Promise.resolve());
+  useEffect(() => {
+    if (!accountId || !shareListening || !playing || !trackId) return;
+    const enqueue = task => {
+      presenceQueue.current = presenceQueue.current.then(() => {
+        if (getAccountId(store) === accountId) return task();
+      }).catch(() => {});
+    };
+    const sync = () => {
+      const player = audio.current;
+      if (!player || player.paused) return;
+      const position = player.currentTime;
+      enqueue(() => api.put("/me/now-playing", { songId: trackId, position }, { timeout: 8000 }));
+    };
+    sync();
+    const timer = setInterval(sync, 30000);
+    return () => {
+      clearInterval(timer);
+      enqueue(() => api.delete("/me/now-playing", { timeout: 8000 }));
+    };
+  }, [accountId, playing, shareListening, store, trackId]);
+
+  useEffect(() => () => cancelFade(), [cancelFade]);
+
   const stopTracking = useCallback(() => {
     listenRequests.current?.abort();
     listenRequests.current = null;
@@ -62,6 +101,7 @@ export default function MusicPlayerProvider({ children }) {
   }, []);
 
   const close = useCallback(() => {
+    cancelFade();
     listen.current = null;
     queueRequest.current?.abort();
     playbackVersion.current += 1;
@@ -75,7 +115,7 @@ export default function MusicPlayerProvider({ children }) {
     setPosition(0);
     setDuration(0);
     setError("");
-  }, []);
+  }, [cancelFade]);
 
   useEffect(() => {
     let accountId = getAccountId(store);
@@ -89,6 +129,7 @@ export default function MusicPlayerProvider({ children }) {
       setRepeat(false);
       setShuffle(false);
       setMuted(false);
+      targetVolume.current = .65;
       setVolume(.65);
       setListenStats({});
       setLoadedFavorites(null);
@@ -230,7 +271,36 @@ export default function MusicPlayerProvider({ children }) {
     }
   }
 
-  function start(track) {
+  function ramp(player, end, ms, finish) {
+    const initial = player.volume;
+    const startAt = performance.now();
+    clearInterval(fadeTimer.current);
+    fadeTimer.current = setInterval(() => {
+      const t = Math.min(1, (performance.now() - startAt) / ms);
+      player.volume = Math.max(0, Math.min(1, initial + (end - initial) * t));
+      if (t >= 1) {
+        clearInterval(fadeTimer.current);
+        fadeTimer.current = null;
+        finish?.();
+      }
+    }, 16);
+  }
+
+  function start(track, onSwitch) {
+    const player = audio.current;
+    const transition = !!player.src && !player.muted && targetVolume.current > 0 && !document.hidden;
+    const switchTrack = () => {
+      cancelFade();
+      fadeIn.current = transition;
+      loadTrack(track);
+      onSwitch?.();
+    };
+    if (transition && !player.paused && !player.ended && player.duration - player.currentTime > .25) {
+      ramp(player, 0, 220, switchTrack);
+    } else switchTrack();
+  }
+
+  function loadTrack(track) {
     const player = audio.current;
     const source = getMediaUrl(track.audioFile);
     if (!source) return;
@@ -239,7 +309,7 @@ export default function MusicPlayerProvider({ children }) {
     setPosition(0);
     setDuration(0);
     setPlaying(false);
-    player.volume = volume;
+    player.volume = fadeIn.current ? 0 : targetVolume.current;
     if (supportsAnonymousCapture(source)) player.crossOrigin = "anonymous";
     else player.removeAttribute("crossorigin");
     player.src = source;
@@ -251,7 +321,14 @@ export default function MusicPlayerProvider({ children }) {
     const playable = (response) => response.data.filter((item) => item._id !== track._id && item.audioFile);
     try {
       let related = [];
-      if (track.genre) {
+      if (getAccountId(store)) {
+        try {
+          related = playable(await songApi.recommendations(20, options.signal));
+        } catch {
+          if (options.signal.aborted) return;
+        }
+      }
+      if (!related.length && track.genre) {
         const response = await songApi.getSongsByGenre(track.genre, { limit: 20 }, options);
         related = playable(response);
       }
@@ -283,6 +360,7 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function toggle() {
+    cancelFade();
     if (audio.current.paused) {
       if (audio.current.ended && song) beginListen(song);
       return resume();
@@ -334,21 +412,22 @@ export default function MusicPlayerProvider({ children }) {
   function skip(direction) {
     const track = index >= 0 ? queue[index + direction] : null;
     if (!track) return;
-    start(track);
-    if (detail?.params.songId === song._id) {
-      navigate(`/songs/${encodeURIComponent(track._id)}`);
-    }
+    start(track, () => {
+      if (detail?.params.songId === song._id) navigate(`/songs/${encodeURIComponent(track._id)}`);
+    });
   }
 
   function seek(seconds) {
     if (!duration) return;
+    cancelFade();
     pauseTracking();
     audio.current.currentTime = Math.max(0, Math.min(seconds, duration));
     setPosition(audio.current.currentTime);
   }
 
   function changeVolume(level) {
-    audio.current.volume = level;
+    targetVolume.current = level;
+    if (!fadeTimer.current) audio.current.volume = level;
     setVolume(level);
     setMuted(false);
   }
@@ -356,9 +435,9 @@ export default function MusicPlayerProvider({ children }) {
   return (
     <MusicPlayerContext.Provider value={{
       song, queue, playing, repeat, shuffle, volume, muted, position, duration, error, hasPrevious, hasNext, listenStats,
-      getAudioElement, playSong, playCollection, playFromQueue, toggle, skip, seek, changeVolume, close,
+      getAudioElement, studioRef, playSong, playCollection, playFromQueue, toggle, skip, seek, changeVolume, close,
       favoriteChanges, isFavorite, updateFavorite,
-      toggleRepeat: () => setRepeat((current) => !current),
+      toggleRepeat: () => { cancelFade(); setRepeat((current) => !current); },
       toggleShuffle,
       toggleMute: () => {
         if (volume === 0) changeVolume(.65);
@@ -370,8 +449,15 @@ export default function MusicPlayerProvider({ children }) {
         ref={audio}
         muted={muted}
         preload="metadata"
-        onPlay={(event) => setPlaying(!event.currentTarget.paused)}
+        onPlay={(event) => {
+          if (!event.currentTarget.paused) requestAudioFocus("music");
+          setPlaying(!event.currentTarget.paused);
+        }}
         onPlaying={({ currentTarget }) => {
+          if (fadeIn.current) {
+            fadeIn.current = false;
+            ramp(currentTarget, targetVolume.current, 420, () => { currentTarget.volume = targetVolume.current; });
+          }
           if (listen.current) listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
         }}
         onWaiting={pauseTracking}
@@ -382,12 +468,18 @@ export default function MusicPlayerProvider({ children }) {
           }
         }}
         onPause={(event) => {
+          if (event.currentTarget.paused) cancelFade();
           pauseTracking();
           setPlaying(!event.currentTarget.paused);
         }}
         onTimeUpdate={({ currentTarget }) => {
           setPosition(currentTarget.currentTime);
           trackProgress(currentTarget);
+          const remaining = currentTarget.duration - currentTarget.currentTime;
+          if (!document.hidden && hasNext && !repeat && !currentTarget.paused && !currentTarget.seeking &&
+              !fadeTimer.current && remaining > 0 && remaining < .5 && currentTarget.duration > 2) {
+            ramp(currentTarget, 0, remaining * 1000);
+          }
         }}
         onDurationChange={(event) => {
           const length = event.currentTarget.duration;
@@ -395,6 +487,7 @@ export default function MusicPlayerProvider({ children }) {
         }}
         onEnded={(event) => {
           if (!event.currentTarget.ended) return;
+          cancelFade();
           setPlaying(false);
           if (repeat && song) {
             beginListen(song);

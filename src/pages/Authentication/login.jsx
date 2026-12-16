@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, LockKeyhole, UserRound } from "lucide-react";
 import AuthLayout, { AuthField, AuthSubmit } from "./AuthLayout";
 import useAuth from "../../contexts/useAuth";
@@ -21,6 +21,7 @@ const Login = () => {
   const googleError = googleErrors.get(params.get("google"));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
+  const from = useLocation().state?.from;
   const { login } = useAuth();
 
   const handleSubmit = async (event) => {
@@ -38,7 +39,7 @@ const Login = () => {
         "Đăng nhập thành công",
         `Chào mừng ${user.username} trở lại với Let's Hear.`,
       );
-      navigate("/", { replace: true });
+      navigate(/^\/profile\/[a-f\d]{24}$/i.test(from) ? from : "/", { replace: true });
     } catch (error) {
       handleApiError(error, "Đăng nhập thất bại. Vui lòng thử lại.");
     } finally {

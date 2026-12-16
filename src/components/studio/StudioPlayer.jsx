@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
 import { AudioLines, ChevronDown, Disc3, Droplet, History, Info, ListMusic, Maximize, Minimize, Moon, Mic2, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Waves, X } from "lucide-react";
@@ -9,7 +9,7 @@ import { MusicVolume } from "../MusicControls";
 import SongAlbum from "../SongAlbum";
 import SongArtist from "../SongArtist";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
-import { formatPlaybackTime } from "../../utils/formatPlaybackTime";
+import StudioTimeline from "./StudioTimeline";
 import { getMediaUrl } from "../../utils/mediaUrl";
 import songApi from "../../services/songApi";
 import { parseLyrics } from "../../utils/lyrics";
@@ -26,84 +26,6 @@ const modes = [
   { id: "pure", label: "Minimal", Icon: Moon },
 ];
 
-function Waveform({ data, progress }) {
-  const gradient = useId();
-  return <svg className="studio-timeline__waveform" aria-hidden="true"
-    viewBox={`0 0 ${data.width} 100`} preserveAspectRatio="none">
-    <defs><linearGradient id={gradient}><stop stopColor="var(--dock-light)" /><stop offset="1" stopColor="var(--studio-gold)" /></linearGradient></defs>
-    <path className="studio-timeline__waveform-track" d={data.path} />
-    <path className="studio-timeline__waveform-played" d={data.path}
-      style={{ clipPath: `inset(0 ${100 - progress}% 0 0)`, stroke: `url(#${gradient})` }} />
-  </svg>;
-}
-
-function StudioTimeline({ player }) {
-  const { duration, position, song, seek } = player;
-  const [hover, setHover] = useState(null);
-  const [draft, setDraft] = useState(null);
-  const dragging = useRef(false);
-  const [compact, setCompact] = useState(() => matchMedia("(max-width: 650px)").matches);
-  useEffect(() => {
-    const media = matchMedia("(max-width: 650px)");
-    const sync = () => setCompact(media.matches);
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, []);
-  const canSeek = Number.isFinite(duration) && duration > 0;
-  const metadataDuration = Number.isFinite(song.durationSeconds) && song.durationSeconds > 0 ? song.durationSeconds : 0;
-  const total = canSeek ? duration : metadataDuration;
-  const progress = total ? Math.max(0, Math.min(100, ((draft ?? position) / total) * 100)) : 0;
-  const preview = draft !== null && total ? draft / total : hover;
-  const waveform = useMemo(() => {
-    const peaks = song.peaks;
-    if (!Array.isArray(peaks) || !peaks.length || !peaks.every(Number.isFinite)) return null;
-    const count = Math.min(peaks.length, compact ? 84 : 192);
-    const path = Array.from({ length: count }, (_, index) => {
-      const begin = Math.floor(index * peaks.length / count);
-      const end = Math.floor((index + 1) * peaks.length / count);
-      const peak = Math.max(...peaks.slice(begin, end));
-      const height = Math.max(4, Math.min(100, peak * 100));
-      const x = index * 4 + 2;
-      return `M ${x} ${(100 - height) / 2} v ${height}`;
-    }).join(" ");
-    return { width: count * 4, path };
-  }, [song.peaks, compact]);
-  return <div className="studio-timeline">
-    <div className="studio-timeline__rail" data-dragging={draft !== null} data-waveform={Boolean(waveform)} style={{ "--studio-progress": `${progress}%` }} onPointerLeave={() => setHover(null)}>
-      {waveform && <Waveform data={waveform} progress={progress} />}
-      {waveform && <i className="studio-timeline__head" aria-hidden="true" />}
-      <input type="range" min="0" max={total || 1} step=".1" value={Math.min(draft ?? position, total || 1)}
-        aria-label="Vị trí phát" aria-valuetext={formatPlaybackTime(draft ?? position)} disabled={!canSeek}
-        onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0) return;
-          dragging.current = true;
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerUp={(event) => {
-          if (!dragging.current) return;
-          dragging.current = false;
-          seek(Number(event.currentTarget.value));
-          setDraft(null);
-        }}
-        onPointerCancel={() => { dragging.current = false; setDraft(null); }}
-        onBlur={() => { dragging.current = false; setDraft(null); }}
-        onChange={(event) => {
-          const next = Number(event.target.value);
-          if (dragging.current) setDraft(next);
-          else seek(next);
-        }}
-        onPointerMove={(event) => {
-          if (!canSeek || event.pointerType !== "mouse") return;
-          const rect = event.currentTarget.getBoundingClientRect();
-          setHover(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)));
-        }} />
-      {canSeek && preview !== null && <span className="studio-timeline__tooltip" style={{ left: `${Math.max(5, Math.min(95, preview * 100))}%` }} aria-hidden="true">
-        {formatPlaybackTime(preview * total)}
-      </span>}
-    </div>
-    <div className="studio-timeline__times"><span>{formatPlaybackTime(draft ?? position)}</span><span>{total ? formatPlaybackTime(total) : song.duration ?? "—"}</span></div>
-  </div>;
-}
 
 function StudioQueue({ player, dismiss }) {
   const current = player.queue.findIndex(item => item._id === player.song._id);
@@ -137,12 +59,12 @@ function ModeButtons({ mode, select, reduced }) {
   </div>;
 }
 
-export default function StudioPlayer({ meter, dismiss, collapseRef, drawerCloseRef, shellRef }) {
+export default function StudioPlayer({ initialLyrics = false, meter, dismiss, collapseRef, drawerCloseRef, shellRef }) {
   const player = useMusicPlayer();
   const song = player.song;
   const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [mode, setMode] = useState(reduced ? "pure" : "fluid");
-  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(initialLyrics);
   const lyricsButton = useRef(null);
   const lyricsPanel = useRef(null);
   const lyricsExit = useRef(null);
