@@ -21,6 +21,8 @@ import "./music-management.css";
 const PAGE_SIZE = 12;
 const FIELDS = [["title", "Tên bài hát", 200], ["genre", "Thể loại", 50]];
 const AUDIO_LIMIT = 100 * 1024 ** 2;
+const AUDIO_ACCEPT = ".mp3,.aac,.m4a,.mp4";
+const AUDIO_FILE_PATTERN = /\.(mp3|aac|m4a|mp4)$/i;
 const COVER_LIMIT = 5 * 1024 ** 2;
 const formatNumber = new Intl.NumberFormat("vi-VN");
 const shortDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeZone: "UTC" });
@@ -147,9 +149,9 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
   const matches = (name, text) => name.toLocaleLowerCase("vi").includes(text.trim().toLocaleLowerCase("vi"));
   function requestClose() { if (dirty) setDiscard(true); else onCancel(); }
   function pick(file, image) {
-    const pattern = image ? /\.(jpe?g|png|webp|gif)$/i : /\.(mp3|aac|mp4)$/i;
+    const pattern = image ? /\.(jpe?g|png|webp|gif)$/i : AUDIO_FILE_PATTERN;
     if (file && (!pattern.test(file.name) || !file.size || file.size > (image ? COVER_LIMIT : AUDIO_LIMIT))) {
-      setError({ message: image ? "Ảnh bìa phải đúng định dạng và tối đa 5 MiB." : "Tệp nhạc phải là MP3, AAC hoặc MP4, tối đa 100 MiB." });
+      setError({ message: image ? "Ảnh bìa phải đúng định dạng và tối đa 5 MiB." : "Tệp nhạc phải là MP3, AAC, M4A hoặc MP4, tối đa 100 MiB." });
       return false;
     }
     setDirty(true); setError(null);
@@ -236,8 +238,8 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
 
     if (!form.get("title").trim()) return setError({ message: "Hãy nhập tên bài hát." });
     if (!song && !hasAudio) return setError({ message: "Hãy chọn tệp nhạc." });
-    if (hasAudio && (!/\.(mp3|aac|mp4)$/i.test(audio.name) || audio.size > AUDIO_LIMIT || !audio.size)) {
-      return setError({ message: "Tệp nhạc phải là MP3, AAC hoặc MP4, tối đa 100 MiB." });
+    if (hasAudio && (!AUDIO_FILE_PATTERN.test(audio.name) || audio.size > AUDIO_LIMIT || !audio.size)) {
+      return setError({ message: "Tệp nhạc phải là MP3, AAC, M4A hoặc MP4, tối đa 100 MiB." });
     }
     if (hasCover && (!/\.(jpe?g|png|webp|gif)$/i.test(cover.name) || cover.size > COVER_LIMIT || !cover.size)) {
       return setError({ message: "Ảnh bìa phải là JPG, PNG, WEBP hoặc GIF, tối đa 5 MiB." });
@@ -377,7 +379,7 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
               artist={artists.find(item => item._id === artistId)?.name ?? artistName}
               album={albums.find(item => item._id === albumId)?.name ?? (albumId === initialAlbumId ? albumName : "")} />
             <div className="song-studio__uploads">
-              <AdminUploadField name="audioFile" label="Tệp nhạc" accept=".mp3,.aac,.mp4" hint="MP3, AAC hoặc MP4 · tối đa 100 MiB"
+              <AdminUploadField name="audioFile" label="Tệp nhạc" accept={AUDIO_ACCEPT} hint="MP3, AAC, M4A hoặc MP4 · tối đa 100 MiB"
                 file={audioFile} onFile={file => pick(file, false)} disabled={saving} Icon={FileAudio} />
               <AdminUploadField name="coverImage" label="Ảnh bìa" accept=".jpg,.jpeg,.png,.webp,.gif" hint="JPG, PNG, WEBP hoặc GIF · tối đa 5 MiB"
                 file={coverFile} onFile={file => pick(file, true)}
