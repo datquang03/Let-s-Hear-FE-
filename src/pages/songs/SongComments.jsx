@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { createPortal } from "react-dom";
+import { Ellipsis, MessageCircle, SmilePlus } from "lucide-react";
 import OnlineDot from "../../components/OnlineDot";
 import useAuth from "../../contexts/useAuth";
 import songApi, { commentApi } from "../../services/songApi";
@@ -55,6 +57,10 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const [picker, setPicker] = useState(null);
+  const pickerRef = useRef(null);
+  const pickerTimer = useRef(null);
   const [count, setCount] = useState(item.replyCount);
   const avatar = getMediaUrl(item.author?.avatar);
   const authorId = item.author?._id;
@@ -66,6 +72,23 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
   </>;
 
   const admin = currentUser?.role === "admin";
+  useEffect(() => {
+    if (!picker) return undefined;
+    const dismiss = event => {
+      if (event.type === "keydown" && event.key !== "Escape") return;
+      if (event.type === "pointerdown" && (pickerRef.current?.contains(event.target) || event.target.closest?.(`[data-reaction-trigger="${item._id}"]`))) return;
+      setPicker(null);
+    };
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", dismiss);
+    return () => { document.removeEventListener("pointerdown", dismiss); document.removeEventListener("keydown", dismiss); };
+  }, [picker, item._id]);
+  function showPicker(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const width = Math.min(244, window.innerWidth - 24);
+    setPicker({ left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)), top: Math.max(12, rect.top - 54), width });
+  }
+  function hidePickerSoon() { pickerTimer.current = window.setTimeout(() => setPicker(null), 180); }
   function openAction(name) {
     setText(name === "edit" ? item.content : "");
     setError("");
@@ -118,26 +141,23 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
       {item.pinned && <small>Đã ghim</small>}
       {item.editedAt && <small>Đã sửa</small>}
       <time dateTime={item.createdAt}>{dates.format(new Date(item.createdAt))}</time>
+      {(own || admin || currentUser && !own) && <details className="sound-comment-menu"><summary aria-label="Thao tác bình luận"><Ellipsis size={18}/></summary><div>
+        {own && <button type="button" onClick={() => openAction("edit")}>Chỉnh sửa</button>}
+        {(own || admin) && <button type="button" onClick={() => openAction("delete")}>Xóa bình luận</button>}
+        {admin && !nested && <button type="button" onClick={() => void manage("pin")}>{item.pinned ? "Bỏ ghim" : "Ghim bình luận"}</button>}
+        {currentUser && !own && <button type="button" disabled={reported} onClick={() => openAction("report")}>{reported ? "Đã báo cáo" : "Báo cáo"}</button>}
+      </div></details>}
     </header>
     <p className="comments-text">{item.content}</p>
-    <div className="comments-actions">
-      {icons.map(icon => {
-        const total = reaction.reactions[icon] || 0;
-        if (!currentUser) return total ? <span key={icon}>{icon} {total}</span> : null;
-        return <button key={icon} type="button" disabled={busy} aria-pressed={reaction.myReaction === icon}
-          onClick={() => react(icon)}>{icon} {total > 0 && <span key={total}>{total}</span>}</button>;
-      })}
-      {own && <button disabled={busy} onClick={() => openAction("edit")}>Sửa</button>}
-      {(own || admin) && <button disabled={busy} onClick={() => openAction("delete")}>Xóa</button>}
-      {admin && !nested && <button disabled={busy} onClick={() => manage("pin")}>{item.pinned ? "Bỏ ghim" : "Ghim"}</button>}
-      {currentUser && !own && <button disabled={busy || reported} onClick={() => openAction("report")}>
-        {reported ? "Đã báo cáo" : "Báo cáo"}
-      </button>}
-      {!nested && (currentUser || count > 0) && <button type="button" aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}>
-        {expanded ? "Thu gọn" : count ? `${count} phản hồi` : "Trả lời"}
-      </button>}
+    <div className="comments-actions sound-comment-item__footer">
+      {icons.filter(icon => (reaction.reactions[icon] || 0) > 0).map(icon => <button className="sound-comment-item__reaction" key={icon} type="button" disabled={busy || !currentUser} aria-pressed={reaction.myReaction === icon} onClick={() => react(icon)}>{icon} {reaction.reactions[icon]}</button>)}
+      {currentUser && <button className="sound-comment-item__add-reaction" data-reaction-trigger={item._id} type="button" aria-label="Thêm cảm xúc" onPointerEnter={showPicker} onPointerLeave={hidePickerSoon} onClick={showPicker}><SmilePlus size={17}/></button>}
+      {!nested && currentUser && <button className="sound-comment-item__reply" type="button" aria-expanded={replyOpen} onClick={() => { setReplyOpen(value => !value); setExpanded(true); }}><MessageCircle size={15}/>{replyOpen ? "Đóng trả lời" : count ? `Trả lời · ${count}` : "Trả lời"}</button>}
+      {!nested && !currentUser && count > 0 && <button className="sound-comment-item__reply" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><MessageCircle size={15}/>{count} trả lời</button>}
     </div>
+    {picker && createPortal(<div ref={pickerRef} className="sound-reaction-popover" style={{ left:picker.left, top:picker.top, width:picker.width }} onPointerEnter={() => clearTimeout(pickerTimer.current)} onPointerLeave={hidePickerSoon} role="group" aria-label="Chọn reaction">
+      {icons.map(icon => <button key={icon} type="button" aria-label={`Reaction ${icon}`} onClick={() => { setPicker(null); void react(icon); }}>{icon}</button>)}
+    </div>, document.body)}
     {error && <p role="alert">{error}</p>}
     {action && <form onSubmit={event => { event.preventDefault(); void manage(action); }}>
       {action === "delete" ? <p>{nested ? "Xóa phản hồi này?" : "Xóa bình luận và mọi phản hồi?"}</p> :
@@ -151,7 +171,7 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
         </button>
       </div>
     </form>}
-    {expanded && <Thread songId={songId} parent={item._id} replyCount={count}
+    {expanded && <Thread songId={songId} parent={item._id} replyCount={count} showComposer={replyOpen}
       onAdded={(delta = 1) => { setCount(n => n + delta); onAdded(delta); }} />}
   </article>;
 }
@@ -176,7 +196,7 @@ function CommentPage({ songId, parent, page, onPage, onAdded, sort }) {
   </>;
 }
 
-function Thread({ songId, parent = undefined, onAdded, replyCount = 0 }) {
+function Thread({ songId, parent = undefined, onAdded, replyCount = 0, showComposer = false }) {
   const { currentUser } = useAuth();
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState("newest");
@@ -195,7 +215,7 @@ function Thread({ songId, parent = undefined, onAdded, replyCount = 0 }) {
     </div>}
     <CommentPage sort={sort} key={page + "-" + revision} songId={songId} parent={parent}
       page={page} onPage={setPage} onAdded={onAdded} />
-    {parent && composer}
+    {parent && showComposer && composer}
   </div>;
 }
 
@@ -208,7 +228,7 @@ export default function SongComments({ song }) {
   }, [hash, song._id]);
   const { currentUser } = useAuth();
   const [count, setCount] = useState(song.commentCount);
-  return <section id="song-comments" className="inside-card song-comments" aria-labelledby="comments-heading">
+  return <section id="song-comments" className="inside-card song-comments" aria-labelledby="comments-heading" style={{ "--comment-art": `url(${getMediaUrl(song.coverImage)})` }}>
     <header className="song-detail__section-heading">
       <div><h2 id="comments-heading">Bình luận {Number.isFinite(count) && <span>({count})</span>}</h2></div>
     </header>

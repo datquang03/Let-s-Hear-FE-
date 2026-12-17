@@ -39,6 +39,7 @@ export default function MusicPlayerProvider({ children }) {
   const fadeIn = useRef(false);
   const targetVolume = useRef(.65);
   const crossfadeTimer = useRef(null);
+  const crossfadeMix = useRef(null);
   const crossfade = useRef({ enabled: true, seconds: 5, gapless: true, motion: true });
   const [playbackSettings, setPlaybackSettings] = useState(crossfade.current);
   const applyPlaybackSettings = useCallback((next) => {
@@ -62,7 +63,7 @@ export default function MusicPlayerProvider({ children }) {
     if (audio.current) audio.current.volume = targetVolume.current;
   }, []);
   const studioRef = useRef(null);
-  const cancelCrossfade = useCallback(() => { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; if (secondaryAudio.current !== audio.current) secondaryAudio.current?.pause(); }, []);
+  const cancelCrossfade = useCallback(() => { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; crossfadeMix.current = null; if (secondaryAudio.current !== audio.current) secondaryAudio.current?.pause(); }, []);
   const getAudioElement = useCallback(() => audio.current, []);
   useEffect(() => registerAudioSource("music", () => { audio.current?.pause(); secondaryAudio.current?.pause(); }), []);
   const queueRequest = useRef(null);
@@ -316,6 +317,7 @@ export default function MusicPlayerProvider({ children }) {
     const finish = () => {
       player.pause(); player.removeAttribute("src"); player.load();
       audio.current = next; secondaryAudio.current = player;
+      crossfadeMix.current = null;
       activeSlot.current = activeSlot.current === 0 ? 1 : 0;
       beginListen(track); setSong(track); setPosition(0); setDuration(0); setPlaying(true); onSwitch?.();
     };
@@ -326,8 +328,11 @@ export default function MusicPlayerProvider({ children }) {
       const started = performance.now();
       crossfadeTimer.current = setInterval(() => {
         const t = Math.min(1, (performance.now() - started) / durationMs);
-        player.volume = targetVolume.current * Math.cos(t * Math.PI / 2);
-        next.volume = targetVolume.current * Math.sin(t * Math.PI / 2);
+        const outgoing = Math.cos(t * Math.PI / 2);
+        const incoming = Math.sin(t * Math.PI / 2);
+        crossfadeMix.current = { player, next, outgoing, incoming };
+        player.volume = targetVolume.current * outgoing;
+        next.volume = targetVolume.current * incoming;
         if (t >= 1) { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; next.volume = targetVolume.current; finish(); }
       }, 16);
     }).catch(() => { next.pause(); next.removeAttribute("src"); loadTrack(track); onSwitch?.(); });
@@ -471,8 +476,15 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function changeVolume(level) {
-    targetVolume.current = level;
-    if (!fadeTimer.current) audio.current.volume = level;
+    targetVolume.current = Math.max(0, Math.min(1, level));
+    const mix = crossfadeMix.current;
+    if (mix && crossfadeTimer.current) {
+      mix.player.volume = targetVolume.current * mix.outgoing;
+      mix.next.volume = targetVolume.current * mix.incoming;
+    } else {
+      if (audio.current) audio.current.volume = targetVolume.current;
+      if (secondaryAudio.current && secondaryAudio.current !== audio.current) secondaryAudio.current.volume = targetVolume.current;
+    }
     setVolume(level);
     setMuted(false);
   }
@@ -548,7 +560,45 @@ export default function MusicPlayerProvider({ children }) {
           setError("Không thể tải tệp âm thanh.");
         }}
       />
-      <audio ref={node => { if (activeSlot.current === 1) audio.current = node; else secondaryAudio.current = node; }} preload="auto" aria-hidden="true" />
+      <audio ref={node => { if (activeSlot.current === 1) audio.current = node; else secondaryAudio.current = node; }} muted={muted} preload="auto" aria-hidden="true"
+        onPlay={({ currentTarget }) => { if (!currentTarget.paused && currentTarget === audio.current) requestAudioFocus("music"); }}
+        onPlaying={({ currentTarget }) => {
+          if (currentTarget !== audio.current) return;
+          if (listen.current) listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
+        }}
+        onWaiting={pauseTracking}
+        onSeeking={pauseTracking}
+        onSeeked={({ currentTarget }) => {
+          if (currentTarget === audio.current && listen.current && !currentTarget.paused && currentTarget.readyState >= 3) {
+            listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
+          }
+        }}
+        onPause={({ currentTarget }) => { if (currentTarget === audio.current) pauseTracking(); }}
+        onTimeUpdate={({ currentTarget }) => {
+          if (currentTarget !== audio.current) return;
+          setPosition(currentTarget.currentTime);
+          trackProgress(currentTarget);
+          const remaining = currentTarget.duration - currentTarget.currentTime;
+          if (!document.hidden && hasNext && !repeat && !currentTarget.paused && !currentTarget.seeking &&
+              !fadeTimer.current && remaining > 0 && remaining < .5 && currentTarget.duration > 2) {
+            ramp(currentTarget, 0, remaining * 1000);
+          }
+        }}
+        onDurationChange={({ currentTarget }) => {
+          if (currentTarget !== audio.current) return;
+          const length = currentTarget.duration;
+          setDuration(Number.isFinite(length) && length > 0 ? length : 0);
+        }}
+        onEnded={({ currentTarget }) => {
+          if (currentTarget !== audio.current || !currentTarget.ended) return;
+          cancelFade(); setPlaying(false);
+          if (repeat && song) { beginListen(song); currentTarget.currentTime = 0; void resume(); }
+          else if (hasNext) skip(1);
+        }}
+        onError={({ currentTarget }) => {
+          if (currentTarget !== audio.current || !currentTarget.hasAttribute("src") || !currentTarget.error) return;
+          setPlaying(false); setError("KhÃ´ng thá»ƒ táº£i tá»‡p Ã¢m thanh.");
+        }} />
     </MusicPlayerContext.Provider>
   );
 }

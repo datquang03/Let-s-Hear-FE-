@@ -31,6 +31,12 @@ export default function StudioTimeline({ player, mini = false, covered = false }
   const preview = draft !== null && total ? draft / total : hover;
   const rail = useRef(null);
   const { playing, getAudioElement } = player;
+  function timeAtPointer(event) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !total) return null;
+    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    return ratio * total;
+  }
   useEffect(() => {
     const audio = getAudioElement?.();
     const node = rail.current;
@@ -89,11 +95,14 @@ export default function StudioTimeline({ player, mini = false, covered = false }
           if (!event.isPrimary || event.button !== 0) return;
           dragging.current = true;
           event.currentTarget.setPointerCapture(event.pointerId);
+          const next = timeAtPointer(event);
+          if (next !== null) { setDraft(next); seek(next); }
         }}
         onPointerUp={(event) => {
           if (!dragging.current) return;
           dragging.current = false;
-          seek(Number(event.currentTarget.value));
+          const next = timeAtPointer(event);
+          if (next !== null) seek(next);
           setDraft(null);
         }}
         onPointerCancel={() => { dragging.current = false; setDraft(null); }}
@@ -104,10 +113,16 @@ export default function StudioTimeline({ player, mini = false, covered = false }
           else seek(next);
         }}
         onPointerMove={(event) => {
+          if (dragging.current) {
+            const next = timeAtPointer(event);
+            if (next !== null) { setDraft(next); seek(next); }
+            return;
+          }
           if (!canSeek || event.pointerType !== "mouse") return;
           const rect = event.currentTarget.getBoundingClientRect();
           setHover(Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)));
-        }} />
+        }}
+        />
       {canSeek && preview !== null && <span className="studio-timeline__tooltip" style={{ left: `${Math.max(5, Math.min(95, preview * 100))}%` }} aria-hidden="true">
         {formatPlaybackTime(preview * total)}
       </span>}
