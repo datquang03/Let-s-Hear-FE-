@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import OnlineDot from "../../components/OnlineDot";
 import { ArrowUpRight, BadgeCheck, Camera, Check, Heart, LoaderCircle, Mail, UserRound, X } from "lucide-react";
 import AccountLayout from "./AccountLayout";
+import FavoritesPrivacy from "./FavoritesPrivacy";
 import useAuth from "../../contexts/useAuth";
 import api from "../../services/api";
 import userApi from "../../services/userApi";
@@ -158,6 +159,7 @@ function PersonalInfo({ user }) {
       </div>
     </dl>
     <ListeningPrivacy user={user} />
+    <FavoritesPrivacy />
     <FavoritesLink />
   </>;
 }

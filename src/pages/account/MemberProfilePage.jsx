@@ -9,6 +9,7 @@ import { nowPlaying, playlistApi } from "../../services/songApi";
 import userApi from "../../services/userApi";
 import useSongRequest from "../songs/useSongRequest";
 import { getMediaUrl } from "../../utils/mediaUrl";
+import { toast } from "sonner";
 import "./member-profile.css";
 
 const PAGE_SIZE = 12;
@@ -158,10 +159,80 @@ function PublicPlaylists({ response, status, message, retry, page, setPage, comp
   </section>;
 }
 
+function SharedFavorites({ userId, compact = false }) {
+  const player = useMusicPlayer();
+  const [page, setPage] = useState(1);
+  const [playingAll, setPlayingAll] = useState(false);
+  const request = useCallback(signal => userApi.favorites(userId,
+    { page, limit: compact ? 4 : PAGE_SIZE }, signal), [userId, compact, page]);
+  const { response, status, statusCode, pending, message, retry } = useSongRequest(request);
+  const tracks = response?.data ?? [];
+  const pagination = response?.pagination;
+  if (status === "missing") return <FavoritesUnavailable/>;
+  if (statusCode === 401) return <section className="member-section member-profile__notice">
+    <p role="alert">Bạn cần đăng nhập để xem danh sách yêu thích được chia sẻ.</p>
+    <Link to="/login" state={{ from:`/profile/${userId}?tab=favorites` }}>Đăng nhập</Link>
+  </section>;
+  if (statusCode === 400) return <section className="member-section member-profile__notice">
+    <p role="alert">Liên kết hoặc tham số danh sách yêu thích không hợp lệ.</p>
+  </section>;
+  const playable = tracks.filter(track => track.audioFile);
+  async function playAllFavorites() {
+    if (playingAll || !playable.length) return;
+    setPlayingAll(true);
+    try {
+      const first = await userApi.favorites(userId, { page: 1, limit: PAGE_SIZE });
+      const all = [...(first.data ?? [])];
+      for (let nextPage = 2; nextPage <= (first.pagination?.pages ?? 1); nextPage += 1) {
+        const next = await userApi.favorites(userId, { page: nextPage, limit: PAGE_SIZE });
+        all.push(...(next.data ?? []));
+      }
+      const queue = all.filter(track => track.audioFile);
+      if (queue.length) player.playCollection(queue, queue[0]._id);
+    } catch {
+      toast.error("Không thể tải toàn bộ danh sách. Đang phát các bài trên trang này.");
+      player.playCollection(playable, playable[0]._id);
+    } finally {
+      setPlayingAll(false);
+    }
+  }
+  return <section className="member-section" aria-labelledby="member-favorites-title">
+    <header className="member-section__heading">
+      <div><p className="member-kicker">FAVORITE SONGS</p><h2 id="member-favorites-title">Nhạc yêu thích</h2></div>
+      {pagination && !pending && <span>{pagination.total} bài</span>}
+      {!compact && tracks.length > 0 && <button type="button" className="member-action-primary member-favorites-play-all"
+        disabled={!playable.length || playingAll} onClick={playAllFavorites}><Play size={15} fill="currentColor"/> {playingAll ? "Đang chuẩn bị…" : "Phát tất cả"}</button>}
+    </header>
+    {status === "loading" || pending ? <p role="status">Đang tải nhạc yêu thích…</p> :
+      status !== "ready" ? <div className="member-profile__notice">
+        <p role="alert">{message}</p><button type="button" onClick={retry}>Thử lại</button>
+      </div> : <>
+        {tracks.length === 0 && <div className="member-profile__empty"><Heart size={30}/>Chưa có bài yêu thích.</div>}
+        {tracks.map(track => {
+          const playing = player.song?._id === track._id && player.playing;
+          return <div className="member-favorite-row" key={track._id}>
+            <AlbumCover coverImage={track.coverImage}/>
+            <Link to={"/songs/" + track._id}>{track.title}<small>{track.artist}</small></Link>
+            <button type="button" disabled={!track.audioFile} aria-label={(playing ? "Tạm dừng " : "Phát ") + track.title}
+              onClick={() => playing ? player.toggle() : player.playCollection(tracks, track._id)}>
+              {playing ? <Pause size={16}/> : <Play size={16}/>}
+            </button>
+          </div>;
+        })}
+        {compact && pagination.pages > 1 && <Link className="member-action-primary" to="?tab=favorites">Xem tất cả</Link>}
+        {!compact && (pagination.pages > 1 || page > 1) && <nav className="member-pagination" aria-label="Phân trang nhạc yêu thích">
+          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Trước</button>
+          <span>{page} / {Math.max(1, pagination.pages)}</span>
+          <button type="button" disabled={page >= pagination.pages} onClick={() => setPage(page + 1)}>Sau</button>
+        </nav>}
+      </>}
+  </section>;
+}
+
 function FavoritesUnavailable() {
   return <section className="member-section member-favorites-unavailable" aria-labelledby="member-favorites-title">
     <p className="member-kicker">FAVORITE SONGS</p><h2 id="member-favorites-title">Nhạc yêu thích</h2>
-    <div className="member-profile__empty"><Heart size={30}/><p>Danh sách yêu thích công khai chưa khả dụng trên hồ sơ này.</p></div>
+    <div className="member-profile__empty"><Heart size={30}/><p>Người nghe này chưa chia sẻ danh sách yêu thích.</p></div>
   </section>;
 }
 
@@ -216,15 +287,16 @@ function ProfileExperience({ user, userId }) {
     </nav>
 
     {selectedTab === "overview" ? <div className="member-profile__columns">
-      <FavoritesUnavailable/>
+      <SharedFavorites userId={userId} compact/>
       <PublicPlaylists response={playlists.response} status={playlists.status} message={playlists.message} retry={playlists.retry} page={page} setPage={() => {}} compact/>
-    </div> : selectedTab === "favorites" ? <FavoritesUnavailable/> :
+    </div> : selectedTab === "favorites" ? <SharedFavorites userId={userId}/> :
       <PublicPlaylists response={playlists.response} status={playlists.status} message={playlists.message} retry={playlists.retry} page={page}
         setPage={value => { const next = new URLSearchParams(params); if (value > 1) next.set("page", value); else next.delete("page"); setParams(next, { preventScrollReset:true }); }} />}
   </div>;
 }
 
 function Member({ userId }) {
+  const [params] = useSearchParams();
   const [result, setResult] = useState(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -241,7 +313,7 @@ function Member({ userId }) {
   const { user, status } = result;
   if (!user) return <section className="member-profile__error">
     <Disc3 size={34}/><h1>Không thể mở hồ sơ</h1><p role="alert">{errors[status] ?? "Không thể tải hồ sơ lúc này."}</p>
-    {status === 401 && <Link to="/login" state={{ from:`/profile/${userId}` }}>Đăng nhập</Link>}
+    {status === 401 && <Link to="/login" state={{ from:`/profile/${userId}${params.get("tab") === "favorites" ? "?tab=favorites" : ""}` }}>Đăng nhập</Link>}
     {!errors[status] && <button type="button" onClick={() => { setResult(null); setAttempt(value => value + 1); }}>Thử lại</button>}
   </section>;
   return <ProfileExperience user={user} userId={userId}/>;
@@ -251,7 +323,7 @@ export default function MemberProfilePage() {
   const { userId } = useParams();
   const { currentUser, isLoading } = useAuth();
   const viewer = currentUser?._id ?? currentUser?.id;
-  if (viewer === userId) return <Navigate replace to="/profile"/>;
+  if (viewer === userId) return <Navigate replace to={window.location.search.includes("tab=favorites") ? "/favorites" : "/profile"}/>;
   return <main className="member-profile">
     {isLoading ? <div className="member-profile__loading" role="status"><div/><span>Đang tải tài khoản…</span></div> : <Member key={userId} userId={userId}/>}
   </main>;

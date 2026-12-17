@@ -4,6 +4,10 @@ import api from "./api";
 const MULTIPART_AVATAR_LIMIT = 4 * 1024 * 1024;
 
 const userApi = {
+  setFavoritesPrivacy: async shareFavorites =>
+    (await api.patch("/me/favorites-privacy", { shareFavorites })).data,
+  favorites: async (userId, params, signal) =>
+    (await api.get("/users/" + encodeURIComponent(userId) + "/favorites", { params, signal })).data,
   list: async (signal) => (await api.get("/users", { signal })).data,
   get: async (userId, signal) =>
     (await api.get(`/users/${encodeURIComponent(userId)}`, { signal })).data,

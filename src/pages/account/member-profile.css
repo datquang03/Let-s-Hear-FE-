@@ -83,9 +83,18 @@
 .member-profile-tabs button[aria-selected="true"]::after { position:absolute; right:12px; bottom:-5px; left:12px; height:2px; border-radius:2px; background:var(--member-gold); content:""; animation:member-tab-enter .24s ease-out both; }
 .member-profile__columns { display:grid; grid-template-columns:minmax(0,.82fr) minmax(0,1.5fr); align-items:start; gap:clamp(18px,3vw,34px); }
 .member-section { min-width:0; }
+.member-favorite-row { display:flex; align-items:center; gap:14px; padding:12px 0; border-bottom:1px solid var(--member-line); }
+.member-favorite-row .album-cover { width:48px; height:48px; flex:none; border-radius:9px; }
+.member-favorite-row a { flex:1; min-width:0; overflow-wrap:anywhere; font-weight:600; }
+.member-favorite-row small { display:block; color:var(--member-muted); margin-top:4px; font-weight:400; }
+.member-favorite-row button { display:grid; place-items:center; width:40px; height:40px; border-radius:50%; background:var(--member-gold); color:#211d24; cursor:pointer; }
+.member-favorite-row button:disabled { opacity:.45; cursor:default; }
+.member-favorite-row a:hover { color:var(--member-gold); }
 .member-section__heading { display:flex; align-items:flex-end; justify-content:space-between; gap:15px; margin-bottom:13px; }
 .member-section__heading h2,.member-section > h2 { margin-top:5px; font-size:clamp(1.4rem,2.2vw,2rem); font-weight:700; letter-spacing:-.04em; }
 .member-section__heading > span { flex:none; color:var(--member-muted); font-size:.78rem; }
+.member-favorites-play-all { display:inline-flex; flex:none; min-height:38px; align-items:center; justify-content:center; gap:7px; padding:0 13px; border-radius:999px; font-size:.78rem; cursor:pointer; }
+.member-favorites-play-all:disabled { opacity:.55; cursor:wait; }
 .member-playlist-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .member-playlist-card { min-width:0; overflow:hidden; border:1px solid var(--member-line); border-radius:15px; background:linear-gradient(150deg,#24232a,#19181e); transition:transform .28s,box-shadow .28s,border-color .28s; }
 .member-playlist-card:hover { transform:translateY(-4px); border-color:#efd3975c; box-shadow:0 16px 36px #0005; }

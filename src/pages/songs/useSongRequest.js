@@ -18,6 +18,7 @@ export default function useSongRequest(request, revision) {
           setResult({
             request,
             status: error?.response?.status === 404 ? "missing" : "error",
+            statusCode: error?.response?.status,
             message: getErrorMessage(error, "Không thể tải dữ liệu bài hát."),
           });
         }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Check, Circle, CircleCheck, Eye, EyeOff, LoaderCircle, LockKeyhole, RotateCcw, ShieldCheck } from "lucide-react";
+import FavoritesPrivacy from "./FavoritesPrivacy";
 import useAuth from "../../contexts/useAuth";
 import { getErrorMessage } from "../../utils/errorHandler";
 import AccountLayout from "./AccountLayout";
@@ -176,6 +177,10 @@ export default function SettingsPage() {
           onChange={e => updatePlaybackSettings({ seconds:Number(e.target.value) })} />
         <div className="playback-settings__range-scale"><span>0 giây</span><span>12 giây</span></div>
       </div>
+    </section>
+    <section className="space-view">
+      <h2>Quyền riêng tư</h2>
+      <FavoritesPrivacy />
     </section>
     <ChangePassword key={currentUser._id} user={currentUser} />
   </AccountLayout>;

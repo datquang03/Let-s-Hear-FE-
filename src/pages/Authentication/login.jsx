@@ -40,7 +40,7 @@ const Login = () => {
         "Đăng nhập thành công",
         `Chào mừng ${user.username} trở lại với Let's Hear.`,
       );
-      navigate(/^\/profile\/[a-f\d]{24}$/i.test(from) || /^\/library\?tab=(picks|mine|saved|inbox)$/.test(from) ? from : "/", { replace: true });
+      navigate(/^\/profile\/[a-f\d]{24}(?:\?tab=favorites)?$/i.test(from) || /^\/library\?tab=(picks|mine|saved|inbox)$/.test(from) ? from : "/", { replace: true });
     } catch (error) {
       handleApiError(error, "Đăng nhập thất bại. Vui lòng thử lại.");
     } finally {
