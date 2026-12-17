@@ -11,7 +11,12 @@ const PageTransition = ({ children }) => {
 
   useLayoutEffect(() => {
     if (previousPathname.current === location.pathname) return undefined;
+    const fromLibrary = previousPathname.current === "/library";
     previousPathname.current = location.pathname;
+    if (fromLibrary && location.state?.playlistMotion && location.pathname.startsWith("/playlists/")) {
+      window.scrollTo(0, 0);
+      return;
+    }
 
     const detail = /^\/songs\/[^/]+$/;
     if (detail.test(previousPathname.current) && detail.test(location.pathname)) {
@@ -27,7 +32,7 @@ const PageTransition = ({ children }) => {
       stopScroll();
       stopTransition();
     };
-  }, [location.pathname]);
+  }, [location.pathname, location.state?.playlistMotion]);
 
   return (
     <>

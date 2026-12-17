@@ -1,42 +1,68 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
+import { ImagePlus, RefreshCw, X } from "lucide-react";
 
-export default function PlaylistCoverInput({ current, busy, progress }) {
+const types = ["image/jpeg","image/png","image/webp","image/gif"];
+
+export default function PlaylistCoverInput({ current, busy, progress, onPreview }) {
   const input = useRef(null);
   const [preview, setPreview] = useState("");
   const [remove, setRemove] = useState(false);
+  const [drag, setDrag] = useState(false);
   const [error, setError] = useState("");
+  const [file, setFile] = useState(null);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
 
-  function change(event) {
-    const file = event.target.files[0];
-    const invalid = file && (!["image/jpeg", "image/png", "image/gif", "image/webp"].includes(file.type)
-      || !file.size || file.size > 5 * 1024 ** 2);
-    const message = invalid ? "Chọn ảnh JPG, PNG, WEBP hoặc GIF có dung lượng tối đa 5 MiB." : "";
-    event.target.setCustomValidity(message);
-    setError(message);
+  function select(next, issue = "") {
+    if (busy) return;
+    if (next && (!types.includes(next.type) || !next.size || next.size > 5 * 1024 ** 2)) {
+      issue = "Chọn ảnh JPG, PNG, WEBP hoặc GIF có dung lượng tối đa 5 MiB.";
+    }
+    if (!next || issue) input.current.value = "";
+    input.current.setCustomValidity(issue);
+    setError(issue);
     setRemove(false);
-    setPreview(file && !invalid ? URL.createObjectURL(file) : "");
+    const url = next && !issue ? URL.createObjectURL(next) : "";
+    setFile(url ? next : null);
+    setPreview(url);
+    onPreview?.(url);
+  }
+
+  function drop(event) {
+    event.preventDefault();
+    setDrag(false);
+    if (busy) return;
+    const files = event.dataTransfer.files;
+    if (files.length !== 1) return select(null, "Chỉ chọn một ảnh bìa.");
+    input.current.files = files;
+    select(files[0]);
   }
 
   const source = preview || (!remove && current);
-  return <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", width: "100%" }}>
-    {source && <img alt="Xem trước ảnh bìa playlist" src={source} width={80} height={80}
-      style={{ objectFit: "cover", borderRadius: 12 }} />}
-    <label style={{ display: "grid", gap: 6, maxWidth: "100%" }}>Ảnh bìa playlist (tùy chọn)
-      <input ref={input} type="file" name="playlistCover" disabled={busy} onChange={change}
-        style={{ maxWidth: "100%", minWidth: 0, cursor: "pointer" }}
-        accept="image/jpeg,image/png,image/webp,image/gif" />
-      <small>JPG, PNG, WEBP, GIF · Tối đa 5 MiB. Ai có link ảnh cũng xem được.</small>
-    </label>
-    {(preview || error) ? <button type="button" disabled={busy} onClick={() => {
-      input.current.value = "";
-      input.current.setCustomValidity("");
-      setPreview("");
-      setError("");
-    }}>Bỏ chọn</button> : current && <button type="button" disabled={busy}
-      onClick={() => setRemove(!remove)}>{remove ? "Hoàn tác" : "Gỡ ảnh bìa"}</button>}
-    {remove && <input type="hidden" name="removeCover" value="yes" />}
-    {error && <span role="alert">{error}</span>}
-    {busy && preview && <progress aria-label="Tải ảnh bìa" max={100} value={progress} />}
+  return <div className="ps-upload" data-drag={drag}
+    onDragOver={event => { event.preventDefault(); if (!busy) setDrag(true); }}
+    onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget)) setDrag(false); }}
+    onDrop={drop}>
+    <input ref={input} className="ps-file" type="file" name="playlistCover" aria-label="Ảnh bìa playlist"
+      tabIndex={-1} disabled={busy} accept={types.join(",")}
+      onChange={event => { if (event.target.files.length) select(event.target.files[0]); }}/>
+    <div>
+      <button type="button" disabled={busy} onClick={() => input.current.click()}>
+        {source ? <img src={source} alt="Ảnh bìa" onError={() => {
+          if (preview) select(null,"Không đọc được ảnh. Vui lòng chọn tệp khác.");
+        }}/> : <ImagePlus size={24}/>}
+        <span>{source ? "Thay ảnh" : "Chọn ảnh hoặc kéo thả vào đây"}
+          <small>{file ? file.name + " · " + (file.size / 1024 ** 2).toFixed(2) + " MiB" : "JPG, PNG, WEBP, GIF · Tối đa 5 MiB"}</small>
+        </span>
+      </button>
+      {(file || current || error) && <button type="button" disabled={busy}
+        aria-label={remove ? "Hoàn tác gỡ ảnh" : "Bỏ chọn ảnh"} onClick={() => {
+          if (file || error) select(null);
+          else setRemove(!remove);
+        }}>{remove ? <RefreshCw size={17}/> : <X size={18}/>}</button>}
+    </div>
+    {remove && <input type="hidden" name="removeCover" value="yes"/>}
+    <small>Ai có liên kết ảnh bìa đều có thể xem ảnh.</small>
+    {error && <p role="alert">{error}</p>}
+    {busy && preview && <progress aria-label="Tải ảnh bìa" max="100" value={progress}/>}
   </div>;
 }

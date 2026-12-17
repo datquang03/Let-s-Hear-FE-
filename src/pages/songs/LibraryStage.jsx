@@ -39,7 +39,7 @@ export function Universe({ source, children }) {
     const visibility = new IntersectionObserver(entries => {
       entries.forEach(entry => entry.target.toggleAttribute("data-asleep", !entry.isIntersecting));
     });
-    const selector = ".su-hero, .su-tracks li, .lh-moods button, .lh-card, .su-highlights article";
+    const selector = ".ps-hero, .ps-empty, .su-hero, .su-tracks li, .lh-moods button, .lh-card, .su-highlights article";
     function observe(element, add) {
       if (element.nodeType !== 1) return;
       const handle = target => add ? visibility.observe(target) : visibility.unobserve(target);
@@ -84,6 +84,12 @@ export function Universe({ source, children }) {
     node.style.setProperty("--y", (event.clientY - box.top) / box.height - .5);
   }
   return <main ref={root} className="lh-library" style={palette}
+    onFocus={event => {
+      if (!matchMedia("(hover:hover)").matches) return;
+      const card = event.target.closest(".ps-card");
+      if (card) setPreview(getMediaUrl(card.dataset.preview));
+    }}
+    onBlur={event => { if (event.target.closest(".ps-card")) reset(); }}
     onPointerOver={hover} onPointerMove={tilt} onPointerLeave={reset} onClick={reset}>
     <Atmosphere source={art}/>
     {children}
