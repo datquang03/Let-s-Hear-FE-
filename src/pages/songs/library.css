@@ -64,6 +64,11 @@ body:has(.lh-library) .site-register { background:#eacb8b; color:#100d16; }
 .lh-library .su-period button { background:transparent; border:none; z-index:1; font-weight:650; }
 .lh-library .su-period button[aria-pressed=true] { color:#19151f; background:transparent; }
 .su-hero { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); align-items:center; min-height:clamp(380px,31vw,480px); padding:28px 0; gap:4%; }
+.su-pick-insights { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:0 0 10px; }
+.su-pick-insights__label { display:inline-flex; align-items:center; gap:6px; color:var(--mute); font-size:10px; font-weight:750; letter-spacing:.15em; }
+.su-pick-insights__label svg { color:var(--gold); }
+.su-pick-insights > div { display:flex; flex-wrap:wrap; gap:6px; }
+.su-pick-insights > div > span { padding:5px 10px; border:1px solid color-mix(in srgb,var(--gold) 32%,var(--line)); border-radius:99px; background:color-mix(in srgb,var(--gold) 9%,transparent); color:var(--tint); font-size:12px; }
 .su-hero>div:first-child { position:relative; z-index:1; }
 .su-kicker { color:var(--gold); font-size:12px; font-weight:750; letter-spacing:.21em; }
 .lh-library h1 { font-size:clamp(40px,5vw,88px); line-height:1.06; letter-spacing:-.052em; font-weight:780; margin:14px 0; animation:su-mask .5s; text-wrap:balance; }

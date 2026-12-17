@@ -133,13 +133,14 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
     }
   }
 
-  return <article>
-    <header>
-      {authorId ? <Link className="comments-author" to={own ? "/profile" : "/profile/" + encodeURIComponent(authorId)}>
-        {identity}
-      </Link> : identity}
-      {item.pinned && <small>Đã ghim</small>}
-      {item.editedAt && <small>Đã sửa</small>}
+  return <article className="sound-comment-item">
+    <header className="sound-comment-item__header">
+      <div className="sound-comment-item__identity">
+        {authorId ? <Link className="comments-author" to={own ? "/profile" : "/profile/" + encodeURIComponent(authorId)}>{identity}</Link> : identity}
+        {item.pinned && <small className="sound-comment-item__badge">Đã ghim</small>}
+        {item.editedAt && <small className="sound-comment-item__badge">Đã sửa</small>}
+      </div>
+      <div className="sound-comment-item__head-meta">
       <time dateTime={item.createdAt}>{dates.format(new Date(item.createdAt))}</time>
       {(own || admin || currentUser && !own) && <details className="sound-comment-menu"><summary aria-label="Thao tác bình luận"><Ellipsis size={18}/></summary><div>
         {own && <button type="button" onClick={() => openAction("edit")}>Chỉnh sửa</button>}
@@ -147,11 +148,14 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
         {admin && !nested && <button type="button" onClick={() => void manage("pin")}>{item.pinned ? "Bỏ ghim" : "Ghim bình luận"}</button>}
         {currentUser && !own && <button type="button" disabled={reported} onClick={() => openAction("report")}>{reported ? "Đã báo cáo" : "Báo cáo"}</button>}
       </div></details>}
+      </div>
     </header>
     <p className="comments-text">{item.content}</p>
     <div className="comments-actions sound-comment-item__footer">
-      {icons.filter(icon => (reaction.reactions[icon] || 0) > 0).map(icon => <button className="sound-comment-item__reaction" key={icon} type="button" disabled={busy || !currentUser} aria-pressed={reaction.myReaction === icon} onClick={() => react(icon)}>{icon} {reaction.reactions[icon]}</button>)}
-      {currentUser && <button className="sound-comment-item__add-reaction" data-reaction-trigger={item._id} type="button" aria-label="Thêm cảm xúc" onPointerEnter={showPicker} onPointerLeave={hidePickerSoon} onClick={showPicker}><SmilePlus size={17}/></button>}
+      <div className="sound-comment-item__reactions">
+        {icons.filter(icon => (reaction.reactions[icon] || 0) > 0).map(icon => <button className="sound-comment-item__reaction" key={icon} type="button" disabled={busy || !currentUser} aria-pressed={reaction.myReaction === icon} onClick={() => react(icon)}>{icon} {reaction.reactions[icon]}</button>)}
+        {currentUser && <button className="sound-comment-item__add-reaction" data-reaction-trigger={item._id} type="button" aria-label="Thêm cảm xúc" onPointerEnter={showPicker} onPointerLeave={hidePickerSoon} onClick={showPicker}><SmilePlus size={17}/></button>}
+      </div>
       {!nested && currentUser && <button className="sound-comment-item__reply" type="button" aria-expanded={replyOpen} onClick={() => { setReplyOpen(value => !value); setExpanded(true); }}><MessageCircle size={15}/>{replyOpen ? "Đóng trả lời" : count ? `Trả lời · ${count}` : "Trả lời"}</button>}
       {!nested && !currentUser && count > 0 && <button className="sound-comment-item__reply" type="button" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}><MessageCircle size={15}/>{count} trả lời</button>}
     </div>
@@ -230,7 +234,11 @@ export default function SongComments({ song }) {
   const [count, setCount] = useState(song.commentCount);
   return <section id="song-comments" className="inside-card song-comments" aria-labelledby="comments-heading" style={{ "--comment-art": `url(${getMediaUrl(song.coverImage)})` }}>
     <header className="song-detail__section-heading">
-      <div><h2 id="comments-heading">Bình luận {Number.isFinite(count) && <span>({count})</span>}</h2></div>
+      <div className="song-comments__heading-copy">
+        <p className="comments-eyebrow">SOUND CONVERSATIONS</p>
+        <div className="song-comments__title-row"><h2 id="comments-heading">Cảm nhận giai điệu</h2>{Number.isFinite(count) && <span className="song-comments__count">{count}</span>}</div>
+        <p className="comments-subtitle">Mỗi bài hát, một cảm xúc. Chia sẻ câu chuyện của bạn.</p>
+      </div>
     </header>
     <Thread key={currentUser?._id ?? currentUser?.id ?? "guest"} songId={song._id}
       onAdded={(delta = 1) => setCount(n => Math.max(0, n + delta))} />

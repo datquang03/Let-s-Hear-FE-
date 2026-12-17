@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Disc3, Grid2X2, List, Pause, Play, Search, X } from "lucide-react";
 import SongCard from "../../components/SongCard";
@@ -46,32 +46,74 @@ function CatalogTracklist({ songs }) {
 
 const requestFeatured = (signal) => songApi.getAllSongs({ limit: 6 }, { signal });
 
-function CatalogFeature() {
+function CatalogFeature({ onAmbientChange }) {
   const { response } = useSongRequest(requestFeatured);
   const songs = response?.data ?? [];
   const [index, setIndex] = useState(0);
+  const [outgoingCover, setOutgoingCover] = useState("");
   const root = useRef(null);
+  const outgoingTimer = useRef(null);
   const song = songs[index] ?? songs[0];
   const player = useMusicPlayer();
   const active = song && player.song?._id === song._id;
   const playing = active && player.playing;
   const cover = getMediaUrl(song?.coverImage);
+  useEffect(() => () => window.clearTimeout(outgoingTimer.current), []);
+  function moveFeatured(nextIndex) {
+    if (nextIndex === index) return;
+    window.clearTimeout(outgoingTimer.current);
+    setOutgoingCover(cover || "");
+    setIndex(nextIndex);
+    outgoingTimer.current = window.setTimeout(() => setOutgoingCover(""), 760);
+  }
+  const [accent, setAccent] = useState("#d9c18b");
+  useEffect(() => {
+    if (!cover) return undefined;
+    let cancelled = false;
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    image.onload = () => {
+      if (cancelled) return;
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        if (!context) return;
+        context.drawImage(image, 0, 0, 1, 1);
+        const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+        const lift = (channel) => Math.round(channel + (255 - channel) * .34);
+        setAccent(`rgb(${lift(red)} ${lift(green)} ${lift(blue)})`);
+      } catch { setAccent("#d9c18b"); }
+    };
+    image.onerror = () => { if (!cancelled) setAccent("#d9c18b"); };
+    image.src = cover;
+    return () => { cancelled = true; image.onload = null; image.onerror = null; };
+  }, [cover]);
+  useEffect(() => { onAmbientChange(cover || ""); }, [cover, onAmbientChange]);
   useLayoutEffect(() => {
     if (!root.current) return;
     const media = gsap.matchMedia(root.current);
     media.add("(prefers-reduced-motion: no-preference)", () => {
       gsap.timeline({ defaults: { ease: "power3.out" } })
-        .from(".song-catalog__feature-cover", { clipPath: "inset(0 100% 0 0)", x: -14, duration: .66 })
-        .from(".song-catalog__feature-copy h2 > a", { yPercent: 98, duration: .62 }, .07)
-        .from(".song-catalog__feature-copy .song-catalog__feature-meta", { opacity: .45, y: 7, duration: .42 }, .23);
+        .from(".song-catalog__feature-backdrop", { opacity: 0, scale: 1.045, duration: .8 }, 0)
+        .from(".song-catalog__feature-ambient", { opacity: 0, scale: 1.06, duration: .9 }, 0)
+        .from(".song-catalog__feature-cover", { clipPath: "inset(0 100% 0 0)", x: -18, y: 8, duration: .72 }, .04)
+        .from(".song-catalog__feature-copy .song-catalog__eyebrow", { opacity: 0, y: 8, duration: .35 }, .08)
+        .from(".song-catalog__feature-copy h2 > a", { yPercent: 65, opacity: 0, duration: .58 }, .12)
+        .from(".song-catalog__feature-copy .song-catalog__feature-meta", { opacity: 0, y: 9, duration: .4 }, .25)
+        .from(".song-catalog__feature-actions > *", { opacity: 0, y: 8, duration: .35, stagger: .06 }, .32);
     });
     return () => media.revert();
   }, [song?._id]);
   if (!song) return null;
 
-  return <section ref={root} className="song-catalog__spotlight" aria-label="Bài hát nổi bật">
-    {cover && <img className="song-catalog__feature-backdrop" key={cover} src={cover} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
-    <Link className="song-catalog__feature-cover" to={`/songs/${encodeURIComponent(song._id)}`} aria-label={song.title}>
+  return <section ref={root} className="song-catalog__spotlight" style={{ "--catalog-art-accent": accent }} aria-label="Bài hát nổi bật">
+    {cover && <>
+      {outgoingCover && <img className="song-catalog__feature-outgoing" key={`outgoing-${outgoingCover}`} src={outgoingCover} alt="" aria-hidden="true" />}
+      <img className="song-catalog__feature-ambient" key={`ambient-${cover}`} src={cover} alt="" aria-hidden="true" />
+      <img className="song-catalog__feature-backdrop" key={cover} src={cover} alt="" fetchPriority="high" onError={(event) => { event.currentTarget.hidden = true; }} />
+    </>}
+    <Link key={cover} className="song-catalog__feature-cover" to={`/songs/${encodeURIComponent(song._id)}`} aria-label={song.title}>
       <AlbumCover coverImage={song.coverImage} />
     </Link>
     <div className="song-catalog__feature-copy" key={song._id}>
@@ -88,9 +130,9 @@ function CatalogFeature() {
       </div>
     </div>
     {songs.length > 1 && <div className="song-catalog__feature-nav" role="group" aria-label="Chọn bài nổi bật">
-      <button type="button" aria-label="Bài nổi bật trước" onClick={() => setIndex((index - 1 + songs.length) % songs.length)}><ArrowLeft size={17} /></button>
-      <span aria-live="polite">{index + 1} / {songs.length}</span>
-      <button type="button" aria-label="Bài nổi bật tiếp theo" onClick={() => setIndex((index + 1) % songs.length)}><ArrowRight size={17} /></button>
+      <button type="button" aria-label="Bài nổi bật trước" onClick={() => moveFeatured((index - 1 + songs.length) % songs.length)}><ArrowLeft size={17} /></button>
+      <span key={index} aria-live="polite">{index + 1} / {songs.length}</span>
+      <button type="button" aria-label="Bài nổi bật tiếp theo" onClick={() => moveFeatured((index + 1) % songs.length)}><ArrowRight size={17} /></button>
     </div>}
   </section>;
 }
@@ -172,6 +214,7 @@ function SongResults({ criteria, releaseDate, page, libraryGrid, order, onOrder,
 export default function SongCatalogPage({ isSearch = false }) {
   const [params, setParams] = useSearchParams();
   const [viewMode, setViewMode] = useState("grid");
+  const [ambientCover, setAmbientCover] = useState("");
   const navigate = useNavigate();
 
   const filters = new URLSearchParams();
@@ -203,11 +246,12 @@ export default function SongCatalogPage({ isSearch = false }) {
   }
 
   return (
-    <main className={`song-page song-catalog${!isSearch && !libraryGrid ? " song-catalog--shelves" : ""}`}>
-      <section className="song-catalog__intro" aria-label={isSearch ? "Tìm kiếm bài hát" : "Thư viện bài hát"}>
+    <main className={`song-page song-catalog${!isSearch && !libraryGrid ? " song-catalog--shelves" : " song-catalog--collection"}${ambientCover ? " song-catalog--ambient" : ""}`}
+      style={ambientCover ? { "--catalog-page-art": `url("${ambientCover}")` } : undefined}>
+      <section className="song-catalog__intro" aria-label={isSearch ? "Tìm kiếm bài hát" : "Khám phá âm nhạc"}>
         <div className="song-catalog__intro-copy">
-          <p className="song-catalog__eyebrow">LET’S HEAR / THƯ VIỆN</p>
-          <h1>{isSearch ? "Tìm kiếm bài hát" : "Thư viện âm nhạc"}</h1>
+          <p className="song-catalog__eyebrow">LET’S HEAR / {isSearch ? "SONG SEARCH" : "SONIC DISCOVERY"}</p>
+          <h1>{isSearch ? "Tìm kiếm bài hát" : libraryGrid ? "Tất cả bài hát" : "Khám phá âm nhạc"}</h1>
           <p>{isSearch ? "Tìm theo tên bài hát, nghệ sĩ, album hoặc thể loại." : "Tìm thấy giai điệu dành riêng cho bạn."}</p>
         </div>
         {!isSearch && <nav aria-label="Duyệt thư viện"><Link aria-current={!libraryGrid ? "page" : undefined} to="/songs">Khám phá</Link><Link aria-current={libraryGrid ? "page" : undefined} to="/songs?view=all">Tất cả bài hát</Link></nav>}
@@ -219,8 +263,8 @@ export default function SongCatalogPage({ isSearch = false }) {
           {(criteria || releaseDate) && <Link className="song-catalog__clear" to="/search" aria-label="Xóa tìm kiếm"><X size={19} aria-hidden="true" /></Link>}
           <button className="song-page__button" type="submit">Tìm kiếm</button>
       </form>
-      {!isSearch && !libraryGrid && <CatalogFeature />}
-      {isSearch && <div className="song-catalog__filters">
+      {!isSearch && !libraryGrid && <CatalogFeature onAmbientChange={setAmbientCover} />}
+      {(isSearch || libraryGrid) && <div className="song-catalog__filters">
         <form onSubmit={(event) => submitSearch(event, "genre")}>
           <label>Thể loại <input key={filters.get("genre") ?? ""} type="search" name="genre" maxLength={100} defaultValue={filters.get("genre") ?? ""} required /></label>
           <button className="song-page__button" type="submit">Lọc thể loại</button>
@@ -228,6 +272,10 @@ export default function SongCatalogPage({ isSearch = false }) {
         <form onSubmit={(event) => submitSearch(event, "releaseDate")}>
           <label>Ngày phát hành <input key={releaseDate} type="date" name="releaseDate" defaultValue={releaseDate} required /></label>
           <button className="song-page__button" type="submit">Lọc theo ngày</button>
+        </form>
+        <form onSubmit={(event) => submitSearch(event, "artist")}>
+          <label>Nghệ sĩ <input key={filters.get("artist") ?? ""} type="search" name="artist" maxLength={100} defaultValue={filters.get("artist") ?? ""} required /></label>
+          <button className="song-page__button" type="submit">Lọc nghệ sĩ</button>
         </form>
       </div>}
       {!isSearch && !libraryGrid

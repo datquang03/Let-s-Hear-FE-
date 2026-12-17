@@ -1,8 +1,11 @@
 import { useCallback, useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, AudioLines, CalendarDays, ChevronRight, Clock3, Headphones, Music2, UserRound } from "lucide-react";
+import { ArrowUpRight, AudioLines, ChevronRight, Clock3, Headphones, Music2, Pause, Play, UserRound } from "lucide-react";
 import ArtistAvatar from "../../components/ArtistAvatar";
 import CardCarousel from "../../components/CardCarousel";
+import AlbumCover from "../../components/AlbumCover";
+import FavoriteSongButton from "../../components/FavoriteSongButton";
+import SongArtist from "../../components/SongArtist";
 import SongCard from "../../components/SongCard";
 import useAuth from "../../contexts/useAuth";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
@@ -11,7 +14,6 @@ import useSongRequest from "./useSongRequest";
 import "./song-shelves.css";
 
 const ROW_LIMIT = 12;
-const releaseRow = { field: "releaseDate", title: "Theo ngày phát hành", Icon: CalendarDays, request: songApi.getSongsByReleaseDate };
 
 function ShelfTracks({ songs, label, details }) {
   return (
@@ -71,7 +73,7 @@ export function ArtistShelf() {
               </div>
             </div>
             <div className="song-shelf__artist-tracks" key={`${activeKey}-tracks`}>
-              <ShelfTracks songs={active.songs} label={`Bài hát của ${active.artist}`} />
+              <CompactTracks songs={active.songs} label={`Bài hát của ${active.artist}`} />
             </div>
           </div>
         </div>
@@ -105,11 +107,40 @@ function ShelfContent({ result, label, songs, details, empty = "Chưa có bài h
   return <ShelfTracks songs={songs} label={label} details={details} />;
 }
 
-function FilteredShelf({ row, value, children }) {
-  const request = useCallback(async (signal) => ({ ...await row.request(value, { limit: ROW_LIMIT }, { signal }), value }), [row, value]);
-  const loaded = useSongRequest(request);
-  const result = loaded.status === "ready" && loaded.response.value !== value ? { status: "loading" } : loaded;
-  return <SongShelf {...row} value={value} result={result} destination={`/search?${new URLSearchParams({ [row.field]: value })}`}>{children}</SongShelf>;
+function CompactTracks({ songs, label }) {
+  const player = useMusicPlayer();
+  return <ol className="song-catalog__tracks song-catalog__tracks--compact" aria-label={label}>
+    {songs.map((song, index) => {
+      const active = player.song?._id === song._id;
+      const playing = active && player.playing;
+      return <li key={song._id} data-playing={playing}>
+        <span className="song-catalog__track-index">{playing ? <AudioLines size={15} /> : index + 1}</span>
+        <AlbumCover coverImage={song.coverImage} />
+        <div className="song-catalog__track-name"><Link to={`/songs/${encodeURIComponent(song._id)}`}>{song.title}</Link><SongArtist song={song} /></div>
+        <span className="song-catalog__track-time">{song.duration}</span>
+        <FavoriteSongButton song={song} />
+        {song.audioFile && <button type="button" className="song-catalog__track-play" aria-label={`${playing ? "Tạm dừng" : "Phát"} ${song.title}`} onClick={() => active ? player.toggle() : player.playSong(song)}>{playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button>}
+      </li>;
+    })}
+  </ol>;
+}
+
+function FreshFrequencies({ result, songs }) {
+  const [range, setRange] = useState("all");
+  const [now] = useState(() => Date.now());
+  const filtered = range === "all" ? songs : songs.filter((song) => {
+    const date = Date.parse(song.releaseDate);
+    if (!Number.isFinite(date)) return false;
+    const age = now - date;
+    return range === "today" ? new Date(date).toDateString() === new Date(now).toDateString() : age >= 0 && age <= (range === "7d" ? 7 : 30) * 86400000;
+  });
+  return <section className="song-shelf song-shelf--fresh" aria-label="Giai điệu mới">
+    <header className="song-shelf__header"><div className="song-shelf__title"><Music2 size={22} /><div><h2>Giai điệu mới</h2><p>FRESH FREQUENCIES</p></div></div><Link className="song-shelf__all" to="/songs?view=all">Xem tất cả <ArrowUpRight size={16} /></Link></header>
+    <div className="song-fresh__filters" role="group" aria-label="Lọc bài hát mới">
+      {[["today", "Hôm nay"], ["7d", "7 ngày qua"], ["30d", "30 ngày qua"], ["all", "Tất cả"]].map(([id, title]) => <button type="button" key={id} aria-pressed={range === id} onClick={() => setRange(id)}>{title}</button>)}
+    </div>
+    {result.status === "loading" ? <p className="song-shelf__notice" role="status">Đang tải bài hát…</p> : result.status !== "ready" ? <div className="song-shelf__notice"><p role="alert">{result.message}</p><button type="button" onClick={result.retry}>Thử lại</button></div> : filtered.length ? <CompactTracks songs={filtered.slice(0, ROW_LIMIT)} label="Giai điệu mới" /> : <p className="song-shelf__notice">Không có bài hát trong khoảng thời gian này.</p>}
+  </section>;
 }
 
 const requestInsights = (signal) => songApi.getMyListeningInsights({ signal });
@@ -162,9 +193,6 @@ export default function SongShelves() {
   const request = useCallback((signal) => songApi.getAllSongs({ limit: 24 }, { signal }), []);
   const latest = useSongRequest(request);
   const songs = latest.response?.data ?? [];
-  const [pickedDate, setPickedDate] = useState(null);
-  const dates = [...new Set(songs.map(song => song.releaseDate?.slice(0, 10)).filter(date => date && Number.isFinite(Date.parse(date))))].sort().reverse();
-  const activeDate = dates.includes(pickedDate) ? pickedDate : dates[0];
 
   return (
     <div className="song-shelves">
@@ -172,12 +200,7 @@ export default function SongShelves() {
         ? <ListeningInsights key={accountId} latest={latest} />
         : <SongShelf title="Bài hát mới" Icon={Music2} result={latest} destination="/songs?view=all" />}
       <ArtistShelf />
-      {activeDate && <FilteredShelf row={releaseRow} value={activeDate}>
-        <div className="song-catalog__dates" role="group" aria-label="Ch?n ng?y ph?t h?nh">
-          {dates.map(date => <button type="button" key={date} aria-pressed={activeDate === date}
-            onClick={() => setPickedDate(date)}><time dateTime={date}>{shortDate.format(new Date(`${date}T12:00:00`))}</time></button>)}
-        </div>
-      </FilteredShelf>}
+      <FreshFrequencies result={latest} songs={songs} />
     </div>
   );
 }

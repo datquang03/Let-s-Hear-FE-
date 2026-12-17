@@ -69,6 +69,32 @@ function Explore({ filter, setFilter }) {
   </>;
 }
 
+function recommendationSongs(response) {
+  const payload = response?.data ?? response;
+  const songs = Array.isArray(payload) ? payload :
+    payload?.recommendations ?? payload?.recommendedSongs ?? payload?.songs ?? [];
+  return {
+    ...(response && !Array.isArray(response) ? response : {}),
+    data: Array.isArray(songs) ? songs.filter(song => song?._id) : [],
+    pagination: response?.pagination ?? payload?.pagination ?? { total: Array.isArray(songs) ? songs.length : 0, pages: 1 },
+  };
+}
+
+function PickInsights() {
+  const request = useCallback(signal => songApi.getMyListeningInsights({ signal }), []);
+  const { response } = useSongRequest(request);
+  const insight = response?.data ?? {};
+  const values = [insight.topGenres, insight.favoriteGenres, insight.genres, insight.genreStats]
+    .find(Array.isArray) ?? [];
+  const genres = values.map(value => typeof value === "string" ? value : value?.genre ?? value?.name)
+    .filter(Boolean).slice(0, 4);
+  if (!genres.length) return null;
+  return <aside className="su-pick-insights" aria-label="Sở thích nghe nhạc của bạn">
+    <span className="su-pick-insights__label"><Sparkles size={15}/> HỢP GU CỦA BẠN</span>
+    <div>{genres.map(genre => <span key={genre}>{genre}</span>)}</div>
+  </aside>;
+}
+
 function Content({ tab, pid, member, viewer, setArt }) {
   const { song } = useMusicPlayer();
   const positions = useRef(null);
@@ -84,7 +110,7 @@ function Content({ tab, pid, member, viewer, setArt }) {
     switch (tab) {
       case "member": return playlistApi.byUser(member, params, signal);
       case "saved": return playlistApi.saved(params, signal);
-      case "picks": return songApi.recommendations(20, signal);
+      case "picks": return songApi.recommendations(20, signal).then(recommendationSongs);
       case "explore": return songApi.getAllSongs(params, { signal });
       default: return songApi.trending(params, signal);
     }
@@ -162,6 +188,7 @@ function Content({ tab, pid, member, viewer, setArt }) {
     {ready && pid && <Playlist item={data} viewer={viewer} act={act} busy={busy || refreshing} />}
     {ready && !pid && <>
       {!data.length && <div className="lh-empty"><Icon size={36}/><p>{info[tab][2]}</p>{["picks","saved","trending"].includes(tab) && <Link to="/library?tab=explore">Khám phá nhạc ↗</Link>}</div>}
+      {picks && <PickInsights/>}
       {(chart || picks) && <Spotlight tracks={tracks} chart={chart ? data : null} period={periods[period]}/>}
       {!!tracks?.length && <>
         <h2>{tabs[tab]} <small>{chart && periods[period] + " · "}{pagination?.total ?? tracks.length} bài</small></h2>

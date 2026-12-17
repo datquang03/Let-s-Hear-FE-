@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Check, Circle, CircleCheck, Eye, EyeOff, LoaderCircle, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Check, Circle, CircleCheck, Eye, EyeOff, LoaderCircle, LockKeyhole, RotateCcw, ShieldCheck } from "lucide-react";
 import useAuth from "../../contexts/useAuth";
 import { getErrorMessage } from "../../utils/errorHandler";
 import AccountLayout from "./AccountLayout";
@@ -148,15 +148,34 @@ export default function SettingsPage() {
   const { currentUser } = useAuth();
   const { playbackSettings, updatePlaybackSettings } = useMusicPlayer();
   return <AccountLayout active="security">
-    <section className="space-view" aria-labelledby="playback-title">
-      <h2 id="playback-title">Phát nhạc</h2>
-      <label><input type="checkbox" checked={playbackSettings.enabled} onChange={e => updatePlaybackSettings({ enabled:e.target.checked })} /> Bật Crossfade</label>
-      <label className="playback-slider">Crossfade: {playbackSettings.seconds} giây
-        <input type="range" min="0" max="12" step="1" value={playbackSettings.seconds} onChange={e => updatePlaybackSettings({ seconds:Number(e.target.value) })} />
-      </label>
-      <label><input type="checkbox" checked={playbackSettings.gapless} onChange={e => updatePlaybackSettings({ gapless:e.target.checked })} /> Gapless Playback</label>
-      <label><input type="checkbox" checked={playbackSettings.motion} onChange={e => updatePlaybackSettings({ motion:e.target.checked })} /> Hiệu ứng chuyển bài</label>
-      <button className="space-primary" type="button" onClick={() => updatePlaybackSettings({ enabled:true, seconds:5, gapless:true, motion:true })}>Khôi phục mặc định</button>
+    <section className="space-view playback-settings" aria-labelledby="playback-title">
+      <header className="playback-settings__header">
+        <div><span className="playback-settings__eyebrow">PLAYER SETTINGS</span><h2 id="playback-title">Phát nhạc</h2>
+          <p>Tùy chỉnh cách chuyển bài và hiệu ứng khi nghe.</p></div>
+        <button className="playback-settings__reset" type="button" onClick={() => updatePlaybackSettings({ enabled:true, seconds:5, gapless:true, motion:true })}>
+          <RotateCcw size={16} aria-hidden="true"/> Khôi phục mặc định
+        </button>
+      </header>
+      <div className="playback-settings__toggles">
+        <label className="playback-settings__option">
+          <span><strong>Bật Crossfade</strong><small>Chuyển mượt giữa hai bài hát.</small></span>
+          <input type="checkbox" checked={playbackSettings.enabled} onChange={e => updatePlaybackSettings({ enabled:e.target.checked })} />
+        </label>
+        <label className="playback-settings__option">
+          <span><strong>Gapless Playback</strong><small>Phát liền mạch, không ngắt quãng.</small></span>
+          <input type="checkbox" checked={playbackSettings.gapless} onChange={e => updatePlaybackSettings({ gapless:e.target.checked })} />
+        </label>
+        <label className="playback-settings__option">
+          <span><strong>Hiệu ứng chuyển bài</strong><small>Hiển thị chuyển động trong trình phát.</small></span>
+          <input type="checkbox" checked={playbackSettings.motion} onChange={e => updatePlaybackSettings({ motion:e.target.checked })} />
+        </label>
+      </div>
+      <div className="playback-settings__range" data-disabled={!playbackSettings.enabled}>
+        <div><label htmlFor="crossfade-duration">Thời lượng Crossfade</label><output htmlFor="crossfade-duration">{playbackSettings.seconds} giây</output></div>
+        <input id="crossfade-duration" type="range" min="0" max="12" step="1" value={playbackSettings.seconds} disabled={!playbackSettings.enabled}
+          onChange={e => updatePlaybackSettings({ seconds:Number(e.target.value) })} />
+        <div className="playback-settings__range-scale"><span>0 giây</span><span>12 giây</span></div>
+      </div>
     </section>
     <ChangePassword key={currentUser._id} user={currentUser} />
   </AccountLayout>;

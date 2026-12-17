@@ -460,7 +460,14 @@ export default function SongDetailsPage() {
   }}>
     <Hero song={song} layers={layers}>
       {loading ? <div role="status" className="inside-loading" aria-label="Đang tải bài hát">
-        <div className="inside-skeleton" /><div className="inside-skeleton" />
+        <span className="inside-loading__status"><i /> Đang mở không gian âm nhạc</span>
+        <div className="inside-loading__identity">
+          <div className="inside-loading__cover inside-skeleton" />
+          <div className="inside-loading__copy"><i className="inside-skeleton" /><i className="inside-skeleton" /><i className="inside-skeleton" /><i className="inside-skeleton" />
+            <div className="inside-loading__facts"><i className="inside-skeleton"/><i className="inside-skeleton"/><i className="inside-skeleton"/></div>
+          </div>
+        </div>
+        <div className="inside-loading__player"><i className="inside-skeleton"/><div><i className="inside-skeleton"/><i className="inside-skeleton"/></div></div>
       </div> : <div className="inside-error">
         <h1>{status === "missing" ? "Không tìm thấy bài hát" : "Không thể tải bài hát"}</h1>
         <p role="alert">{message}</p>
@@ -468,6 +475,9 @@ export default function SongDetailsPage() {
       </div>}
     </Hero>
     {song && <Content key={song._id} song={song} />}
-    {loading && <div className="inside-bento" aria-hidden="true"><div className="inside-skeleton" /><div className="inside-skeleton" /></div>}
+    {loading && <div className="inside-bento inside-loading-content" aria-hidden="true">
+      <div className="inside-main"><div className="inside-skeleton inside-loading-card"><i/><i/><i/></div><div className="inside-skeleton inside-loading-card"><i/><i/></div></div>
+      <aside><div className="inside-skeleton inside-loading-card"><i/><i/><i/><i/></div><div className="inside-skeleton inside-loading-card"><i/><i/><i/></div></aside>
+    </div>}
   </main>;
 }
