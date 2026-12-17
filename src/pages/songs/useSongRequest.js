@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getErrorMessage } from "../../utils/errorHandler";
 
 export default function useSongRequest(request, revision) {
-  /** @type {{ status: string, request?: typeof request, response?: any, message?: string }} */
+  /** @type {{ status: string, request?: typeof request, response?: any, message?: string, revision?: any }} */
   const initial = { status: "loading" };
   const [result, setResult] = useState(initial);
   const [attempt, setAttempt] = useState(0);
@@ -11,7 +11,7 @@ export default function useSongRequest(request, revision) {
     const controller = new AbortController();
     request(controller.signal).then(
       (response) => {
-        if (!controller.signal.aborted) setResult({ request, status: "ready", response });
+        if (!controller.signal.aborted) setResult({ request, revision, status: "ready", response });
       },
       (error) => {
         if (!controller.signal.aborted) {
@@ -31,7 +31,7 @@ export default function useSongRequest(request, revision) {
     setAttempt((previous) => previous + 1);
   }
 
-  return { ...result, pending: result.request !== request, retry };
+  return { ...result, pending: result.request !== request, refreshing: result.status === "ready" && result.revision !== revision, retry };
 }
 
 export function useCollection(filter, value) {

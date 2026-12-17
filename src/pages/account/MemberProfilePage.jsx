@@ -68,6 +68,7 @@ function Member({ userId }) {
     <h1>{user.username}<OnlineDot user={user} /></h1>
     <p>{user.role === "admin" ? "Quản trị viên" : "Người nghe"}</p>
     <Listening userId={userId} />
+    <Link to={"/library?member=" + encodeURIComponent(userId)}>Playlist công khai</Link>
     {user.createdAt && <p>Tham gia ngày <time dateTime={user.createdAt}>{new Date(user.createdAt).toLocaleDateString("vi-VN")}</time></p>}
   </>;
 }

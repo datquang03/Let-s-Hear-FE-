@@ -6,10 +6,14 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
   AlignLeft,
   ArrowLeft,
+  ArrowUpRight,
   AudioLines,
   Disc3,
   Ellipsis,
   ListMusic,
+  ListPlus,
+  Plus,
+  UsersRound,
   Pause,
   Play,
   Repeat1,
@@ -29,11 +33,13 @@ import { useMusicPlayer } from "../../contexts/musicPlayerContext";
 import { getMediaUrl } from "../../utils/mediaUrl";
 import { formatPlaybackTime } from "../../utils/formatPlaybackTime";
 import useAuth from "../../contexts/useAuth";
-import songApi from "../../services/songApi";
+import { toast } from "sonner";
+import songApi, { playlistApi } from "../../services/songApi";
 import useSongRequest, { useCollection } from "./useSongRequest";
 import VinylScene from "./VinylScene";
 import SongLyrics from "./SongLyrics";
 import SongComments from "./SongComments";
+import { getErrorMessage } from "../../utils/errorHandler";
 import OnlineDot from "../../components/OnlineDot";
 import { parseLyrics } from "../../utils/lyrics";
 import "./song-pages.css";
@@ -299,7 +305,87 @@ function SectionNav() {
   </nav>;
 }
 
+function SongCommunity({ songId, title, viewer }) {
+  const [listeners, setListeners] = useState(null);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [page, setPage] = useState(1);
+  const request = useCallback(signal => open ? playlistApi.mine({ page }, signal) :
+    Promise.resolve({ data: [] }), [open, page]);
+  const { response, message, pending, retry } = useSongRequest(request);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function update() {
+      try {
+        const result = await songApi.listeners(songId, { limit: 5 }, controller.signal);
+        if (!controller.signal.aborted) setListeners(result);
+      } catch { if (!controller.signal.aborted) setListeners(null); }
+    }
+    update();
+    const timer = setInterval(update, 30000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [songId]);
+  async function add(id) {
+    setBusy(true);
+    try {
+      await playlistApi.toggleSong(id, songId, true);
+      setOpen(false);
+      toast.success("Đã lưu bài vào playlist");
+    } catch (err) { toast.error(getErrorMessage(err, "Không thể thêm bài vào playlist.")); }
+    finally { setBusy(false); }
+  }
+  return <section className="inside-card song-community">
+    <header>
+      <UsersRound size={22} aria-hidden="true"/>
+      <div>
+        <h2>Nghe cùng nhau</h2>
+        {listeners && <p>{listeners.pagination.total
+          ? listeners.pagination.total + " người đang nghe công khai"
+          : "Chưa có ai nghe công khai"}</p>}
+      </div>
+    </header>
+    {listeners?.data.length > 0 && <div className="community-listeners">
+      {listeners.data.map(user => <Link key={user._id} to={"/profile/" + user._id}>
+        <span>{user.username?.charAt(0).toUpperCase()}
+          {user.avatar && <img src={getMediaUrl(user.avatar)} alt="" onError={e => { e.currentTarget.hidden = true; }}/>}
+        </span>{user.username}
+      </Link>)}
+    </div>}
+    <div className="community-actions">
+      <button aria-expanded={open} onClick={() => { setPage(1); setOpen(!open); }}>
+        <ListPlus size={18}/>{open ? "Đóng danh sách" : "Thêm vào playlist"}
+      </button>
+      <Link to="/library?tab=mine">Quản lý playlist <ArrowUpRight size={16}/></Link>
+    </div>
+    {open && <div className="community-picker" aria-busy={pending || busy}>
+      {pending ? <p role="status">Đang tải playlist…</p> :
+        message ? <p role="alert">{message} <button onClick={retry}>Thử lại</button></p> :
+        response?.data.length ? <div className="community-options" key={page}>
+          {response.data.map(item =>
+            <button key={item._id} disabled={busy} onClick={() => add(item._id)}>
+              <ListMusic size={18}/><span>{item.name}</span><Plus size={16}/>
+            </button>)}
+        </div> : page > 1 ? <p>Trang này không còn playlist.</p> :
+        <div className="community-create">
+          <p role="status">Bạn chưa có playlist. Tạo playlist mới để lưu bài hát này?</p>
+          <div className="community-actions">
+            <Link to="/library?tab=mine" state={{ addTrack: { songId, title, viewer } }}>
+              <Plus size={17}/> Tạo playlist
+            </Link>
+            <button onClick={() => setOpen(false)}>Để sau</button>
+          </div>
+        </div>}
+      {!pending && (page > 1 || response?.pagination?.pages > 1) && <footer>
+        <button disabled={busy || page === 1} onClick={() => setPage(page - 1)}>Trước</button>
+        {page}
+        <button disabled={busy || !(page < response?.pagination?.pages)} onClick={() => setPage(page + 1)}>Sau</button>
+      </footer>}
+    </div>}
+  </section>;
+}
+
 function Content({ song }) {
+  const { currentUser } = useAuth();
   const lyrics = useMemo(() => parseLyrics(song.lyrics), [song.lyrics]);
   const artist = useCollection(songApi.getSongsByArtist, song.artistDetails?.name ?? song.artist);
   const genre = useCollection(songApi.getSongsByGenre, song.genre?.trim());
@@ -314,6 +400,8 @@ function Content({ song }) {
       </div>
       <aside>
         <SongInfo song={song} />
+        {currentUser && <SongCommunity key={song._id + (currentUser._id ?? currentUser.id)}
+          songId={song._id} title={song.title} viewer={currentUser._id ?? currentUser.id} />}
         <ArtistSpotlight song={song} collection={artist} />
         <ListeningQueue song={song} />
         {extra?.length > 0 && <section className="inside-card inside-related">

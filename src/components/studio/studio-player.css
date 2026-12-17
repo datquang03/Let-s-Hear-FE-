@@ -32,27 +32,6 @@
 }
 .immersive-studio:fullscreen { width: 100%; height: 100%; overflow: auto; background: #100d18; }
 .immersive-studio :focus-visible { outline: 2px solid var(--studio-gold); outline-offset: 4px; }
-.studio-atmosphere { position: fixed; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; background: #100d18; }
-.studio-atmosphere img { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(82px) saturate(.9); mix-blend-mode: screen; }
-.studio-atmosphere img[hidden] { display: none; }
-.studio-atmosphere__art { opacity: .28; }
-.studio-atmosphere__past { opacity: 0; }
-.studio-atmosphere__mesh, .studio-atmosphere__grain { position: absolute; inset: 0; }
-.studio-atmosphere__mesh {
-  background:
-    radial-gradient(ellipse at 23% 53%, color-mix(in srgb, var(--studio-ink) 64%, #20162b), transparent 62%),
-    radial-gradient(ellipse at 58% 15%, #77517380, transparent 62%),
-    radial-gradient(ellipse at 78% 92%, #51403958, transparent 54%);
-  opacity: calc(.49 + var(--studio-drive) * .24);
-}
-.studio-atmosphere__grain {
-  background: radial-gradient(ellipse at 36% 50%, #0a071020, #100c17bd 94%),
-    url("../../assets/sound-gallery-atmosphere.jpg") center / cover;
-  opacity: .15;
-  mix-blend-mode: screen;
-}
-.studio-atmosphere::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 33% 52%, transparent 14%, #100b19b8 100%); }
-
 .studio-chrome {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
@@ -135,7 +114,7 @@
 }
 .studio-play:hover { scale: 1.06; background: #ffe1a3; }
 .studio-play:active, .studio-icon:active { scale: .93; }
-.studio-cinema:is(:hover,[aria-pressed="true"]), .studio-detail-link:hover { background: #dcbbed1a; color: var(--studio-gold); }
+.studio-detail-link:hover { background: #dcbbed1a; color: var(--studio-gold); }
 .studio-analysis, .studio-error { color: var(--studio-muted); font-size: .73rem; text-align: center; }
 .studio-analysis[data-live="true"] { color: #f1dca8; }
 .studio-error { margin: 7px 0; color: #ffd3df; }
@@ -164,15 +143,9 @@
 .studio-drawer :is(.listening-history__details,.listening-history time) { color: var(--studio-muted); font-size: .75rem; }
 .studio-drawer .listening-history > li { border-color: var(--studio-line); background: #271d33; }
 .studio-drawer .listening-history .favorite-song-button { color: var(--studio-gold); }
-.immersive-studio[data-cinema="true"] .studio-controls { margin-top: 6px; }
-.immersive-studio[data-cinema="true"][data-idle="true"] :is(.studio-chrome, .studio-controls, .studio-visual__modes) { opacity: .12; }
-.immersive-studio:focus-within[data-cinema="true"] :is(.studio-chrome, .studio-controls, .studio-visual__modes):focus-within { opacity: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
   .immersive-studio { transition: --studio-ink .68s ease; }
-  .immersive-studio[data-playing="true"]:not([data-visual="pure"]) .studio-atmosphere__mesh { animation: studio-field-drift 13s ease-in-out infinite alternate; }
-  .studio-atmosphere__art { animation: studio-bg-in .77s both; }
-  .studio-atmosphere__past { animation: studio-bg-out .77s both; }
   .studio-stage__art { transition: left .55s, width .55s; }
   .studio-stage__sleeve:not(.is-past) .album-cover { animation: studio-disc-in .71s cubic-bezier(.2,.7,.23,1) both; }
   .studio-stage__sleeve.is-past { animation: studio-disc-out .62s ease-out both; }
@@ -191,9 +164,6 @@
 @keyframes studio-liquid-in { from { scale: 1.07; filter: brightness(.45); } to { scale: 1; filter: brightness(1); } }
 @keyframes studio-universe-in { from { scale: .92; filter: brightness(.4); } to { scale: 1; filter: brightness(1); } }
 @keyframes studio-vinyl-in { from { translate: -4% 0; filter: brightness(.5); } to { translate: 0 0; filter: brightness(1); } }
-@keyframes studio-field-drift { from { scale: 1.03; translate: -1% 0; } to { scale: 1.09; translate: 1% 1%; } }
-@keyframes studio-bg-in { from { opacity: 0; } to { opacity: .28; } }
-@keyframes studio-bg-out { from { opacity: .28; } to { opacity: 0; } }
 @keyframes studio-disc-in { from { opacity: .25; translate: calc(14px * var(--studio-direction, 1)) 0; rotate: calc(5deg * var(--studio-direction, 1)); scale: .92; } to { opacity: 1; translate: 0; rotate: 0deg; scale: 1; } }
 @keyframes studio-disc-out { from { opacity: 1; } to { opacity: 0; translate: calc(-14px * var(--studio-direction, 1)) 0; scale: .92; } }
 @keyframes studio-control-icon { from { opacity: .4; scale: .73; } to { opacity: 1; scale: 1; } }

@@ -673,3 +673,36 @@
     transition-duration: 0.01ms;
   }
 }
+
+.site-bell { position:relative; color:#261f42; }
+.site-bell summary { position:relative; display:grid; place-items:center; width:44px; height:44px; cursor:pointer; border-radius:50%; }
+.site-bell summary::-webkit-details-marker { display:none; }
+.site-bell summary:hover,.site-bell[open] summary { background:#8775b92b; }
+.site-bell b { position:absolute; top:0; right:0; border-radius:20px; min-width:18px; padding:1px 5px; font-size:11px; background:#c32854; color:white; text-align:center; }
+.site-bell section { position:absolute; top:calc(100% + 10px); right:-54px; width:min(390px,92vw); max-height: min(65dvh,580px); overflow:auto; overscroll-behavior:contain; background:#fff; color:#201c32; border:1px solid #8883; box-shadow:0 18px 60px #10082138; padding:14px; border-radius:20px; font-size:14px; }
+.site-bell :is(header,footer,article,button) { display:flex; align-items:center; gap:8px; }
+.site-bell :is(header,footer) { justify-content:space-between; }
+.site-bell h2 { font-size:21px; font-weight:750; }
+.site-bell button { padding:0 10px; min-height:44px; justify-content:center; min-width:44px; cursor:pointer; border-radius:12px; font-size:13px; }
+.site-bell :is(button:hover,button[aria-pressed=true],article:hover) { background:#988aba24; }
+.site-bell article { padding:4px 0; border-top:1px solid #8883; }
+.site-bell article[data-unread=true]::before { content:""; flex:none; width:8px; height:8px; background:#e24f75; border-radius:50%; }
+.site-bell a { padding:10px 2px; flex:1; overflow-wrap:anywhere; }
+.site-bell small { display:block; opacity:.72; margin-top:3px; }
+.site-bell p { text-align:center; padding:26px 0; }
+.site-bell button:disabled { opacity:.5; cursor:default; }
+body:has(.lh-library) .site-bell summary { color:#f5f0f7; }
+body:has(.lh-library) .site-bell section { background:#211c29; color:#f5f0f7; }
+@media(min-width:761px) and (max-width:1100px) {
+  .site-nav:has(.site-bell) .site-account__identity { display:none; }
+  .site-nav:has(.site-bell) .site-nav__links { gap:14px; }
+}
+@media(max-width:760px) {
+  .site-bell { position:static; }
+  .site-bell section { right:4vw; top:100%; }
+}
+@media(max-width:390px) {
+  .site-nav:has(.site-bell) { padding-inline:10px; }
+  .site-nav:has(.site-bell) .site-nav__actions { gap:2px; margin-left:2px; }
+  .site-nav:has(.site-bell) .site-brand { font-size:17px; gap:4px; }
+}

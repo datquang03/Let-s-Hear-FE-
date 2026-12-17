@@ -39,3 +39,4 @@
   .song-comments textarea { transition: min-height .28s; }
   .comments-actions button span { display: inline-block; animation: inside-rise .28s; }
 }
+#song-comments { scroll-margin-top: 100px; }

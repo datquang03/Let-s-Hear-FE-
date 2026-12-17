@@ -9,6 +9,7 @@ import {
   Disc3,
   Heart,
   House,
+  Library,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -24,11 +25,13 @@ import useAuth from "../contexts/useAuth";
 import { notifySuccess } from "./musicToastService";
 import { handleApiError } from "../utils/errorHandler";
 import { getMediaUrl } from "../utils/mediaUrl";
+import NotificationBell from "./NotificationBell";
 import "./navbar.css";
 
 const NAV_LINKS = [
   { label: "Trang chủ", href: "/", icon: House },
   { label: "Bài hát", href: "/songs", icon: Music2 },
+  { label: "Thư viện", href: "/library", icon: Library },
   { label: "Album", href: "/albums", icon: Disc3 },
   { label: "Tìm kiếm", href: "/search", icon: Search },
 ];
@@ -319,6 +322,7 @@ const Navbar = ({ compact = false, sticky = false }) => {
       </div>}
 
       <div className="site-nav__actions">
+        {currentUser && <NotificationBell key={currentUser._id ?? currentUser.id} />}
         {isLoading ? (
           <span className="site-auth-loading" role="status">
             Đang tải tài khoản...

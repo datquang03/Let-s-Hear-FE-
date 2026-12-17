@@ -15,6 +15,7 @@ import MemberProfilePage from "./pages/account/MemberProfilePage";
 import AccountShell from "./pages/account/AccountShell";
 import FavoritesPage from "./pages/account/FavoritesPage";
 import SettingsPage from "./pages/account/SettingsPage";
+import ReportsPage from "./pages/account/ReportsPage";
 import DashboardPage from "./pages/account/DashboardPage";
 import AdminOverviewPage from "./pages/account/AdminOverviewPage";
 import UserAdminPage from "./pages/account/UserAdminPage";
@@ -23,6 +24,8 @@ import ArtistDetailsPage from "./pages/songs/ArtistDetailsPage";
 import AlbumAdminPage from "./pages/account/AlbumAdminPage";
 import AlbumCatalogPage from "./pages/songs/AlbumCatalogPage";
 import AlbumDetailsPage from "./pages/songs/AlbumDetailsPage";
+import { lazy, Suspense } from "react";
+const LibraryPage = lazy(() => import("./pages/songs/LibraryPage"));
 import SongCatalogPage from "./pages/songs/SongCatalogPage";
 import SearchPage from "./pages/search/SearchPage";
 import SongDetailsPage from "./pages/songs/SongDetailsPage";
@@ -38,6 +41,8 @@ const App = () => {
           <Routes>
             <Route element={<MainLayout />}>
               <Route path="/" element={<Homepage />} />
+              <Route path="/library" element={<Suspense fallback={<p>Đang tải…</p>}><LibraryPage /></Suspense>} />
+              <Route path="/playlists/:pid" element={<Suspense fallback={<p>Đang tải…</p>}><LibraryPage /></Suspense>} />
               <Route path="/songs" element={<SongCatalogPage />} />
               <Route path="/search" element={<SearchPage />} />
               <Route path="/songs/:songId" element={<SongDetailsPage />} />
@@ -54,6 +59,7 @@ const App = () => {
             <Route element={<DashboardLayout />}>
               <Route path="/dashboard" element={<AdminOverviewPage />} />
               <Route path="/dashboard/users" element={<UserAdminPage />} />
+              <Route path="/dashboard/reports" element={<ReportsPage />} />
               <Route path="/dashboard/songs" element={<DashboardPage />} />
               <Route path="/dashboard/artists" element={<ArtistAdminPage />} />
               <Route path="/dashboard/albums" element={<AlbumAdminPage />} />

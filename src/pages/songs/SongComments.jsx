@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import OnlineDot from "../../components/OnlineDot";
 import useAuth from "../../contexts/useAuth";
 import songApi, { commentApi } from "../../services/songApi";
@@ -200,6 +200,12 @@ function Thread({ songId, parent = undefined, onAdded, replyCount = 0 }) {
 }
 
 export default function SongComments({ song }) {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash !== "#song-comments") return;
+    const frame = requestAnimationFrame(() => document.getElementById("song-comments")?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, [hash, song._id]);
   const { currentUser } = useAuth();
   const [count, setCount] = useState(song.commentCount);
   return <section id="song-comments" className="inside-card song-comments" aria-labelledby="comments-heading">

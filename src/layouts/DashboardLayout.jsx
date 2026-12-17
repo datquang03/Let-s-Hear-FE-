@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, Disc3, ExternalLink, LayoutDashboard, LogOut, Menu, Music2, PanelLeftClose, PanelLeftOpen, Search, Settings, UserRound, Users, X } from "lucide-react";
+import { ChevronDown, Flag, Disc3, ExternalLink, LayoutDashboard, LogOut, Menu, Music2, PanelLeftClose, PanelLeftOpen, Search, Settings, UserRound, Users, X } from "lucide-react";
 import { getMediaUrl } from "../utils/mediaUrl";
 import useAuth from "../contexts/useAuth";
 import { toast } from "sonner";
@@ -13,11 +13,13 @@ const workspaceLinks = [
 ];
 
 function StudioNavigation({ onNavigate }) {
+  const { currentUser } = useAuth();
   return <nav className="dashboard-sidebar__menu" aria-label="Điều hướng quản trị">
     <span>WORKSPACE</span>
     {workspaceLinks.map(([path, label, Icon]) => <NavLink key={path} to={path} end onClick={onNavigate} title={label}>
       <Icon size={19} aria-hidden="true" /><span>{label}</span>
     </NavLink>)}
+    {currentUser?.role === "admin" && <NavLink to="/dashboard/reports" onClick={onNavigate} title="Quản lý báo cáo"><Flag size={19}/><span>Quản lý báo cáo</span></NavLink>}
     <span>SYSTEM</span>
     <NavLink to="/settings" onClick={onNavigate} title="Cài đặt"><Settings size={19} aria-hidden="true" /><span>Cài đặt</span></NavLink>
     <Link to="/" onClick={onNavigate} title="Về website"><ExternalLink size={19} aria-hidden="true" /><span>Về website</span></Link>
@@ -80,7 +82,7 @@ export default function DashboardLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const current = workspaceLinks.find(([path]) => path === pathname);
-  const accountLabel = { "/settings": "Bảo mật", "/profile": "Hồ sơ", "/favorites": "Nhạc đã thích" }[pathname];
+  const accountLabel = { "/dashboard/reports": "Quản lý báo cáo", "/settings": "Bảo mật", "/profile": "Hồ sơ", "/favorites": "Nhạc đã thích" }[pathname];
   const name = currentUser?.username?.trim() || currentUser?.email || "Tài khoản";
   const role = currentUser?.role === "admin" ? "Quản trị viên" : "Người nghe";
   const close = () => drawer.current?.close();

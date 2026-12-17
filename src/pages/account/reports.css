@@ -1,0 +1,13 @@
+﻿.studio-reports { max-width:1100px; margin:auto; padding:clamp(16px,3vw,42px); overflow-wrap:anywhere; }
+.studio-reports h1 { font-size:clamp(1.6rem,3vw,2.5rem); font-weight:750; letter-spacing:-.04em; margin-bottom:20px; }
+.studio-reports div { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.studio-reports :is(article,p) { margin:18px 0; padding:20px; background:var(--manage-surface); border:1px solid var(--manage-line); border-radius:16px; }
+.studio-reports small { color:var(--manage-muted); }
+.studio-reports h2 { font-size:18px; margin-top:8px; font-weight:650; }
+.studio-reports blockquote { margin:16px 0; padding-left:14px; border-left:3px solid var(--manage-primary); color:var(--manage-muted); white-space:pre-wrap; }
+.studio-reports button { padding:10px 15px; border-radius:10px; background:var(--manage-rise); cursor:pointer; min-height:44px; font-size:14px; }
+.studio-reports button[aria-pressed=true] { background:var(--manage-primary); color:#14111e; font-weight:650; }
+.studio-reports button:hover { outline:1px solid var(--manage-primary); }
+.studio-reports button:disabled { opacity:.55; cursor:default; }
+.studio-reports .report-remove { color:var(--manage-error); }
+.studio-reports a { margin-right:auto; color:var(--manage-gold); }

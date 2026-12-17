@@ -112,6 +112,22 @@ export const commentApi = {
 
 const playlist = id => "/playlists/" + encodeURIComponent(id);
 export const playlistApi = {
+  async coverFields(form, setProgress) {
+    const file = form.get("playlistCover");
+    if (!file?.name) return form.has("removeCover") ? { coverImage: null } : {};
+    const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" }[file.type];
+    if (!extension || file.size < 1 || file.size > 5 * 1024 ** 2) {
+      throw new Error("Ảnh bìa không đúng định dạng hoặc vượt quá 5 MiB.");
+    }
+    setProgress(0);
+    const { data: { pathname, token, contentType } } = await send("post", "/playlists/cover-upload-token", { extension });
+    const { put } = await import("@vercel/blob/client");
+    const { url } = await put(pathname, file, {
+      token, contentType, access: "public",
+      onUploadProgress: ({ percentage }) => setProgress(Math.round(percentage)),
+    });
+    return { blobCoverUrl: url };
+  },
   mine: (params, signal) => get("/playlists", params, signal),
   saved: (params, signal) => get("/playlists/saved", params, signal),
   byUser: (id, params, signal) => get("/playlists/user/" + encodeURIComponent(id), params, signal),

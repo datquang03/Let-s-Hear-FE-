@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
-import { AudioLines, ChevronDown, Disc3, Droplet, History, Info, ListMusic, Maximize, Minimize, Moon, Mic2, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Waves, X } from "lucide-react";
+import { AudioLines, ChevronDown, Disc3, Droplet, History, Info, ListMusic, Maximize, Minimize, Moon, Mic2, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Waves, X, Volume2, VolumeX } from "lucide-react";
 import AlbumCover from "../AlbumCover";
 import FavoriteSongButton from "../FavoriteSongButton";
 import ListeningHistory from "../ListeningHistory";
@@ -14,7 +14,8 @@ import { getMediaUrl } from "../../utils/mediaUrl";
 import songApi from "../../services/songApi";
 import { parseLyrics } from "../../utils/lyrics";
 import StudioLyrics from "./StudioLyrics";
-import StudioStage, { StudioAtmosphere } from "./StudioStage";
+import PlayerSurface from "./PlayerSurface";
+import StudioStage from "./StudioStage";
 import "./studio-player.css";
 import "./studio-dock.css";
 
@@ -59,11 +60,11 @@ function ModeButtons({ mode, select, reduced }) {
   </div>;
 }
 
-export default function StudioPlayer({ initialLyrics = false, meter, dismiss, collapseRef, drawerCloseRef, shellRef }) {
+export default function StudioPlayer({ sheet, art, onFull, initialQueue, initialLyrics = false, meter, dismiss, collapseRef, drawerCloseRef, shellRef }) {
   const player = useMusicPlayer();
   const song = player.song;
   const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [mode, setMode] = useState(reduced ? "pure" : "fluid");
+  const [mode, setMode] = useState(reduced ? "pure" : "orbit");
   const [lyricsOpen, setLyricsOpen] = useState(initialLyrics);
   const lyricsButton = useRef(null);
   const lyricsPanel = useRef(null);
@@ -86,10 +87,8 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
     lyricsExit.current?.revert();
     lyricsExit.current = null;
   }, [song._id]);
-  const [drawer, setDrawer] = useState(null);
-  const [cinema, setCinema] = useState(false);
+  const [drawer, setDrawer] = useState(initialQueue ? "queue" : null);
   const [nativeFullscreen, setNativeFullscreen] = useState(false);
-  const [idle, setIdle] = useState(false);
   const [analysis, setAnalysis] = useState(false);
   const cover = getMediaUrl(song.coverImage);
   const [artwork, setArtwork] = useState({ id: song._id, url: cover, previous: null, direction: 1 });
@@ -103,8 +102,6 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
   const closeDrawer = useRef(null);
   const drawerPanel = useRef(null);
   const drawerTrigger = useRef(null);
-  const idleTimer = useRef(null);
-  const lastActivity = useRef(0);
 
   useLayoutEffect(() => {
     const root = shellRef.current;
@@ -133,7 +130,6 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
     return () => query.removeEventListener("change", change);
   }, [meter]);
 
-  useEffect(() => () => clearTimeout(idleTimer.current), []);
   useEffect(() => {
     let exit;
     function finish() {
@@ -154,20 +150,6 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
     return () => { drawerCloseRef.current = null; exit?.cancel(); };
   }, [drawer, drawerCloseRef]);
 
-  function userActivity(event) {
-    if (reduced || (!cinema && !idle)) return;
-    const now = performance.now();
-    if (event.type === "pointermove" && !idle && now - lastActivity.current < 150) return;
-    lastActivity.current = now;
-    setIdle(false);
-    clearTimeout(idleTimer.current);
-    if (cinema && !drawer && !document.activeElement?.matches(".studio-chrome :focus-visible,.studio-controls :focus-visible")) {
-      idleTimer.current = setTimeout(() => {
-        if (!document.activeElement?.matches(".studio-chrome :focus-visible,.studio-controls :focus-visible")) setIdle(true);
-      }, 3600);
-    }
-  }
-
   function selectMode(next) {
     setMode(next);
     if (next === "pure") meter.deactivate();
@@ -180,7 +162,6 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
       return;
     }
     drawerTrigger.current = event.currentTarget;
-    setIdle(false);
     setDrawer(name);
   }
 
@@ -212,8 +193,6 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
     }
     if (!lyricsOpen) {
       capture();
-      setCinema(false);
-      setIdle(false);
       setLyricsOpen(true);
       return;
     }
@@ -229,35 +208,33 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
     });
   }
 
-  function toggleCinema() {
-    setCinema(value => !value);
-    setIdle(false);
-  }
-
   async function toggleNative() {
     try {
       if (document.fullscreenElement === shellRef.current) await document.exitFullscreen();
       else if (shellRef.current?.requestFullscreen) await shellRef.current.requestFullscreen();
     } catch {
-      setCinema(true);
+      // Keep Listening Studio open if the browser blocks fullscreen.
     }
   }
 
   const audioStatus = mode === "pure" ? "Chế độ tĩnh" : analysis && player.playing
     ? "Đang phân tích âm thanh" : player.playing ? "Hiệu ứng nền · chưa có tín hiệu phân tích" : "Đang tạm dừng";
   const drawerTitle = drawer === "queue" ? "Hàng đợi" : drawer === "history" ? "Lịch sử nghe" : "Hiệu ứng hình ảnh";
-  return <div className="immersive-studio" ref={shellRef} data-cinema={cinema} data-idle={idle} data-playing={player.playing} data-visual={mode} data-lyrics={lyricsOpen}
-    onPointerMove={userActivity} onPointerDown={userActivity} onKeyDown={userActivity} onFocusCapture={userActivity}>
-    <StudioAtmosphere artwork={cover} previous={artwork.previous} />
+  return <div className="immersive-studio" data-sheet={sheet} style={art.colors} ref={shellRef} data-playing={player.playing} data-visual={mode} data-lyrics={lyricsOpen}>
+    <PlayerSurface art={art}/>
     <header className="studio-chrome">
       <button ref={collapseRef} type="button" className="studio-icon" onClick={dismiss} title="Thu nhỏ trình phát" aria-label="Thu nhỏ trình phát">
         <ChevronDown size={23} aria-hidden="true" />
       </button>
+      {sheet ? <>
+        <span className="sheet-label">Đang phát</span>
+        <div className="studio-chrome__actions">
+          <button className="studio-icon" aria-label="Mở Listening Studio" title="Mở Listening Studio" onClick={() => onFull()}><Maximize size={19}/></button>
+          <button className="studio-icon" aria-label="Dừng và đóng trình phát" title="Dừng và đóng trình phát" onClick={player.close}><X size={20}/></button>
+        </div>
+      </> : <>
       <div className="studio-chrome__label"><span>Let’s Hear / Listening Studio</span><strong>Đang nghe</strong></div>
       <div className="studio-chrome__actions">
-        <button type="button" className="studio-cinema" aria-pressed={cinema} onClick={toggleCinema}>
-          {cinema ? <Minimize size={16} /> : <Maximize size={16} />} Cinema
-        </button>
         <button type="button" className="studio-icon" title="Lịch sử nghe" aria-label="Lịch sử nghe" aria-expanded={drawer === "history"} onClick={(event) => openDrawer("history", event)}><History size={19} /></button>
         <button type="button" className="studio-icon" title="Hiệu ứng hình ảnh" aria-label="Hiệu ứng hình ảnh" aria-expanded={drawer === "effects"} onClick={(event) => openDrawer("effects", event)}><SlidersHorizontal size={19} /></button>
         {document.fullscreenEnabled && <button type="button" className="studio-icon studio-native" onClick={() => void toggleNative()} aria-pressed={nativeFullscreen}
@@ -265,16 +242,20 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
           {nativeFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
         </button>}
       </div>
+      </>}
     </header>
 
     <div className="studio-layout">
-      <div className="studio-visual">
+      {sheet ? <div className="sheet-art" data-flip-id="studio-art" data-studio-flip-id="art"
+        style={{"--dir":artwork.direction}}>
+        <AlbumCover key={song._id} coverImage={song.coverImage}/>
+      </div> : <div className="studio-visual">
         <StudioStage song={song} previous={artwork.previous} mode={mode} playing={player.playing} meter={meter}
           onAnalysis={setAnalysis} shellRef={shellRef} direction={artwork.direction} />
         <div className="studio-visual__modes"><ModeButtons mode={mode} select={selectMode} reduced={reduced} /></div>
-      </div>
+      </div>}
       <section className="studio-info" aria-label="Bài hát và điều khiển">
-        <div className="studio-controls" data-flip-id="studio-controls" data-studio-flip-id="controls">
+        <div className="studio-controls">
           <div className="studio-now">
             <div className="studio-now__art">
               {artwork.previous && artwork.previous !== cover && <img key={artwork.previous} src={artwork.previous} alt="" />}
@@ -294,16 +275,24 @@ export default function StudioPlayer({ initialLyrics = false, meter, dismiss, co
             <button type="button" className="studio-icon" aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên" aria-pressed={player.shuffle} onClick={player.toggleShuffle}><Shuffle size={20} /></button>
             <button type="button" className="studio-icon" aria-label="Bài trước" title="Bài trước" disabled={!player.hasPrevious} onClick={() => player.skip(-1)}><SkipBack size={26} fill="currentColor" /></button>
             <button type="button" className="studio-play" aria-label={player.playing ? "Tạm dừng" : "Phát bài hát"} title={player.playing ? "Tạm dừng" : "Phát bài hát"}
-              onClick={() => { if (mode !== "pure" && !matchMedia("(prefers-reduced-motion: reduce)").matches) meter.activate(); player.toggle(); }}>
+              onClick={() => { if (!sheet && mode !== "pure" && !matchMedia("(prefers-reduced-motion: reduce)").matches) meter.activate(); player.toggle(); }}>
               <span aria-hidden="true" className="studio-play-glyph" />
             </button>
             <button type="button" className="studio-icon" aria-label="Bài tiếp theo" title="Bài tiếp theo" disabled={!player.hasNext} onClick={() => player.skip(1)}><SkipForward size={26} fill="currentColor" /></button>
             <button type="button" className="studio-icon" aria-label="Lặp lại bài hát" title="Lặp lại bài hát" aria-pressed={player.repeat} onClick={player.toggleRepeat}><Repeat1 size={20} /></button>
           </div>
+          {sheet && <div className="sheet-volume">
+            <button className="studio-icon" aria-label={player.muted ? "Bật tiếng" : "Tắt tiếng"} onClick={player.toggleMute}>
+              {player.muted || !player.volume ? <VolumeX size={19}/> : <Volume2 size={19}/>}
+            </button>
+            <input type="range" aria-label="Âm lượng" min="0" max="100" value={player.muted ? 0 : Math.round(player.volume*100)}
+              style={{"--level":(player.muted ? 0 : player.volume*100) + "%"}}
+              onChange={event => player.changeVolume(Number(event.target.value)/100)}/>
+          </div>}
           <div className="studio-controls__extra">
-            <MusicVolume />
+            {!sheet && <MusicVolume />}
             <button ref={lyricsButton} type="button" className="studio-icon studio-lyrics-toggle" aria-label="Lời bài hát" title="Lời bài hát"
-              aria-pressed={lyricsOpen} aria-controls={lyricsOpen ? "studio-lyrics" : undefined} disabled={!lyricsOpen && lyrics.kind === "empty"} onClick={toggleLyrics}><Mic2 size={19} /></button>
+              aria-pressed={lyricsOpen} aria-controls={lyricsOpen ? "studio-lyrics" : undefined} disabled={!lyricsOpen && lyrics.kind === "empty"} onClick={sheet ? () => onFull("lyrics") : toggleLyrics}><Mic2 size={19} /></button>
             <button type="button" className="studio-icon" title="Hàng đợi" aria-label="Hàng đợi" aria-expanded={drawer === "queue"} onClick={(event) => openDrawer("queue", event)}><ListMusic size={19} /></button>
             <Link aria-label="Chi tiết bài hát" title="Chi tiết bài hát" className="studio-detail-link" to={`/songs/${encodeURIComponent(song._id)}`} onClick={dismiss}><Info size={20} /></Link>
           </div>

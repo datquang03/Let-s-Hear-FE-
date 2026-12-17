@@ -1,18 +1,18 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatPlaybackTime } from "../../utils/formatPlaybackTime";
 
-function Waveform({ data, progress }) {
+function Waveform({ data }) {
   const gradient = useId();
   return <svg className="studio-timeline__waveform" aria-hidden="true"
     viewBox={`0 0 ${data.width} 100`} preserveAspectRatio="none">
     <defs><linearGradient id={gradient}><stop stopColor="var(--dock-light)" /><stop offset="1" stopColor="var(--studio-gold)" /></linearGradient></defs>
     <path className="studio-timeline__waveform-track" d={data.path} />
     <path className="studio-timeline__waveform-played" d={data.path}
-      style={{ clipPath: `inset(0 ${100 - progress}% 0 0)`, stroke: `url(#${gradient})` }} />
+      style={{ clipPath: "inset(0 calc(100% - var(--studio-progress)) 0 0)", stroke: `url(#${gradient})` }} />
   </svg>;
 }
 
-export default function StudioTimeline({ player }) {
+export default function StudioTimeline({ player, mini = false, covered = false }) {
   const { duration, position, song, seek } = player;
   const [hover, setHover] = useState(null);
   const [draft, setDraft] = useState(null);
@@ -29,7 +29,43 @@ export default function StudioTimeline({ player }) {
   const total = canSeek ? duration : metadataDuration;
   const progress = total ? Math.max(0, Math.min(100, ((draft ?? position) / total) * 100)) : 0;
   const preview = draft !== null && total ? draft / total : hover;
+  const rail = useRef(null);
+  const { playing, getAudioElement } = player;
+  useEffect(() => {
+    const audio = getAudioElement?.();
+    const node = rail.current;
+    if (!audio || !node || !total || covered) return;
+    let frame;
+    function buffer() {
+      const ranges = audio.buffered;
+      let end = 0;
+      for (let i = 0; i < ranges.length; i++) {
+        if (ranges.start(i) <= audio.currentTime && audio.currentTime <= ranges.end(i)) end = ranges.end(i);
+      }
+      node.style.setProperty("--buffered", Math.min(100,end / total * 100) + "%");
+    }
+    function paint() {
+      if (!dragging.current) node.style.setProperty("--studio-progress", Math.min(100,audio.currentTime / total * 100) + "%");
+      if (playing && !document.hidden) frame = requestAnimationFrame(paint);
+    }
+    function sync() {
+      cancelAnimationFrame(frame);
+      buffer();
+      paint();
+    }
+    sync();
+    audio.addEventListener("progress",buffer);
+    audio.addEventListener("seeked",sync);
+    document.addEventListener("visibilitychange",sync);
+    return () => {
+      cancelAnimationFrame(frame);
+      audio.removeEventListener("progress",buffer);
+      audio.removeEventListener("seeked",sync);
+      document.removeEventListener("visibilitychange",sync);
+    };
+  },[playing,getAudioElement,total,covered]);
   const waveform = useMemo(() => {
+    if (mini) return null;
     const peaks = song.peaks;
     if (!Array.isArray(peaks) || !peaks.length || !peaks.every(Number.isFinite)) return null;
     const count = Math.min(peaks.length, compact ? 84 : 192);
@@ -42,10 +78,10 @@ export default function StudioTimeline({ player }) {
       return `M ${x} ${(100 - height) / 2} v ${height}`;
     }).join(" ");
     return { width: count * 4, path };
-  }, [song.peaks, compact]);
-  return <div className="studio-timeline">
-    <div className="studio-timeline__rail" data-dragging={draft !== null} data-waveform={Boolean(waveform)} style={{ "--studio-progress": `${progress}%` }} onPointerLeave={() => setHover(null)}>
-      {waveform && <Waveform data={waveform} progress={progress} />}
+  }, [song.peaks, compact, mini]);
+  return <div className="studio-timeline" data-flip-id={getAudioElement ? "studio-controls" : undefined} data-studio-flip-id={getAudioElement ? "controls" : undefined}>
+    <div ref={rail} className="studio-timeline__rail" data-dragging={draft !== null} data-waveform={Boolean(waveform)} style={{ "--studio-progress": `${progress}%` }} onPointerLeave={() => setHover(null)}>
+      {waveform && <Waveform data={waveform} />}
       {waveform && <i className="studio-timeline__head" aria-hidden="true" />}
       <input type="range" min="0" max={total || 1} step=".1" value={Math.min(draft ?? position, total || 1)}
         aria-label="Vị trí phát" aria-valuetext={formatPlaybackTime(draft ?? position)} disabled={!canSeek}
@@ -76,6 +112,6 @@ export default function StudioTimeline({ player }) {
         {formatPlaybackTime(preview * total)}
       </span>}
     </div>
-    <div className="studio-timeline__times"><span>{formatPlaybackTime(draft ?? position)}</span><span>{total ? formatPlaybackTime(total) : song.duration ?? "—"}</span></div>
+    {!mini && <div className="studio-timeline__times"><span>{formatPlaybackTime(draft ?? position)}</span><span>{total ? formatPlaybackTime(total) : song.duration ?? "—"}</span></div>}
   </div>;
 }

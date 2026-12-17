@@ -41,16 +41,6 @@ function usePalette(url, id) {
   return palette && palette.url === url ? palette.color : fallback[variant];
 }
 
-export function StudioAtmosphere({ artwork, previous }) {
-  return <div className="studio-atmosphere" aria-hidden="true">
-    {previous && previous !== artwork && <img className="studio-atmosphere__past" key={`past:${previous}`} src={previous} alt="" onError={hide} />}
-    {artwork && <img className="studio-atmosphere__art" key={artwork} src={artwork} alt="" onError={hide} />}
-    <div className="studio-atmosphere__mesh" /><div className="studio-atmosphere__grain" />
-  </div>;
-}
-
-function hide(event) { event.currentTarget.hidden = true; }
-
 export default function StudioStage({ song, previous, mode, playing, meter, onAnalysis, shellRef, direction }) {
   const host = useRef(null);
   const halo = useRef(null);

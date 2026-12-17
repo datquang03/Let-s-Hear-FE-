@@ -30,7 +30,7 @@
 .studio-visual .studio-stage { height: 100%; min-height: 0; container-type: size; }
 .studio-visual .studio-stage .studio-stage__art { max-width: 73cqh; }
 .studio-visual .studio-stage[data-mode=fluid] .studio-stage__art { max-width: 63cqh; }
-[data-lyrics=true] :is(.studio-visual__modes,.studio-cinema) { display: none; }
+[data-lyrics=true] .studio-visual__modes { display: none; }
 .studio-lyrics-pane { grid-area: lyrics; min-width: 0; min-height: 0; }
 .studio-lyrics { display: flex; flex-direction: column; background: none; }
 .studio-lyrics__viewport {
@@ -46,7 +46,6 @@
 .studio-lyrics__viewport .studio-lyrics__cues { padding-block: max(24px, 45cqh); }
 .studio-lyrics__plain { padding-block: 10cqh 25cqh; }
 .studio-lyrics__empty { text-align: center; margin-top: 12cqh; }
-.studio-cinema { display: flex; align-items: center; gap: 5px; font-size: .78rem; cursor: pointer; padding: 0 9px; border-radius: 24px; }
 
 .studio-info { grid-area: dock; width: min(100%, 1480px); max-width: none; justify-self: center; flex-shrink: 0; }
 .studio-controls {

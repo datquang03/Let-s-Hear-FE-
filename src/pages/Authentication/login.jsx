@@ -11,7 +11,8 @@ const googleErrors = new Map([
   ["unavailable", "Đăng nhập Google chưa được cấu hình."],
   ["expired", "Phiên đăng nhập Google đã hết hạn. Hãy thử lại."],
   ["cancelled", "Bạn đã hủy đăng nhập Google."],
-  ["email_in_use", "Email này đã có tài khoản. Hãy đăng nhập bằng tên người dùng và mật khẩu."],
+  ["email_in_use", "Email này đã được đăng ký bằng mật khẩu. Hãy đăng nhập bằng mật khẩu hoặc chọn tài khoản Google khác."],
+  ["google_account_mismatch", "Email này đã liên kết với một tài khoản Google khác. Hãy chọn tài khoản Google đã dùng lần đầu."],
   ["blocked", "Tài khoản này hiện không thể đăng nhập."],
   ["failed", "Đăng nhập Google thất bại. Hãy thử lại."],
 ]);
@@ -39,7 +40,7 @@ const Login = () => {
         "Đăng nhập thành công",
         `Chào mừng ${user.username} trở lại với Let's Hear.`,
       );
-      navigate(/^\/profile\/[a-f\d]{24}$/i.test(from) ? from : "/", { replace: true });
+      navigate(/^\/profile\/[a-f\d]{24}$/i.test(from) || /^\/library\?tab=(picks|mine|saved|inbox)$/.test(from) ? from : "/", { replace: true });
     } catch (error) {
       handleApiError(error, "Đăng nhập thất bại. Vui lòng thử lại.");
     } finally {
