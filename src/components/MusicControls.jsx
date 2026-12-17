@@ -30,6 +30,7 @@ export function MusicVolume() {
   const trigger = useRef(null);
   const [open, setOpen] = useState(false);
   const percent = Math.round(volume * 100);
+  const updateVolume = (event) => changeVolume(Number(event.currentTarget.value) / 100);
   return (
     <div
       className="music-volume"
@@ -51,7 +52,7 @@ export function MusicVolume() {
       </button>
       <div className="music-volume__panel" id={panelId} hidden={!open}>
         <input type="range" min="0" max="100" value={silent ? 0 : percent} aria-label="Âm lượng" aria-orientation="vertical"
-          onChange={(event) => changeVolume(Number(event.target.value) / 100)} />
+          onInput={updateVolume} onChange={updateVolume} />
         <button type="button" onClick={toggleMute} aria-label={silent ? "Bật tiếng" : "Tắt tiếng"} title={silent ? "Bật tiếng" : "Tắt tiếng"}>
           <VolumeIcon size={18} aria-hidden="true" />
         </button>

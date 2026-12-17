@@ -42,7 +42,7 @@
   transform: translateX(-50%);
 }
 .music-volume__panel[hidden] { display: none; }
-.music-volume__panel input { width: 24px; height: 98px; writing-mode: vertical-lr; direction: rtl; accent-color: #9bf5dd; cursor: pointer; }
+.music-volume__panel input { width: 32px; height: 112px; writing-mode: vertical-lr; direction: rtl; touch-action: none; accent-color: #9bf5dd; cursor: pointer; }
 .music-seek { width: 100%; min-width: 0; accent-color: #9bf5dd; cursor: pointer; }
 .music-seek:disabled { cursor: default; }
 

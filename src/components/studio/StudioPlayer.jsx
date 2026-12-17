@@ -287,7 +287,8 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
             </button>
             <input type="range" aria-label="Âm lượng" min="0" max="100" value={player.muted ? 0 : Math.round(player.volume*100)}
               style={{"--level":(player.muted ? 0 : player.volume*100) + "%"}}
-              onChange={event => player.changeVolume(Number(event.target.value)/100)}/>
+              onInput={event => player.changeVolume(Number(event.currentTarget.value)/100)}
+              onChange={event => player.changeVolume(Number(event.currentTarget.value)/100)}/>
           </div>}
           <div className="studio-controls__extra">
             {!sheet && <MusicVolume />}
