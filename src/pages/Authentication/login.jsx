@@ -34,7 +34,7 @@ const Login = () => {
       const user = await login({
         username: formData.get("username").trim(),
         password: formData.get("password"),
-        remember: formData.has("remember"),
+        ...(formData.has("remember") ? { remember: true } : {}),
       });
       notifySuccess(
         "Đăng nhập thành công",

@@ -476,7 +476,14 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function changeVolume(level) {
-    targetVolume.current = Math.max(0, Math.min(1, level));
+    const nextVolume = Math.max(0, Math.min(1, Number(level)));
+    if (!Number.isFinite(nextVolume)) return;
+
+    // A fade timer otherwise keeps writing its old volume over the user's slider input.
+    clearInterval(fadeTimer.current);
+    fadeTimer.current = null;
+    fadeIn.current = false;
+    targetVolume.current = nextVolume;
     const mix = crossfadeMix.current;
     if (mix && crossfadeTimer.current) {
       mix.player.volume = targetVolume.current * mix.outgoing;
@@ -485,7 +492,7 @@ export default function MusicPlayerProvider({ children }) {
       if (audio.current) audio.current.volume = targetVolume.current;
       if (secondaryAudio.current && secondaryAudio.current !== audio.current) secondaryAudio.current.volume = targetVolume.current;
     }
-    setVolume(level);
+    setVolume(nextVolume);
     setMuted(false);
   }
 
