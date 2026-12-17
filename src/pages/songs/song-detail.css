@@ -20,11 +20,6 @@
   background: var(--detail-bg); color: var(--ink); overflow-wrap: anywhere;
   transition: --art-main .9s, --art-side .9s, --art-accent .85s;
 }
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme=dark]):not(.dark) .song-detail-page {
-    --paper: #f6f3ed; --surface: #fffdf9; --ink: #201c24; --contrast: #100d16;
-  }
-}
 [data-theme=light] .song-detail-page { --paper: #f6f3ed; --surface: #fffdf9; --ink: #201c24; --contrast: #100d16; }
 .song-detail-page :focus-visible { outline: 2px solid var(--detail-gold); outline-offset: 2px; }
 .song-detail-page :is(button,summary,a) { cursor: pointer; }
@@ -338,24 +333,40 @@ button.song-detail__queue-index { cursor: pointer; }
 @media (max-width:760px) {
   .song-detail-page { --nav:calc(64px + env(safe-area-inset-top)); --gutter:max(14px,4.5vw); }
   .inside-hero { padding-top:calc(var(--nav) + 3px); padding-bottom:42px; }
-  .inside-hero-grid { grid-template-columns:minmax(0,1fr); min-height:0; padding:8px 0 0; gap:12px; }
-  .inside-stage,.inside-art-loading { justify-self:center; width:min(85%,40svh,370px); }
+  .inside-hero-grid { grid-template-columns:76px minmax(0,1fr); min-height:0; padding:8px 0 0; gap:10px 14px; align-items:start; }
+  .inside-stage,.inside-art-loading { grid-column:1; grid-row:1 / 4; justify-self:start; align-self:start; width:76px; margin-top:4px; }
+  .song-detail__artwork { width:100%; border-radius:12px; box-shadow:0 8px 22px #0008; transform:none; }
+  .song-detail__vinyl-scene { display:none; }
+  .inside-identity { display:contents; }
+  .inside-label,.inside-identity h1,.inside-identity .song-detail__artist { grid-column:2; min-width:0; text-align:left; }
+  .inside-label { grid-row:1; }
+  .inside-identity h1 { grid-row:2; }
+  .inside-identity .song-detail__artist { grid-row:3; }
+  .inside-label { justify-content:flex-start; font-size:.68rem; letter-spacing:.11em; }
+  .inside-identity h1,.inside-identity h1[data-long=true] { font-size:clamp(1.38rem,6.4vw,1.88rem); margin:4px 0 5px; line-height:1.08; letter-spacing:-.045em; text-wrap:pretty; overflow-wrap:anywhere; }
+  .inside-identity .song-detail__artist { margin:3px 0 0; font-size:.88rem; }
+  .inside-facts { grid-column:1/-1; grid-row:4; justify-content:flex-start; font-size:.75rem; gap:5px 9px; margin-top:8px; }
+  .inside-controls { grid-column:1/-1; grid-row:5; width:100%; max-width:none; }
   .inside-background img { object-position:50% 22%; }
   .inside-background::after { background:linear-gradient(#0b091461,#0908184f 27%,#090710cc 51%,#100a17e6); }
-  .inside-identity { text-align:center; }
-  .inside-label,.inside-facts,.song-detail__control-deck { justify-content:center; }
-  .inside-identity h1,.inside-identity h1[data-long=true] { font-size:clamp(1.85rem,8vw,3.1rem); margin:10px 0 12px; line-height:1.12; }
-  .inside-identity .song-detail__artist { margin:auto; font-size:1rem; }
-  .inside-facts { font-size:.77rem; gap:4px 8px; margin-top:6px; }
+  .inside-label { justify-content:flex-start; }
+  .inside-facts { justify-content:flex-start; }
   .inside-facts > * + *::before { margin-right:6px; }
   .inside-controls { margin-top:10px; }
-  .song-detail__control-deck { flex-direction:column; gap:1px; margin-top:6px; }
-  .inside-controls .song-detail__transport-play { width:56px; height:56px; }
+  .song-detail__control-deck { flex-direction:column; gap:8px; margin-top:10px; }
+  .song-detail__transport { width:100%; justify-content:space-between; gap:clamp(4px,3vw,18px); }
+  .inside-controls .song-detail__transport-play { width:60px; height:60px; }
+  .song-detail__action-row { width:100%; justify-content:space-around; }
   .inside-breadcrumb { font-size:.76rem; }
   .inside-breadcrumb span { font-size:.61rem; letter-spacing:.1em; }
   .inside-nav a { font-size:clamp(.68rem,2.9vw,.84rem); padding-inline:3px; min-height:51px; line-height:1.12; }
   .inside-card { border-radius:16px; }
   .inside-lines { max-height:360px; }
+}
+@media(max-width:480px) {
+ .inside-controls { grid-column:1/-1; width:100%; max-width:none; }
+ .inside-controls .studio-timeline__waveform { height:50px; }
+ .inside-controls .studio-timeline__rail { width:100%; }
 }
 @media (orientation:landscape) and (max-height:500px) and (min-width:590px) {
   .inside-hero-grid { grid-template-columns:32fr 68fr; }

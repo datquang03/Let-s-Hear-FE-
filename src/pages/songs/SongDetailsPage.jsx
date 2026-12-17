@@ -166,7 +166,14 @@ function Controls({ song, active, playing }) {
     if (active) player.toggle();
     else player.playSong(song);
   }
-  const timeline = { song, position: active ? player.position : 0, duration: active ? player.duration : 0, seek: player.seek };
+  const timeline = {
+    song,
+    playing: active && playing,
+    getAudioElement: player.getAudioElement,
+    position: active ? player.position : 0,
+    duration: active ? player.duration : 0,
+    seek: player.seek,
+  };
   return <div className="inside-controls">
     {audio && <StudioTimeline player={timeline} />}
     <div className="song-detail__control-deck">
@@ -181,6 +188,11 @@ function Controls({ song, active, playing }) {
       </div>}
       <div className="song-detail__action-row">
         <FavoriteSongButton key={song._id} song={song} />
+        {audio && <button type="button" className="song-detail__icon-button" onClick={() => {
+          const added = player.addToQueue(song);
+          if (added) toast.success("Đã thêm bài hát vào hàng đợi");
+          else toast.message("Bài hát đã có trong hàng đợi");
+        }} aria-label="Thêm vào hàng đợi" title="Thêm vào hàng đợi"><ListPlus size={19} /></button>}
         {audio && <MusicVolume />}
         {hasLyrics && <a className="song-detail__icon-button" href="#song-lyrics" aria-label="Đến lời bài hát" title="Lời bài hát"><AlignLeft size={19} /></a>}
         {hasQueue && <a className="song-detail__icon-button" href="#song-studio-queue" aria-label="Đến hàng đợi" title="Hàng đợi"><ListMusic size={19} /></a>}

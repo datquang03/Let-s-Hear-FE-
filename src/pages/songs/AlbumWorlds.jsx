@@ -19,12 +19,12 @@ const searchable = value => String(value ?? "").toLocaleLowerCase("vi").normaliz
 const defaultPalette = { accent: "#f1cd82", shade: ".54" };
 
 const moods = [
-  { id: "in-love", title: "In Love", description: "Những giai điệu ngọt ngào.", genres: ["romance", "romantic", "love", "bolero"] },
-  { id: "late-night", title: "Late Night", description: "Khoảng lặng về đêm.", genres: ["jazz", "blues", "lofi", "lo-fi", "ambient", "soul"] },
-  { id: "chill", title: "Chill & Relax", description: "Thả mình theo giai điệu.", genres: ["chill", "lofi", "lo-fi", "acoustic", "ambient", "classical", "jazz"] },
-  { id: "energy", title: "Energy Boost", description: "Đánh thức năng lượng.", genres: ["electronic", "rock", "phonk", "dance", "edm", "hiphop", "hip-hop", "rap", "trap"] },
-  { id: "nostalgia", title: "Nostalgia", description: "Trở về miền ký ức.", genres: ["nostalgia", "nostalgic", "oldies", "bolero"] },
-  { id: "retro", title: "Retro Vibes", description: "Thanh âm vượt thời gian.", genres: ["retro", "disco", "funk", "synthwave", "synth-pop", "city pop", "rock and roll"] },
+  { id: "in-love", title: "In Love", art: "/exhibition/search-romance.jpg", description: "Những giai điệu ngọt ngào.", genres: ["romance", "romantic", "love", "bolero"] },
+  { id: "late-night", title: "Late Night", art: "/exhibition/life-midnight.webp", description: "Khoảng lặng về đêm.", genres: ["jazz", "blues", "lofi", "lo-fi", "ambient", "soul"] },
+  { id: "chill", title: "Chill & Relax", art: "/exhibition/studio-chill.webp", description: "Thả mình theo giai điệu.", genres: ["chill", "lofi", "lo-fi", "acoustic", "ambient", "classical", "jazz"] },
+  { id: "energy", title: "Energy Boost", art: "/exhibition/studio-electronic.webp", description: "Đánh thức năng lượng.", genres: ["electronic", "rock", "phonk", "dance", "edm", "hiphop", "hip-hop", "rap", "trap"] },
+  { id: "nostalgia", title: "Nostalgia", art: "/exhibition/life-golden.webp", description: "Trở về miền ký ức.", genres: ["nostalgia", "nostalgic", "oldies", "bolero"] },
+  { id: "retro", title: "Retro Vibes", art: "/exhibition/genres.jpg", description: "Thanh âm vượt thời gian.", genres: ["retro", "disco", "funk", "synthwave", "synth-pop", "city pop", "rock and roll"] },
 ];
 
 function trackAlbumId(track) {
@@ -163,6 +163,7 @@ function matchesMood(album, entry, mood) {
 
 function AlbumWorldHero({ albums, index, search, onSearch, catalogStatus, catalogMessage, retryCatalog }) {
   const root = useRef(null);
+  const strip = useRef(null);
   const pointer = useRef(null);
   const swipedAt = useRef(-Infinity);
   const [position, setPosition] = useState(0);
@@ -196,6 +197,10 @@ function AlbumWorldHero({ albums, index, search, onSearch, catalogStatus, catalo
       }
     };
   }, [albums, currentIndex]);
+
+  useEffect(() => {
+    strip.current?.querySelector(`[data-album-index="${currentIndex}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [currentIndex]);
 
   useGSAP(() => {
     if (!album) return undefined;
@@ -291,7 +296,7 @@ function AlbumWorldHero({ albums, index, search, onSearch, catalogStatus, catalo
             <button type="button" onClick={() => step(1)} disabled={albums.length < 2} aria-label="Album tiếp theo"><ArrowRight size={18} aria-hidden="true" /></button>
           </div>
         </div>
-        <div className="album-world__flow" tabIndex={0} role="group" aria-label="Cover flow album. Dùng phím mũi tên để chuyển album."
+        <div className="album-world__flow" tabIndex={0} role="group" aria-label="Ảnh bìa album đang chọn"
           onKeyDown={event => {
             if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
             event.preventDefault();
@@ -302,31 +307,8 @@ function AlbumWorldHero({ albums, index, search, onSearch, catalogStatus, catalo
           }}
           onPointerUp={handlePointerUp} onPointerCancel={() => { pointer.current = null; }} onClickCapture={onClickCapture}
           onDragStart={event => event.preventDefault()}>
-          {albums.map((item, itemIndex) => {
-            const direct = itemIndex - currentIndex;
-            const offset = direct > albums.length / 2 ? direct - albums.length
-              : direct < -albums.length / 2 ? direct + albums.length : direct;
-            if (Math.abs(offset) > 2) return null;
-            const distance = Math.abs(offset);
-            const style = {
-              "--cover-x": `${offset * 18}vw`,
-              "--cover-z": `${distance * -72}px`,
-              "--cover-turn": `${offset * -15}deg`,
-              "--cover-scale": String(Math.max(.68, 1 - distance * .13)),
-              "--cover-light": String(Math.max(.58, 1 - distance * .17)),
-              "--cover-layer": String(5 - distance),
-            };
-            const coverClass = `album-world__cover${offset === 0 ? " is-active" : ""}`;
-            return offset === 0
-              ? <Link key={item._id} className={coverClass} to={albumPath(item._id)} style={style} aria-label={`Khám phá album ${item.name}`}>
-                <AlbumCover coverImage={item.coverImage} />
-              </Link>
-              : <button key={item._id} type="button" className={coverClass} style={style} onClick={() => setPosition(itemIndex)}
-                aria-label={`Chọn album ${item.name}`}>
-                <AlbumCover coverImage={item.coverImage} />
-              </button>;
-          })}
-          {!album.coverImage && <div className="album-world__cover-placeholder"><Disc3 size={66} aria-hidden="true" /></div>}
+          {album?.coverImage ? <AlbumCover coverImage={album.coverImage} /> : <Disc3 size={66} aria-hidden="true" />}
+          <div className="album-world__vinyl" aria-hidden="true"><Disc3 /></div>
         </div>
       </div> : catalogStatus === "loading" ? <p className="album-world__loading" role="status">Đang mở những thế giới album…</p>
         : catalogStatus === "error" || catalogStatus === "missing" ? <div className="album-world__empty">
@@ -338,6 +320,12 @@ function AlbumWorldHero({ albums, index, search, onSearch, catalogStatus, catalo
           <Link className="album-world__explore" to="/songs">Khám phá bài hát <ArrowUpRight size={17} aria-hidden="true" /></Link>
         </div>}
     </div>
+    {albums.length > 0 && <nav className="album-world__filmstrip" aria-label="Duyệt albums" ref={strip}>
+      {albums.map((item, i) => <button type="button" data-album-index={i} data-active={i === currentIndex} key={item._id}
+        onClick={() => setPosition(i)} aria-current={i === currentIndex ? "true" : undefined}>
+        <AlbumCover coverImage={item.coverImage} /><span><small>{String(i + 1).padStart(2,"0")}</small>{item.name}</span>
+      </button>)}
+    </nav>}
   </section>;
 }
 
@@ -369,7 +357,11 @@ function MoodDiscovery({ albums, index, trackStatus, trackMessage, retryTracks }
   const root = useRef(null);
   const [selected, setSelected] = useState(null);
   const [showAll, setShowAll] = useState(false);
-  const selectedMood = moods.find(mood => mood.id === selected);
+  const availableMoods = useMemo(() => moods.map(mood => ({
+    ...mood,
+    albums: albums.filter(album => matchesMood(album, index.get(album._id), mood)),
+  })).filter(mood => mood.albums.length > 0), [albums, index]);
+  const selectedMood = availableMoods.find(mood => mood.id === selected);
   const matched = useMemo(() => selectedMood ? albums.filter(album => matchesMood(album, index.get(album._id), selectedMood)) : [],
     [albums, index, selectedMood]);
   const artworkFor = mood => {
@@ -397,8 +389,8 @@ function MoodDiscovery({ albums, index, trackStatus, trackMessage, retryTracks }
         {showAll ? "Thu gọn thư viện" : "Xem toàn bộ album"} <ArrowUpRight size={16} aria-hidden="true" />
       </button>
     </header>
-    <ul className="album-world__moods">{moods.map(mood => {
-      const matching = albums.filter(album => matchesMood(album, index.get(album._id), mood));
+    {trackStatus === "ready" && availableMoods.length > 0 && <ul className="album-world__moods">{availableMoods.map(mood => {
+      const matching = mood.albums;
       const artwork = trackStatus === "ready" ? artworkFor(mood) : null;
       return <li key={mood.id}>
         <button type="button" className="album-world__mood" data-mood={mood.id} data-selected={selected === mood.id}
@@ -413,7 +405,8 @@ function MoodDiscovery({ albums, index, trackStatus, trackMessage, retryTracks }
           <ArrowUpRight size={19} aria-hidden="true" />
         </button>
       </li>;
-    })}</ul>
+    })}</ul>}
+    {trackStatus === "ready" && !availableMoods.length && <p className="album-world__status">Chưa có bài hát phù hợp để phân loại theo tâm trạng.</p>}
 
     {(trackStatus === "error" || trackStatus === "missing") && <div className="album-world__status">
       <p role="alert">{trackMessage}</p><button type="button" onClick={retryTracks}>Thử lại</button>

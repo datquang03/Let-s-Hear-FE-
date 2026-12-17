@@ -4,6 +4,7 @@ import { ArrowUpRight, Check, Circle, CircleCheck, Eye, EyeOff, LoaderCircle, Lo
 import useAuth from "../../contexts/useAuth";
 import { getErrorMessage } from "../../utils/errorHandler";
 import AccountLayout from "./AccountLayout";
+import { useMusicPlayer } from "../../contexts/musicPlayerContext";
 import "./settings-page.css";
 
 const unsupported = /[^A-Za-z0-9@$!%*?&]/;
@@ -145,7 +146,18 @@ function ChangePassword({ user }) {
 
 export default function SettingsPage() {
   const { currentUser } = useAuth();
+  const { playbackSettings, updatePlaybackSettings } = useMusicPlayer();
   return <AccountLayout active="security">
+    <section className="space-view" aria-labelledby="playback-title">
+      <h2 id="playback-title">Phát nhạc</h2>
+      <label><input type="checkbox" checked={playbackSettings.enabled} onChange={e => updatePlaybackSettings({ enabled:e.target.checked })} /> Bật Crossfade</label>
+      <label className="playback-slider">Crossfade: {playbackSettings.seconds} giây
+        <input type="range" min="0" max="12" step="1" value={playbackSettings.seconds} onChange={e => updatePlaybackSettings({ seconds:Number(e.target.value) })} />
+      </label>
+      <label><input type="checkbox" checked={playbackSettings.gapless} onChange={e => updatePlaybackSettings({ gapless:e.target.checked })} /> Gapless Playback</label>
+      <label><input type="checkbox" checked={playbackSettings.motion} onChange={e => updatePlaybackSettings({ motion:e.target.checked })} /> Hiệu ứng chuyển bài</label>
+      <button className="space-primary" type="button" onClick={() => updatePlaybackSettings({ enabled:true, seconds:5, gapless:true, motion:true })}>Khôi phục mặc định</button>
+    </section>
     <ChangePassword key={currentUser._id} user={currentUser} />
   </AccountLayout>;
 }

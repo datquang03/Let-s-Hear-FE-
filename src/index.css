@@ -6,10 +6,10 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
-  color-scheme: light;
+  color-scheme: dark;
   font-family: Inter, "Segoe UI", sans-serif;
   font-weight: 400;
-  background: #f3f2ee;
+  background: #0b0a10;
 }
 
 * {

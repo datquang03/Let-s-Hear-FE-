@@ -34,13 +34,13 @@ export default function MusicPlayerProvider({ children }) {
   const shareListening = useSelector(state => state.auth.currentUser?.shareListening === true);
   const audio = useRef(null);
   const secondaryAudio = useRef(null);
+  const activeSlot = useRef(0);
   const fadeTimer = useRef(null);
   const fadeIn = useRef(false);
   const targetVolume = useRef(.65);
   const crossfadeTimer = useRef(null);
   const crossfade = useRef({ enabled: true, seconds: 5, gapless: true, motion: true });
   const [playbackSettings, setPlaybackSettings] = useState(crossfade.current);
-  const [accountSettingsKey, setAccountSettingsKey] = useState(accountId);
   const applyPlaybackSettings = useCallback((next) => {
     const value = { ...crossfade.current, ...next, seconds: Math.max(0, Math.min(12, Number(next.seconds ?? crossfade.current.seconds))) };
     crossfade.current = value;
@@ -48,12 +48,11 @@ export default function MusicPlayerProvider({ children }) {
     try { localStorage.setItem(`letshear:playback:${accountId ?? "anonymous"}`, JSON.stringify(value)); } catch { /* storage may be unavailable */ }
   }, [accountId]);
   useEffect(() => {
-    setAccountSettingsKey(accountId);
     try {
       const saved = JSON.parse(localStorage.getItem(`letshear:playback:${accountId ?? "anonymous"}`) || "null");
       const value = { enabled: true, seconds: 5, gapless: true, motion: true, ...saved };
       crossfade.current = value;
-      setPlaybackSettings(value);
+      queueMicrotask(() => setPlaybackSettings(value));
     } catch { /* use defaults */ }
   }, [accountId]);
   const cancelFade = useCallback(() => {
@@ -63,7 +62,7 @@ export default function MusicPlayerProvider({ children }) {
     if (audio.current) audio.current.volume = targetVolume.current;
   }, []);
   const studioRef = useRef(null);
-  const cancelCrossfade = useCallback(() => { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; secondaryAudio.current?.pause(); }, []);
+  const cancelCrossfade = useCallback(() => { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; if (secondaryAudio.current !== audio.current) secondaryAudio.current?.pause(); }, []);
   const getAudioElement = useCallback(() => audio.current, []);
   useEffect(() => registerAudioSource("music", () => { audio.current?.pause(); secondaryAudio.current?.pause(); }), []);
   const queueRequest = useRef(null);
@@ -313,10 +312,11 @@ export default function MusicPlayerProvider({ children }) {
     cancelCrossfade();
     const next = secondaryAudio.current;
     const source = getMediaUrl(track.audioFile);
-    const durationMs = player.src && !player.paused ? 800 : 0;
+    const durationMs = player.src && !player.paused && crossfade.current.enabled && crossfade.current.seconds > 0 ? Math.min(800, crossfade.current.seconds * 1000) : 0;
     const finish = () => {
       player.pause(); player.removeAttribute("src"); player.load();
       audio.current = next; secondaryAudio.current = player;
+      activeSlot.current = activeSlot.current === 0 ? 1 : 0;
       beginListen(track); setSong(track); setPosition(0); setDuration(0); setPlaying(true); onSwitch?.();
     };
     if (!source) return;
@@ -445,6 +445,12 @@ export default function MusicPlayerProvider({ children }) {
     return true;
   }
 
+  function addToQueue(track) {
+    if (!track?.audioFile || queue.some(item => item._id === track._id)) return false;
+    setQueue(current => [...current, track]);
+    return true;
+  }
+
   function skip(direction) {
     const track = index >= 0 ? queue[index + direction] : null;
     if (!track) return;
@@ -454,11 +460,14 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function seek(seconds) {
-    if (!duration) return;
+    const player = audio.current;
+    const length = Number.isFinite(player?.duration) ? player.duration : duration;
+    if (!length || !player || !Number.isFinite(seconds)) return;
     cancelFade();
     pauseTracking();
-    audio.current.currentTime = Math.max(0, Math.min(seconds, duration));
-    setPosition(audio.current.currentTime);
+    player.currentTime = Math.max(0, Math.min(seconds, length));
+    setPosition(player.currentTime);
+    if (listen.current && !player.paused) listen.current.sample = { at: performance.now(), position: player.currentTime };
   }
 
   function changeVolume(level) {
@@ -472,7 +481,7 @@ export default function MusicPlayerProvider({ children }) {
     <MusicPlayerContext.Provider value={{
       song, queue, playing, repeat, shuffle, volume, muted, position, duration, error, hasPrevious, hasNext, listenStats,
       playbackSettings, updatePlaybackSettings: applyPlaybackSettings,
-      getAudioElement, studioRef, playSong, playCollection, playFromQueue, toggle, skip, seek, changeVolume, close,
+      getAudioElement, studioRef, playSong, playCollection, playFromQueue, addToQueue, toggle, skip, seek, changeVolume, close,
       favoriteChanges, isFavorite, updateFavorite,
       toggleRepeat: () => { cancelFade(); setRepeat((current) => !current); },
       toggleShuffle,
@@ -483,7 +492,7 @@ export default function MusicPlayerProvider({ children }) {
     }}>
       {children}
       <audio
-        ref={audio}
+        ref={node => { if (activeSlot.current === 0) audio.current = node; else secondaryAudio.current = node; }}
         muted={muted}
         preload="metadata"
         onPlay={(event) => {
@@ -539,7 +548,7 @@ export default function MusicPlayerProvider({ children }) {
           setError("Không thể tải tệp âm thanh.");
         }}
       />
-      <audio ref={secondaryAudio} preload="auto" aria-hidden="true" />
+      <audio ref={node => { if (activeSlot.current === 1) audio.current = node; else secondaryAudio.current = node; }} preload="auto" aria-hidden="true" />
     </MusicPlayerContext.Provider>
   );
 }
