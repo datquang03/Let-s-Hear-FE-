@@ -1,7 +1,10 @@
-﻿import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck, Trash2 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { io } from "socket.io-client";
+import { apiBaseUrl } from "../config/apiBaseUrl";
+import useAuth from "../contexts/useAuth";
 import { notificationApi } from "../services/songApi";
 import { getErrorMessage } from "../utils/errorHandler";
 import useSongRequest from "../pages/songs/useSongRequest";
@@ -55,9 +58,15 @@ export default function NotificationBell() {
   const [count, setCount] = useState(0);
   const [revision, setRevision] = useState(0);
   const [open, setOpen] = useState(false);
+  const [countIncreased, setCountIncreased] = useState(false);
   const root = useRef(null);
+  const countRef = useRef(0);
+  const hasInitialCount = useRef(false);
+  const pulseTimer = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const accountId = currentUser?._id ?? currentUser?.id;
   const refresh = useCallback(() => setRevision(n => n+1), []);
   useEffect(() => {
     if (location.pathname === "/library" && new URLSearchParams(location.search).get("tab") === "inbox") {
@@ -66,16 +75,68 @@ export default function NotificationBell() {
     }
   }, [location, navigate]);
   useEffect(() => {
-    const timer = setInterval(refresh,30000);
-    return () => clearInterval(timer);
-  }, [refresh]);
+    if (!accountId) return undefined;
+    const origin = import.meta.env.VITE_SOCKET_URL?.trim() || (import.meta.env.PROD
+      ? "https://letshearbe.vercel.app"
+      : new URL(apiBaseUrl, window.location.href).origin);
+    const controller = new AbortController();
+    const socket = io(origin, {
+      path: "/socket.io/",
+      transports: ["websocket"],
+      auth: async done => {
+        try {
+          const { ticket } = await notificationApi.socketTicket();
+          if (!controller.signal.aborted) done({ ticket });
+        } catch {
+          if (!controller.signal.aborted) done({});
+        }
+      },
+      withCredentials: true,
+      autoConnect: false,
+      reconnection: true,
+    });
+    const syncNotifications = () => refresh();
+    socket.on("connect", syncNotifications);
+    socket.on("notifications:changed", syncNotifications);
+    socket.connect();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (!socket.connected) {
+        refresh();
+        if (!socket.active) socket.connect();
+      }
+    }, 30000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible" && !socket.connected) refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      socket.off("connect", syncNotifications);
+      socket.off("notifications:changed", syncNotifications);
+      controller.abort();
+      socket.disconnect();
+    };
+  }, [accountId, refresh]);
   useEffect(() => {
+    if (!accountId) return undefined;
     const controller = new AbortController();
     notificationApi.count(controller.signal).then(({data}) => {
-      if (!controller.signal.aborted) setCount(data.count);
+      if (controller.signal.aborted) return;
+      const nextCount = Math.max(0, Number(data?.count) || 0);
+      if (hasInitialCount.current && nextCount > countRef.current) {
+        setCountIncreased(true);
+        window.clearTimeout(pulseTimer.current);
+        pulseTimer.current = window.setTimeout(() => setCountIncreased(false), 650);
+      }
+      hasInitialCount.current = true;
+      countRef.current = nextCount;
+      setCount(nextCount);
     }).catch(() => { /* Keep the last known count while offline. */ });
     return () => controller.abort();
-  }, [revision]);
+  }, [accountId, revision]);
+  useEffect(() => () => window.clearTimeout(pulseTimer.current), []);
   useEffect(() => {
     if (!open) return;
     const node = root.current;
@@ -95,7 +156,7 @@ export default function NotificationBell() {
       document.removeEventListener("keydown",escape);
     };
   }, [open]);
-  return <details className="site-bell" ref={root} onToggle={e => {
+  return <details className="site-bell" data-count-increased={countIncreased} ref={root} onToggle={e => {
     setOpen(e.currentTarget.open);
     if (e.currentTarget.open) refresh();
   }}>

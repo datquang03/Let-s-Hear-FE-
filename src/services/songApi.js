@@ -144,6 +144,7 @@ export const playlistApi = {
 export const notificationApi = {
   list: (params, signal) => get("/notifications", params, signal),
   count: signal => get("/notifications/unread-count", {}, signal),
+  socketTicket: async () => (await api.post("/notifications/socket-ticket", undefined, { timeout: 8000 })).data,
   read: id => send("patch", "/notifications/" + encodeURIComponent(id) + "/read"),
   readAll: () => send("patch", "/notifications/read-all"),
   remove: id => send("delete", "/notifications/" + encodeURIComponent(id)),

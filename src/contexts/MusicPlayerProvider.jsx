@@ -40,6 +40,10 @@ export default function MusicPlayerProvider({ children }) {
   const targetVolume = useRef(.65);
   const crossfadeTimer = useRef(null);
   const crossfadeMix = useRef(null);
+  const preloadedNext = useRef(null);
+  const transitionPending = useRef(false);
+  const finishTransition = useRef(null);
+  const transitionVersion = useRef(0);
   const crossfade = useRef({ enabled: true, seconds: 5, gapless: true, motion: true });
   const [playbackSettings, setPlaybackSettings] = useState(crossfade.current);
   const applyPlaybackSettings = useCallback((next) => {
@@ -63,7 +67,19 @@ export default function MusicPlayerProvider({ children }) {
     if (audio.current) audio.current.volume = targetVolume.current;
   }, []);
   const studioRef = useRef(null);
-  const cancelCrossfade = useCallback(() => { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; crossfadeMix.current = null; if (secondaryAudio.current !== audio.current) secondaryAudio.current?.pause(); }, []);
+  const cancelCrossfade = useCallback(() => {
+    clearInterval(crossfadeTimer.current);
+    crossfadeTimer.current = null;
+    if (crossfadeMix.current) {
+      crossfadeMix.current.player.volume = targetVolume.current;
+      crossfadeMix.current.next.volume = targetVolume.current;
+    }
+    crossfadeMix.current = null;
+    transitionPending.current = false;
+    finishTransition.current = null;
+    transitionVersion.current += 1;
+    if (secondaryAudio.current !== audio.current) secondaryAudio.current?.pause();
+  }, []);
   const getAudioElement = useCallback(() => audio.current, []);
   useEffect(() => registerAudioSource("music", () => { audio.current?.pause(); secondaryAudio.current?.pause(); }), []);
   const queueRequest = useRef(null);
@@ -308,26 +324,54 @@ export default function MusicPlayerProvider({ children }) {
     }, 16);
   }
 
-  function start(track, onSwitch) {
+  function start(track, onSwitch, requestedFadeMs) {
     const player = audio.current;
     cancelCrossfade();
+    const transition = ++transitionVersion.current;
     const next = secondaryAudio.current;
     const source = getMediaUrl(track.audioFile);
-    const durationMs = player.src && !player.paused && crossfade.current.enabled && crossfade.current.seconds > 0 ? Math.min(800, crossfade.current.seconds * 1000) : 0;
+    const wasPreloaded = preloadedNext.current?.id === track._id && preloadedNext.current?.source === source && next.src === source;
+    const durationMs = requestedFadeMs ?? (player.src && !player.paused && crossfade.current.enabled && crossfade.current.seconds > 0
+      ? Math.min(800, crossfade.current.seconds * 1000) : 0);
+    if (!source) return false;
+    if (!wasPreloaded) {
+      next.pause();
+      next.removeAttribute("src");
+      next.src = source;
+      next.load();
+      preloadedNext.current = { id: track._id, source };
+    }
+    next.currentTime = 0;
+    next.volume = durationMs ? 0 : targetVolume.current;
+    let finished = false;
     const finish = () => {
+      if (finished || transitionVersion.current !== transition) return;
+      finished = true;
+      clearInterval(crossfadeTimer.current);
+      crossfadeTimer.current = null;
+      crossfadeMix.current = null;
+      transitionPending.current = false;
+      finishTransition.current = null;
       player.pause(); player.removeAttribute("src"); player.load();
       audio.current = next; secondaryAudio.current = player;
-      crossfadeMix.current = null;
       activeSlot.current = activeSlot.current === 0 ? 1 : 0;
-      beginListen(track); setSong(track); setPosition(0); setDuration(0); setPlaying(true); onSwitch?.();
+      preloadedNext.current = null;
+      beginListen(track); setSong(track); setPosition(next.currentTime || 0);
+      setDuration(Number.isFinite(next.duration) ? next.duration : 0); setPlaying(true); onSwitch?.();
     };
-    if (!source) return;
-    next.pause(); next.currentTime = 0; next.src = source; next.volume = durationMs ? 0 : targetVolume.current;
+    transitionPending.current = true;
+    finishTransition.current = durationMs > 0 ? finish : null;
     void next.play().then(() => {
+      if (transitionVersion.current !== transition) return;
       if (!durationMs) return finish();
-      const started = performance.now();
+      const startAt = player.currentTime;
+      const fadeSeconds = durationMs / 1000;
+      crossfadeMix.current = { player, next, outgoing: 1, incoming: 0 };
+      if (player.ended) { next.volume = targetVolume.current; finish(); return; }
       crossfadeTimer.current = setInterval(() => {
-        const t = Math.min(1, (performance.now() - started) / durationMs);
+        if (player.ended) return finish();
+        if (player.paused) return;
+        const t = Math.min(1, Math.max(0, (player.currentTime - startAt) / fadeSeconds));
         const outgoing = Math.cos(t * Math.PI / 2);
         const incoming = Math.sin(t * Math.PI / 2);
         crossfadeMix.current = { player, next, outgoing, incoming };
@@ -335,7 +379,20 @@ export default function MusicPlayerProvider({ children }) {
         next.volume = targetVolume.current * incoming;
         if (t >= 1) { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; next.volume = targetVolume.current; finish(); }
       }, 16);
-    }).catch(() => { next.pause(); next.removeAttribute("src"); loadTrack(track); onSwitch?.(); });
+    }).catch((reason) => {
+      if (transitionVersion.current !== transition) return;
+      transitionPending.current = false;
+      finishTransition.current = null;
+      crossfadeMix.current = null;
+      next.pause();
+      next.volume = targetVolume.current;
+      if (reason?.name === "AbortError") { next.currentTime = 0; return; }
+      next.removeAttribute("src"); preloadedNext.current = null;
+      if (requestedFadeMs !== undefined && player.paused && !player.ended) return;
+      if (!player.paused && !player.ended) return;
+      loadTrack(track); onSwitch?.();
+    });
+    return true;
   }
 
   function loadTrack(track) {
@@ -402,7 +459,9 @@ export default function MusicPlayerProvider({ children }) {
     cancelFade();
     if (audio.current.paused) {
       if (audio.current.ended && song) beginListen(song);
-      if (secondaryAudio.current && !secondaryAudio.current.paused) void secondaryAudio.current.play();
+      if (transitionPending.current && secondaryAudio.current?.src && secondaryAudio.current.paused) {
+        void secondaryAudio.current.play().catch(() => {});
+      }
       return resume();
     }
     playbackVersion.current += 1;
@@ -412,6 +471,44 @@ export default function MusicPlayerProvider({ children }) {
 
   const index = queue.findIndex((track) => track._id === song?._id);
   const hasNext = index >= 0 && index < queue.length - 1;
+
+  useEffect(() => {
+    const inactive = secondaryAudio.current;
+    if (!inactive || transitionPending.current || crossfadeMix.current) return;
+    const upcoming = index >= 0 ? queue[index + 1] : null;
+    const source = upcoming?.audioFile ? getMediaUrl(upcoming.audioFile) : "";
+    if (!source) {
+      inactive.pause();
+      inactive.removeAttribute("src");
+      inactive.load();
+      preloadedNext.current = null;
+      return;
+    }
+    if (preloadedNext.current?.id === upcoming._id && preloadedNext.current?.source === source && inactive.src === source) return;
+    inactive.pause();
+    inactive.currentTime = 0;
+    inactive.src = source;
+    inactive.preload = "auto";
+    inactive.volume = targetVolume.current;
+    inactive.load();
+    preloadedNext.current = { id: upcoming._id, source };
+  }, [song?._id, queue, index]);
+
+  function maybeStartAutomaticCrossfade(player) {
+    const settings = crossfade.current;
+    if (!settings.enabled || settings.seconds <= 0 || repeat || !hasNext || transitionPending.current || crossfadeTimer.current) return;
+    const upcoming = queue[index + 1];
+    const nextAudio = secondaryAudio.current;
+    if (!upcoming?.audioFile || !nextAudio || nextAudio.readyState < 2) return;
+    const remaining = player.duration - player.currentTime;
+    const nextDuration = Number.isFinite(nextAudio.duration) && nextAudio.duration > 0 ? nextAudio.duration : settings.seconds;
+    const fadeSeconds = Math.min(settings.seconds, player.duration, nextDuration);
+    if (!Number.isFinite(remaining) || remaining <= 0 || remaining > fadeSeconds || fadeSeconds <= 0) return;
+    const durationMs = Math.min(fadeSeconds, remaining) * 1000;
+    start(upcoming, () => {
+      if (detail?.params.songId === song._id) navigate(`/songs/${encodeURIComponent(upcoming._id)}`);
+    }, durationMs);
+  }
   const hasPrevious = index > 0;
 
   function toggleShuffle() {
@@ -469,6 +566,7 @@ export default function MusicPlayerProvider({ children }) {
     const length = Number.isFinite(player?.duration) ? player.duration : duration;
     if (!length || !player || !Number.isFinite(seconds)) return;
     cancelFade();
+    if (transitionPending.current || crossfadeMix.current) cancelCrossfade();
     pauseTracking();
     player.currentTime = Math.max(0, Math.min(seconds, length));
     setPosition(player.currentTime);
@@ -515,43 +613,49 @@ export default function MusicPlayerProvider({ children }) {
         muted={muted}
         preload="metadata"
         onPlay={(event) => {
+          if (event.currentTarget !== audio.current) return;
           if (!event.currentTarget.paused) requestAudioFocus("music");
           setPlaying(!event.currentTarget.paused);
         }}
         onPlaying={({ currentTarget }) => {
+          if (currentTarget !== audio.current) return;
           if (fadeIn.current) {
             fadeIn.current = false;
             ramp(currentTarget, targetVolume.current, 420, () => { currentTarget.volume = targetVolume.current; });
           }
           if (listen.current) listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
         }}
-        onWaiting={pauseTracking}
-        onSeeking={pauseTracking}
+        onWaiting={(event) => { if (event.currentTarget === audio.current) pauseTracking(); }}
+        onSeeking={(event) => { if (event.currentTarget === audio.current) pauseTracking(); }}
         onSeeked={({ currentTarget }) => {
+          if (currentTarget !== audio.current) return;
           if (listen.current && !currentTarget.paused && currentTarget.readyState >= 3) {
             listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
           }
         }}
         onPause={(event) => {
+          if (event.currentTarget !== audio.current) return;
           if (event.currentTarget.paused) cancelFade();
           pauseTracking();
           setPlaying(!event.currentTarget.paused);
         }}
         onTimeUpdate={({ currentTarget }) => {
+          if (currentTarget !== audio.current) return;
           setPosition(currentTarget.currentTime);
           trackProgress(currentTarget);
-          const remaining = currentTarget.duration - currentTarget.currentTime;
-          if (!document.hidden && hasNext && !repeat && !currentTarget.paused && !currentTarget.seeking &&
-              !fadeTimer.current && remaining > 0 && remaining < .5 && currentTarget.duration > 2) {
-            ramp(currentTarget, 0, remaining * 1000);
-          }
+          if (!document.hidden && !currentTarget.paused && !currentTarget.seeking) maybeStartAutomaticCrossfade(currentTarget);
         }}
         onDurationChange={(event) => {
+          if (event.currentTarget !== audio.current) return;
           const length = event.currentTarget.duration;
           setDuration(Number.isFinite(length) && length > 0 ? length : 0);
         }}
         onEnded={(event) => {
-          if (!event.currentTarget.ended) return;
+          if (event.currentTarget !== audio.current || !event.currentTarget.ended) return;
+          if (transitionPending.current) {
+            if (crossfadeMix.current?.player === event.currentTarget) finishTransition.current?.();
+            return;
+          }
           cancelFade();
           setPlaying(false);
           if (repeat && song) {
@@ -562,6 +666,7 @@ export default function MusicPlayerProvider({ children }) {
         }}
         onError={(event) => {
           const player = event.currentTarget;
+          if (player !== audio.current) return;
           if (!player.hasAttribute("src") || !player.error || retryWithoutCapture(player)) return;
           setPlaying(false);
           setError("Không thể tải tệp âm thanh.");
@@ -573,8 +678,8 @@ export default function MusicPlayerProvider({ children }) {
           if (currentTarget !== audio.current) return;
           if (listen.current) listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
         }}
-        onWaiting={pauseTracking}
-        onSeeking={pauseTracking}
+        onWaiting={({ currentTarget }) => { if (currentTarget === audio.current) pauseTracking(); }}
+        onSeeking={({ currentTarget }) => { if (currentTarget === audio.current) pauseTracking(); }}
         onSeeked={({ currentTarget }) => {
           if (currentTarget === audio.current && listen.current && !currentTarget.paused && currentTarget.readyState >= 3) {
             listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
@@ -585,11 +690,7 @@ export default function MusicPlayerProvider({ children }) {
           if (currentTarget !== audio.current) return;
           setPosition(currentTarget.currentTime);
           trackProgress(currentTarget);
-          const remaining = currentTarget.duration - currentTarget.currentTime;
-          if (!document.hidden && hasNext && !repeat && !currentTarget.paused && !currentTarget.seeking &&
-              !fadeTimer.current && remaining > 0 && remaining < .5 && currentTarget.duration > 2) {
-            ramp(currentTarget, 0, remaining * 1000);
-          }
+          if (!document.hidden && !currentTarget.paused && !currentTarget.seeking) maybeStartAutomaticCrossfade(currentTarget);
         }}
         onDurationChange={({ currentTarget }) => {
           if (currentTarget !== audio.current) return;
@@ -598,6 +699,10 @@ export default function MusicPlayerProvider({ children }) {
         }}
         onEnded={({ currentTarget }) => {
           if (currentTarget !== audio.current || !currentTarget.ended) return;
+          if (transitionPending.current) {
+            if (crossfadeMix.current?.player === currentTarget) finishTransition.current?.();
+            return;
+          }
           cancelFade(); setPlaying(false);
           if (repeat && song) { beginListen(song); currentTarget.currentTime = 0; void resume(); }
           else if (hasNext) skip(1);
