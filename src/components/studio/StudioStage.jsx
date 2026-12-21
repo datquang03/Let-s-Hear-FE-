@@ -1,18 +1,19 @@
+import { createLiquidSilk } from "./liquidSilk";
 import { createSoundRibbon } from "./soundRibbon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AlbumCover from "../AlbumCover";
 import { getMediaUrl } from "../../utils/mediaUrl";
 
-function smoothLight(level, intensity, dt) {
+function smoothLight(level, intensity, dt, attack = 1 / 4.5, release = 1 / 1.85) {
   const target = Math.max(0, Math.min(1, intensity));
-  const rate = target > level ? 4.5 : 1.85;
+  const rate = 1 / (target > level ? attack : release);
   return level + (target - level) * (1 - Math.exp(-dt * rate));
 }
 
 const empty = { bass: 0, mid: 0, treble: 0, rms: 0, transient: 0, spectrum: null, available: false };
 const fallback = ["#9a72bc", "#bd766e", "#7e88ba", "#ab719b", "#709eac"];
 
-function usePalette(url, id, orbit) {
+function usePalette(url, id, useDominant) {
   const [palette, setPalette] = useState(null);
   useEffect(() => {
     if (!url) return;
@@ -47,7 +48,7 @@ function usePalette(url, id, orbit) {
           const dominant = [...buckets.values()].sort((a, b) => b.weight - a.weight)[0];
           const tone = (channels, sum) => "#" + channels.map(value =>
             Math.round(56 + value / sum * .65).toString(16).padStart(2, "0")).join("");
-          setPalette({ url, color: tone(total, weight), orbit: tone(dominant.channels, dominant.weight) });
+          setPalette({ url, color: tone(total, weight), dominant: tone(dominant.channels, dominant.weight) });
         }
       } catch {
         // Cross-origin artwork still works as a blurred DOM image.
@@ -58,24 +59,31 @@ function usePalette(url, id, orbit) {
   }, [url]);
   const variant = Array.from(id).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % fallback.length;
   if (!palette || palette.url !== url) return fallback[variant];
-  return orbit ? palette.orbit : palette.color;
+  return useDominant ? palette.dominant : palette.color;
 }
 
 export default function StudioStage({ song, previous, mode, playing, meter, onAnalysis, shellRef, direction }) {
   const host = useRef(null);
   const halo = useRef(null);
+  const silk = useRef(null);
+  const staticArt = mode === "orbit" || mode === "fluid";
   const orbits = useRef(null);
+  // Enter Fluid with the same cover dimensions as the preceding mode.
+  useLayoutEffect(() => {
+    if (mode !== "fluid") host.current.dataset.coverMode = mode;
+  }, [mode]);
+
   const lastSong = useRef(song._id);
 
   useLayoutEffect(() => {
     const changed = lastSong.current !== song._id;
     lastSong.current = song._id;
-    if (!changed || mode !== "orbit" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!changed || !staticArt || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const fades = Array.from(host.current.querySelectorAll(".studio-stage__sleeve"), node =>
       node.animate({ opacity: node.classList.contains("is-past") ? [1, 0] : [0, 1] },
         { duration: 600, easing: "ease-in-out" }));
     return () => fades.forEach(fade => fade.cancel());
-  }, [song._id, mode]);
+  }, [song._id, staticArt]);
 
   useEffect(() => {
     if (mode !== "orbit") return;
@@ -97,7 +105,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
   const graphics = useRef(null);
   const renderControl = useRef(null);
   const artwork = getMediaUrl(song.coverImage);
-  const color = usePalette(artwork, song._id, mode === "orbit");
+  const color = usePalette(artwork, song._id, staticArt);
   const state = useRef({ playing, meter, mode, color, artwork });
   const [glStatus, setGlStatus] = useState("idle");
   const pointer = useRef({ x: 0, y: 0 });
@@ -129,7 +137,10 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     const canvas = halo.current;
     const canvas3d = webgl.current;
     const context = canvas.getContext("2d");
-    const ribbon = context && createSoundRibbon(context);
+    let auroraFallback;
+    const silkCanvas = silk.current;
+    const silkContext = silkCanvas.getContext("2d");
+    const flow = silkContext && createLiquidSilk(silkContext);
     let averageFrame = 16.7, previousFrame = 0, saver = false;
     const shell = shellRef.current;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -144,6 +155,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     let lastEnergy = 0, mid = 0, high = 0;
     const orbitLayer = orbits.current;
     const dock = shell?.querySelector(".studio-controls");
+    let inFluid = false;
     let contextLost = false;
 
     function resize() {
@@ -153,6 +165,9 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       context?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      silkCanvas.width = canvas.width;
+      silkCanvas.height = canvas.height;
+      silkContext?.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (!contextLost) graphics.current?.resize(width, height, dpr);
       wake();
     }
@@ -207,17 +222,31 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       const compact = width < 520;
       if (averageFrame > 27) saver = true;
       else if (averageFrame < 20) saver = false;
-      if (last && (compact || saver) && now - last < 31) { frame = requestAnimationFrame(render); return; }
-      const dt = last ? Math.min((now - last) / 1000, .05) : .016;
+      const fluid = current.mode === "fluid" && !reduced.matches;
+      const interval = fluid ? (current.playing ? 0 : 48) : compact || saver ? 31 : 0;
+      if (last && now - last < interval) { frame = requestAnimationFrame(render); return; }
+      const dt = last ? Math.min((now - last) / 1000, fluid ? .25 : .05) : .016;
       last = now;
       const isPure = current.mode === "pure" || reduced.matches;
       const orbit = current.mode === "orbit" && !isPure;
-      const audio = isPure ? empty : (current.meter?.read(dt, orbit ? .89 : .68) ?? empty);
+      const audio = isPure ? empty : (current.meter?.read(dt, fluid ? .92 : orbit ? .89 : .68) ?? empty);
       const available = !isPure && audio.available;
       if (available !== reported) {
         reported = available;
         onAnalysis(available);
       }
+      if (fluid) {
+        if (!inFluid) {
+          dock?.style.removeProperty("--dock-mid");
+          dock?.style.removeProperty("--dock-high");
+          shell?.style.removeProperty("--studio-drive");
+          inFluid = true;
+        }
+        if (width > 1 && height > 1) flow?.draw(current, width, height, dt, audio);
+        frame = requestAnimationFrame(render);
+        return;
+      }
+      inFluid = false;
       const ease = 1 - Math.exp(-dt * 12);
       x += ((isPure ? 0 : pointer.current.x) - x) * ease;
       y += ((isPure ? 0 : pointer.current.y) - y) * ease;
@@ -247,8 +276,10 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       const chosen = current.mode;
       const use3D = chosen === "liquid" && graphics.current && !contextLost;
       if (!isPure && !orbit && width > 1 && height > 1) {
-        if (chosen === "fluid" || (chosen === "liquid" && !use3D)) ribbon?.draw(audio, current.color, width, height, x, y, dt, compact, saver);
-        else if (!use3D) drawHalo(audio, current.color, dt, chosen);
+        if (chosen === "liquid" && !use3D && context) {
+          auroraFallback ??= createSoundRibbon(context);
+          auroraFallback.draw(audio, current.color, width, height, x, y, dt, compact, saver);
+        } else if (!use3D) drawHalo(audio, current.color, dt, chosen);
         else graphics.current.draw(chosen, audio, current.color, x, y, dt, current.playing, current.artwork);
       }
       settle -= dt;
@@ -270,7 +301,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     canvas3d.addEventListener("webglcontextlost", lost);
     document.addEventListener("visibilitychange", visibility);
     reduced.addEventListener("change", wake);
-    renderControl.current = { resize, wake, tap(x, y) { ribbon?.tap(x, y); wake(); } };
+    renderControl.current = { resize, wake, tap() { flow?.tap(); wake(); } };
     resize();
     return () => {
       observer.disconnect();
@@ -290,10 +321,9 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
   return <div ref={host} className="studio-stage" data-mode={mode} data-webgl={glStatus}
     onPointerDown={(event) => {
       if (event.pointerType !== "touch" || matchMedia("(prefers-reduced-motion: reduce)").matches || mode !== "fluid") return;
-      const bounds = event.currentTarget.getBoundingClientRect();
-      renderControl.current?.tap((event.clientX - bounds.left) / bounds.width, (event.clientY - bounds.top) / bounds.height);
+      renderControl.current?.tap();
     }} onPointerMove={(event) => {
-      if (event.pointerType !== "mouse" || mode === "pure" || mode === "orbit") return;
+      if (event.pointerType !== "mouse" || mode === "pure" || staticArt) return;
       const bounds = event.currentTarget.getBoundingClientRect();
       pointer.current.x = 2 * (event.clientX - bounds.left) / bounds.width - 1;
       pointer.current.y = 2 * (event.clientY - bounds.top) / bounds.height - 1;
@@ -308,6 +338,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       <div className="celestial-ring inner"><i className="celestial-trail"/></div>
     </div>
     <div className="studio-stage__guides" aria-hidden="true"><i /><i /></div>
+    <canvas ref={silk} className="studio-stage__silk" aria-hidden="true" />
     <canvas ref={halo} className="studio-stage__halo" aria-hidden="true" />
     <canvas ref={webgl} className="studio-stage__webgl" aria-hidden="true" />
     {wantsWebGL && glStatus === "fallback" && <span className="studio-stage__notice">Hiển thị phổ tần 2D vì WebGL không khả dụng.</span>}

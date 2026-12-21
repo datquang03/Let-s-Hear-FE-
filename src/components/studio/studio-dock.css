@@ -29,7 +29,7 @@
 }
 .studio-visual .studio-stage { height: 100%; min-height: 0; container-type: size; }
 .studio-visual .studio-stage .studio-stage__art { max-width: 73cqh; }
-.studio-visual .studio-stage[data-mode=fluid] .studio-stage__art { max-width: 63cqh; }
+.studio-visual .studio-stage[data-mode=fluid][data-cover-mode=pure] .studio-stage__art { width: min(67%, 460px, 51svh); }
 [data-lyrics=true] .studio-visual__modes { display: none; }
 .studio-lyrics-pane { grid-area: lyrics; min-width: 0; min-height: 0; }
 .studio-lyrics { display: flex; flex-direction: column; background: none; }
@@ -183,18 +183,19 @@
 @keyframes dock-heart { 35% { scale: 1.25; filter: drop-shadow(0 0 6px #ff87bc); } }
 
 /* Celestial Orbit is a sibling of the sleeve, never its transform parent. */
-.studio-stage[data-mode=orbit] :is(.studio-stage__guides, .studio-stage__halo) { opacity: 0; }
+.studio-stage:is([data-mode=orbit], [data-mode=fluid]) :is(.studio-stage__guides, .studio-stage__halo) { opacity: 0; }
+.studio-visual .studio-stage[data-mode=fluid][data-cover-mode=orbit] .studio-stage__art,
 .studio-visual .studio-stage[data-mode=orbit] .studio-stage__art {
   width: min(52cqw, 52cqh, 460px);
   transition: none;
 }
-.studio-stage[data-mode=orbit] .studio-stage__sleeve {
+.studio-stage:is([data-mode=orbit], [data-mode=fluid]) .studio-stage__sleeve {
   transform: none;
   animation: none;
   border-radius: 12px;
   box-shadow: 0 18px 44px #06061280, 0 2px 8px #06061252;
 }
-.studio-stage[data-mode=orbit] .studio-stage__sleeve .album-cover { animation: none; }
+.studio-stage:is([data-mode=orbit], [data-mode=fluid]) .studio-stage__sleeve .album-cover { animation: none; }
 .immersive-studio[data-visual=orbit] .player-surface::before {
   content: "";
   position: absolute;
@@ -322,4 +323,16 @@
   .celestial-ring.inner .celestial-trail { animation: celestial-turn 20s linear infinite reverse; }
   .studio-stage:not([data-mode=orbit]) .celestial-trail,
   .studio-stage:not([data-mode=orbit]) .celestial::after { animation-play-state: paused; }
+}
+
+/* Silk has its own backing surface so Spectrum never draws into a fading ribbon. */
+.studio-stage__silk { z-index: -1; opacity: 0; pointer-events: none; }
+.studio-stage[data-mode=fluid] .studio-stage__silk { opacity: 1; }
+.studio-stage[data-mode=fluid] .studio-stage__art { transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .studio-stage canvas.studio-stage__silk,
+  .studio-stage[data-mode=fluid] :is(.studio-stage__halo, .studio-stage__webgl, .studio-stage__guides) {
+    transition: opacity .32s ease-in-out;
+  }
+  .studio-stage[data-mode=fluid] .celestial { transition-duration: .32s; }
 }

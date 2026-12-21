@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector, useStore } from "react-redux";
 import { useMatch, useNavigate } from "react-router-dom";
+import usePlaybackAccess from "./usePlaybackAccess";
 import { MusicPlayerContext } from "./musicPlayerContext";
 import { registerAudioSource, requestAudioFocus } from "./audioFocus";
 import api from "../services/api";
@@ -33,6 +34,7 @@ function setTrackSource(element, source) {
 }
 
 export default function MusicPlayerProvider({ children }) {
+  const requirePlayback = usePlaybackAccess();
   const detail = useMatch("/songs/:songId");
   const navigate = useNavigate();
   const store = useStore();
@@ -301,6 +303,7 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   async function resume() {
+    if (!getAccountId(store)) return;
     const player = audio.current;
     const version = ++playbackVersion.current;
     setError("");
@@ -331,6 +334,7 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function start(track, onSwitch, requestedFadeMs) {
+    if (!getAccountId(store)) return false;
     const player = audio.current;
     cancelCrossfade();
     const transition = ++transitionVersion.current;
@@ -453,7 +457,7 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function playSong(track) {
-    if (!track.audioFile) return false;
+    if (!track.audioFile || !requirePlayback()) return false;
     if (song?._id === track._id) {
       if (audio.current.paused) void toggle();
       return true;
@@ -468,6 +472,7 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function toggle() {
+    if (!requirePlayback()) return;
     cancelFade();
     if (audio.current.paused) {
       if (audio.current.ended && song) beginListen(song);
@@ -540,6 +545,7 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function playCollection(tracks, id) {
+    if (!requirePlayback()) return false;
     const playable = tracks.filter(({ audioFile }) => audioFile);
     const track = playable.find((item) => item._id === id) ?? playable[0];
     if (!track) return false;
@@ -552,6 +558,7 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function playFromQueue(id) {
+    if (!requirePlayback()) return false;
     const track = queue.find((item) => item._id === id);
     if (!track?.audioFile) return false;
     if (id === song?._id) toggle();
@@ -560,12 +567,14 @@ export default function MusicPlayerProvider({ children }) {
   }
 
   function addToQueue(track) {
+    if (!requirePlayback()) return null;
     if (!track?.audioFile || queue.some(item => item._id === track._id)) return false;
     setQueue(current => [...current, track]);
     return true;
   }
 
   function skip(direction) {
+    if (!requirePlayback()) return;
     const track = index >= 0 ? queue[index + direction] : null;
     if (!track) return;
     start(track, () => {

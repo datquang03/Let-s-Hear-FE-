@@ -190,6 +190,7 @@ function Controls({ song, active, playing }) {
         <FavoriteSongButton key={song._id} song={song} />
         {audio && <button type="button" className="song-detail__icon-button" onClick={() => {
           const added = player.addToQueue(song);
+          if (added === null) return;
           if (added) toast.success("Đã thêm bài hát vào hàng đợi");
           else toast.message("Bài hát đã có trong hàng đợi");
         }} aria-label="Thêm vào hàng đợi" title="Thêm vào hàng đợi"><ListPlus size={19} /></button>}

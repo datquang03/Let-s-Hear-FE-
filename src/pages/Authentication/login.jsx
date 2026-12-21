@@ -22,7 +22,11 @@ const Login = () => {
   const googleError = googleErrors.get(params.get("google"));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const navigate = useNavigate();
-  const from = useLocation().state?.from;
+  const { state } = useLocation();
+  const from = state?.from;
+  const musicPage = state?.musicPage;
+  const returnToMusic = typeof musicPage === "string" &&
+    /^\/(?:(?:songs|albums|artists|profile|playlists|library|search)(?:\/[a-zA-Z0-9_-]+)?)?(?:[?#].*)?$/.test(musicPage);
   const { login } = useAuth();
 
   const handleSubmit = async (event) => {
@@ -40,7 +44,8 @@ const Login = () => {
         "Đăng nhập thành công",
         `Chào mừng ${user.username} trở lại với Let's Hear.`,
       );
-      navigate(/^\/profile\/[a-f\d]{24}(?:\?tab=favorites)?$/i.test(from) || /^\/library\?tab=(picks|mine|saved|inbox)$/.test(from) ? from : "/", { replace: true });
+      const validFrom = /^\/profile\/[a-f\d]{24}(?:\?tab=favorites)?$/i.test(from) || /^\/library\?tab=(picks|mine|saved|inbox)$/.test(from);
+      navigate(returnToMusic ? musicPage : validFrom ? from : "/", { replace: true });
     } catch (error) {
       handleApiError(error, "Đăng nhập thất bại. Vui lòng thử lại.");
     } finally {

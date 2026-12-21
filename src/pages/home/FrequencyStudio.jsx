@@ -5,6 +5,7 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { registerAudioSource, requestAudioFocus } from "../../contexts/audioFocus";
+import usePlaybackAccess from "../../contexts/usePlaybackAccess";
 import songApi from "../../services/songApi";
 import useSongRequest from "../songs/useSongRequest";
 import { frequencyStations } from "./frequencyStations";
@@ -47,7 +48,10 @@ export default function FrequencyStudio({ station, previous, chooseStation, prev
     if (requested.current) stopPreview();
   }), [stopPreview]);
 
+  const requirePlayback = usePlaybackAccess(stopPreview);
+
   async function tune(index) {
+    if (!requirePlayback()) return;
     chooseStation(index);
     const element = audio.current;
     const source = `/exhibition/audio/${frequencyStations[index].slug}.wav`;

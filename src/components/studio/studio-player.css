@@ -220,14 +220,7 @@
   left: clamp(1px, var(--studio-progress), calc(100% - 1px)); width: 2px;
   background: var(--studio-gold); box-shadow: 0 0 8px #f1cd826b; border-radius: 2px;
 }
-.studio-stage[data-mode="fluid"] .studio-stage__art { width: min(58%, 41svh, 410px); top: 43%; }
-@media (max-width: 650px) {
-  .studio-stage[data-mode="fluid"] .studio-stage__art { width: min(61%, 31svh); top: 42%; }
-}
 @media (max-width: 360px) {
   .studio-modes button { min-height: 33px; padding-inline: 4px; }
   .studio-modes button svg { display: none; }
-}
-@media (orientation: landscape) and (max-height: 500px) {
-  .studio-stage[data-mode="fluid"] .studio-stage__art { width: min(50%, 36svh); }
 }

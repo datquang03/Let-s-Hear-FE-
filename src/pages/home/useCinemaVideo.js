@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import usePlaybackAccess from "../../contexts/usePlaybackAccess";
 import { registerAudioSource, requestAudioFocus } from "../../contexts/audioFocus";
 
 export const videoId = "i1MXYDkXZAE";
@@ -177,6 +178,8 @@ export default function useCinemaVideo(host, mode, dispatch) {
     };
   }, [attempt, host]);
 
+  const requirePlayback = usePlaybackAccess(() => player.current?.mute());
+
   function sound(volume) {
     const p = player.current;
     if (!p) return;
@@ -184,6 +187,7 @@ export default function useCinemaVideo(host, mode, dispatch) {
       p.mute();
       return;
     }
+    if (!requirePlayback()) return;
     claimFocus();
     if (volume !== undefined) volumeCheck.current = { level: volume, after: performance.now() + 900 };
     p.setVolume(volume ?? (p.getVolume() || 65));

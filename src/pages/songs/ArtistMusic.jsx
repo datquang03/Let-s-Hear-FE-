@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Disc3, Headphones, LayoutGrid, List, Pause, Play, Search } from "lucide-react";
 import FavoriteSongButton from "../../components/FavoriteSongButton";
 import SongAlbum from "../../components/SongAlbum";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
+import songApi from "../../services/songApi";
+import ArtistAvatar from "../../components/ArtistAvatar";
+import useSongRequest from "./useSongRequest";
 import { getMediaUrl } from "../../utils/mediaUrl";
 
 const number = new Intl.NumberFormat("vi-VN");
@@ -17,7 +20,7 @@ function Artwork({ cover }) {
   </span>;
 }
 
-function Tracks({ list, grid }) {
+function Tracks({ list, grid, artist }) {
   const player = useMusicPlayer();
   return <ol className={grid ? "as-list as-grid" : "as-list"}>
     {list.map((song, index) => {
@@ -29,10 +32,14 @@ function Tracks({ list, grid }) {
         <button className="as-play" disabled={!song.audioFile}
           aria-label={(playing ? "Tạm dừng " : "Phát ") + song.title}
           onClick={() => active ? player.toggle() : player.playCollection(list, song._id)}>
-          <span>{String(index + 1).padStart(2, "0")}</span><Icon fill="currentColor" size={17} />
+          {playing ? <span className="as-meter"><i/><i/><i/><i/></span> : <span>{String(index+1).padStart(2,"0")}</span>}
+          <Icon fill="currentColor" size={17}/>
         </button>
         <Artwork cover={song.coverImage} />
-        <Link className="as-title" to={"/songs/" + encodeURIComponent(song._id)}>{song.title}</Link>
+        <div className="as-title">
+          <Link to={"/songs/" + encodeURIComponent(song._id)}>{song.title.normalize("NFC")}</Link>
+          <span>{song.artistDetails?.name ?? song.artist ?? artist.name}</span>
+        </div>
         <div className="as-album">{song.albumDetails || song.albumId ? <SongAlbum song={song} /> : "—"}</div>
         <span className="as-count"><Headphones size={14} aria-label="Lượt nghe" />{Number.isFinite(listens) ? number.format(listens) : "—"}</span>
         <time>{song.duration || "—"}</time>
@@ -42,16 +49,19 @@ function Tracks({ list, grid }) {
   </ol>;
 }
 
-export function ArtistTracks({ songs, popular = [] }) {
+export function ArtistTracks({ songs, artist, popular = [] }) {
   const [all, setAll] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("plays");
   const [grid, setGrid] = useState(false);
   const ranked = useMemo(() => {
     const byId = new Map(songs.map(song => [song._id, song]));
-    return popular.map(song => byId.get(song._id)).filter(Boolean);
+    const top = popular.map(song => byId.get(song._id)).filter(Boolean);
+    const remaining = songs.filter(s => !top.includes(s));
+    remaining.sort((a,b)=>(b.totalListens ?? 0)-(a.totalListens ?? 0));
+    return [...top,...remaining].slice(0,5);
   }, [songs, popular]);
-  const partial = ranked.length > 0 && ranked.length < songs.length;
+  const partial = ranked.length < songs.length;
   const browse = all || !partial;
   const list = useMemo(() => {
     if (!browse) return ranked;
@@ -59,13 +69,13 @@ export function ArtistTracks({ songs, popular = [] }) {
     return matches.sort((a, b) => {
       if (sort === "name") return a.title.localeCompare(b.title, "vi");
       if (sort === "date") return (Date.parse(b.releaseDate) || 0) - (Date.parse(a.releaseDate) || 0);
-      return b.totalListens - a.totalListens;
+      return (b.totalListens ?? 0) - (a.totalListens ?? 0);
     });
   }, [browse, ranked, songs, query, sort]);
   return <section id="tracks" tabIndex={-1} className="as-section">
     <div className="as-heading">
-      <h2>{ranked.length && !all ? "Bài hát nổi bật" : "Bài hát"}</h2>
-      {partial && <button onClick={() => setAll(!all)}>{all ? "Xem nổi bật" : `Tất cả bài hát (${songs.length})`}</button>}
+      <h2>{ranked.length > 0 && !all ? "Bài hát nổi bật" : "Bài hát"}</h2>
+      {partial && <button onClick={() => setAll(!all)}>{all ? "Xem nổi bật" : `Xem thêm · Tất cả (${songs.length})`}</button>}
     </div>
     {browse && songs.length > 1 && <div className="as-tools">
       <label><Search size={17} /><input type="search" aria-label="Tìm bài hát" placeholder="Tìm bài hát" value={query} onChange={e => setQuery(e.target.value)} /></label>
@@ -76,50 +86,65 @@ export function ArtistTracks({ songs, popular = [] }) {
       <button aria-label="Dạng danh sách" aria-pressed={!grid} onClick={() => setGrid(false)}><List size={19} /></button>
       <button aria-label="Dạng lưới" aria-pressed={grid} onClick={() => setGrid(true)}><LayoutGrid size={18} /></button>
     </div>}
-    {list.length ? <Tracks key={String(grid && browse)} list={list} grid={grid && browse} /> :
+    {list.length ? <Tracks artist={artist} key={String(grid && browse)} list={list} grid={grid && browse} /> :
       <p role="status">{songs.length ? "Không tìm thấy bài hát phù hợp." : "Nghệ sĩ chưa có bài hát trong thư viện."}</p>}
   </section>;
 }
 
-export function Discography({ albums }) {
-  const drag = useRef({});
-  const timer = useRef();
-  const navigate = useNavigate();
-  useEffect(() => () => clearTimeout(timer.current), []);
-  function open(event, dest) {
-    if (event.detail && drag.current.moved) { event.preventDefault(); return; }
-    if (event.ctrlKey || event.shiftKey || event.metaKey || event.altKey || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    event.preventDefault();
-    event.currentTarget.classList.add("as-opening");
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => navigate(dest), 190);
-  }
+export function Discography({ albums, artist }) {
+  const player = useMusicPlayer();
   return <section id="records" tabIndex={-1} className="as-section">
-    <h2>Album</h2>
-    <div className="as-shelf" onDragStart={e => e.preventDefault()}
-      onPointerDown={e => {
-        drag.current = { x: e.clientX, start: e.currentTarget.scrollLeft, mouse: e.pointerType === "mouse" };
-      }}
-      onPointerMove={e => {
-        const state = drag.current;
-        if (!state.mouse || e.buttons !== 1) return;
-        const dx = e.clientX - state.x;
-        if (Math.abs(dx) > 6) {
-          state.moved = true;
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }
-        if (state.moved) e.currentTarget.scrollLeft = state.start - dx;
-      }}>
+    <div className="as-heading"><h2>Album</h2><span>{albums.length} album</span></div>
+    <div className="as-shelf" data-single={albums.length===1}>
       {albums.map(album => {
-        const dest = "/albums/" + encodeURIComponent(album._id);
-        const url = getMediaUrl(album.coverImage);
-        return <Link key={album._id} to={dest} onClick={e => open(e, dest)}>
-          <div className="as-sleeve" style={url ? { "--cover": "url(" + JSON.stringify(url) + ")" } : undefined}>
-            <i /><Artwork cover={album.coverImage} />
-          </div>
-          <strong>{album.name}</strong>
-        </Link>;
+        const tracks = album.tracks;
+        const active = tracks.some(song => song._id === player.song?._id);
+        const playing = active && player.playing;
+        const Icon = playing ? Pause : Play;
+        return <article key={album._id}>
+          <Link to={"/albums/" + encodeURIComponent(album._id)} state={{preview:{_id:album._id,name:album.name,coverImage:album.coverImage}}}>
+            <div className="as-sleeve"><i/><Artwork cover={album.coverImage}/></div>
+            <div><strong>{album.name}</strong>
+              <span>{tracks.length} bài hát của {artist.name}</span>
+            </div>
+          </Link>
+          {tracks.some(s=>s.audioFile) && <button aria-label={(playing?"Tạm dừng ":"Phát nhạc của "+artist.name+" trong ")+album.name}
+            onClick={()=>active ? player.toggle() : player.playCollection(tracks)}>
+            <Icon size={17} fill="currentColor"/>
+          </button>}
+        </article>;
       })}
     </div>
+  </section>;
+}
+
+export function RelatedArtists({ artist, genres }) {
+  const request = useCallback(async signal => {
+    await Promise.resolve();
+    signal.throwIfAborted();
+    const candidates = new Map();
+    const results = await Promise.allSettled(genres.slice(0,2).map(genre =>
+      songApi.getSongsByGenre(genre,{page:1,limit:24},{signal})));
+    for (const result of results) {
+      if (result.status !== "fulfilled") continue;
+      for (const song of result.value.data) {
+        const other = song.artistDetails;
+        if (!other?._id || !other.name || other._id === artist._id || !song.genre) continue;
+        if (!genres.some(g=>normalize(g)===normalize(song.genre.trim()))) continue;
+        candidates.set(other._id,{...other,genre:song.genre});
+        if (candidates.size===6) break;
+      }
+      if (candidates.size===6) break;
+    }
+    return {data:[...candidates.values()]};
+  },[artist._id,genres]);
+  const { response } = useSongRequest(request);
+  if (!response?.data.length) return null;
+  return <section className="as-related">
+    <h2>Khám phá nghệ sĩ tương tự</h2>
+    <div>{response.data.map(other=><Link key={other._id} to={"/artists/"+encodeURIComponent(other._id)}>
+      <ArtistAvatar name={other.name} avatar={other.avatar} loading="lazy"/>
+      <div><strong>{other.name}</strong><span>{other.genre}</span></div>
+    </Link>)}</div>
   </section>;
 }
