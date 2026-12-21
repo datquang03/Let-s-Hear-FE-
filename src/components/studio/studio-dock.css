@@ -139,7 +139,6 @@
   .studio-controls .studio-play { width: clamp(64px,17vw,68px); }
   .studio-info { width: min(100%,660px); }
   .studio-now .studio-info__album { display: none; }
-  .studio-visual__modes { display: none; }
   .studio-chrome { grid-template-columns: auto minmax(0,1fr) auto; }
 }
 @media (max-width: 760px) {
@@ -156,6 +155,8 @@
   .studio-controls { padding-block: 8px 4px; gap: 2px; }
   .studio-controls .studio-timeline input { height: 44px; }
   .studio-chrome { min-height: 40px; padding-bottom: 0; }
+}
+@media (max-height: 540px) {
   .studio-visual__modes { display: none; }
 }
 @media (max-height: 490px) and (min-width: 520px) {
@@ -180,3 +181,145 @@
 @keyframes dock-burst { from { scale: .4; opacity: 1; } to { scale: 1.2; opacity: 0; } }
 @keyframes dock-cover { from { opacity: 0; scale: .94; } }
 @keyframes dock-heart { 35% { scale: 1.25; filter: drop-shadow(0 0 6px #ff87bc); } }
+
+/* Celestial Orbit is a sibling of the sleeve, never its transform parent. */
+.studio-stage[data-mode=orbit] :is(.studio-stage__guides, .studio-stage__halo) { opacity: 0; }
+.studio-visual .studio-stage[data-mode=orbit] .studio-stage__art {
+  width: min(52cqw, 52cqh, 460px);
+  transition: none;
+}
+.studio-stage[data-mode=orbit] .studio-stage__sleeve {
+  transform: none;
+  animation: none;
+  border-radius: 12px;
+  box-shadow: 0 18px 44px #06061280, 0 2px 8px #06061252;
+}
+.studio-stage[data-mode=orbit] .studio-stage__sleeve .album-cover { animation: none; }
+.immersive-studio[data-visual=orbit] .player-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse at 50% 36%, color-mix(in srgb, var(--studio-ink) 24%, transparent), transparent 72%);
+}
+.celestial {
+  --light: color-mix(in srgb, var(--studio-ink) 55%, #fff1da);
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  margin: auto;
+  width: min(100cqw, 100cqh, 885px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+.studio-stage[data-mode=orbit] .celestial { visibility: visible; opacity: 1; }
+.celestial::before, .celestial::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--studio-ink) 22%, transparent 69%);
+  opacity: var(--halo-alpha, .22);
+}
+.celestial::after { opacity: .1; }
+.celestial-ring {
+  position: absolute;
+  border: 1px solid color-mix(in srgb, var(--light) 27%, transparent);
+  border-radius: 50%;
+}
+.celestial-ring.outer { inset: 3%; }
+.celestial-ring.middle { inset: 8%; border-color: color-mix(in srgb, var(--light) 16%, transparent); }
+.celestial-ring.inner { inset: 12%; border-color: color-mix(in srgb, var(--light) 35%, transparent); }
+.celestial-trail {
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  opacity: var(--trail-alpha,.52);
+}
+.outer .celestial-trail { rotate: 52deg; }
+.inner .celestial-trail { rotate: 235deg; }
+.inner .celestial-trail::before { scale: -1 1; }
+.celestial-trail::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 312deg, var(--light));
+  mask: radial-gradient(closest-side, transparent calc(100% - 1.7px), #000 calc(100% - 1px));
+}
+.celestial-trail::after, .celestial-ring.middle i {
+  position: absolute;
+  content: "";
+  width: clamp(4px, 1.3cqh, 7px);
+  aspect-ratio: 1;
+  top: 0;
+  left: 50%;
+  translate: -50% -50%;
+  background: var(--light);
+  border-radius: 50%;
+  box-shadow: 0 0 6px var(--light), 0 0 16px var(--studio-ink);
+}
+.celestial-ring.middle i { width: 3px; opacity: var(--star-alpha,.36); }
+.celestial-ring.middle i:nth-child(2) { left: 90%; top: 80%; }
+.celestial-ring.middle i:nth-child(3) { left: 10%; top: 80%; }
+
+.studio-visual__modes { width: min(100%, 550px); min-width: 0; }
+.immersive-studio .studio-modes {
+  --gutter: 5px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(100%, 550px);
+  gap: 0;
+  padding: var(--gutter);
+  border: 1px solid #ffffff21;
+  border-radius: 30px;
+  background: #0d101b8c;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 9px 24px #05051230;
+}
+.studio-modes::before {
+  content: "";
+  position: absolute;
+  left: var(--gutter);
+  inset-block: var(--gutter);
+  width: calc((100% - 2 * var(--gutter)) / 5);
+  transform: translateX(calc(var(--selected) * 100%));
+  border-radius: 24px;
+  z-index: -1;
+  background: color-mix(in srgb, var(--studio-ink) 34%, #ffffff08);
+  border: 1px solid color-mix(in srgb, var(--dock-light) 26%, transparent);
+}
+.immersive-studio .studio-modes button {
+  min-width: 0;
+  padding: 4px 0;
+  min-height: 38px;
+  gap: 6px;
+  justify-content: center;
+  font-size: .75rem;
+  color: #cdcbd6;
+  background: transparent;
+}
+.immersive-studio .studio-modes button svg { display: block; width: 15px; height: 15px; }
+.immersive-studio .studio-modes button:is(:hover,[aria-pressed=true]) { color: #fffaf2; }
+.immersive-studio .studio-modes button[aria-pressed=true] svg { color: var(--dock-light); }
+.immersive-studio .studio-drawer .studio-modes button { flex-direction: column; gap: 3px; font-size: .63rem; }
+@media (max-width: 580px) {
+  .immersive-studio .studio-modes { --gutter: 3px; }
+  .immersive-studio .studio-modes button { flex-direction: column; gap: 3px; font-size: clamp(.56rem, 2.5vw, .68rem); }
+}
+@keyframes celestial-turn { to { transform: rotate(1turn); } }
+@keyframes celestial-breathe { 50% { opacity: .21; } }
+@media (prefers-reduced-motion: no-preference) {
+  .studio-stage .celestial { transition: opacity .5s, visibility .5s; }
+  .studio-stage .studio-stage__guides, .studio-stage canvas { transition: opacity .5s; }
+  .studio-modes::before { transition: transform .46s cubic-bezier(.22,.68,.26,1); }
+  .celestial::after { animation: celestial-breathe 6.5s ease-in-out infinite; }
+  .celestial-ring.outer .celestial-trail { animation: celestial-turn 28s linear infinite; }
+  .celestial-ring.inner .celestial-trail { animation: celestial-turn 20s linear infinite reverse; }
+  .studio-stage:not([data-mode=orbit]) .celestial-trail,
+  .studio-stage:not([data-mode=orbit]) .celestial::after { animation-play-state: paused; }
+}

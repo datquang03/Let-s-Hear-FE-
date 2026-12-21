@@ -53,7 +53,7 @@ function StudioQueue({ player, dismiss }) {
 }
 
 function ModeButtons({ mode, select, reduced }) {
-  return <div className="studio-modes" role="group" aria-label="Kiểu visualizer">
+  return <div className="studio-modes" style={{ "--selected": modes.findIndex(item => item.id === mode) }} role="group" aria-label="Kiểu visualizer">
     {modes.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={id === mode} disabled={reduced && id !== "pure"} onClick={() => select(id)}>
       <Icon size={16} aria-hidden="true" /> <span>{label}</span>
     </button>)}

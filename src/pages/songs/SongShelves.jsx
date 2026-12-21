@@ -1,11 +1,9 @@
-import { useCallback, useId, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, AudioLines, ChevronRight, Clock3, Headphones, Music2, Pause, Play, UserRound } from "lucide-react";
-import ArtistAvatar from "../../components/ArtistAvatar";
+import { ArrowUpRight, Clock3, Headphones, Music2 } from "lucide-react";
+import CompactTracks from "./CompactTracks";
+import { ArtistShelf } from "./ArtistDiscovery";
 import CardCarousel from "../../components/CardCarousel";
-import AlbumCover from "../../components/AlbumCover";
-import FavoriteSongButton from "../../components/FavoriteSongButton";
-import SongArtist from "../../components/SongArtist";
 import SongCard from "../../components/SongCard";
 import useAuth from "../../contexts/useAuth";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
@@ -20,65 +18,6 @@ function ShelfTracks({ songs, label, details }) {
     <CardCarousel className="song-shelf__carousel" label={label}>
       {songs.map((song) => <SongCard key={song._id} song={song} detail={details?.get(song._id)} />)}
     </CardCarousel>
-  );
-}
-
-const requestArtists = (signal) => songApi.getAllArtists({ signal });
-const artistKey = ({ artistId, artist }) => artistId ?? `legacy:${artist.toLocaleLowerCase("vi")}`;
-
-export function ArtistShelf() {
-  const { status, response, message, retry } = useSongRequest(requestArtists);
-  const [selected, setSelected] = useState(null);
-  const panelId = useId();
-  const artists = response?.data ?? [];
-  const active = artists.find((artist) => artistKey(artist) === selected) ?? artists[0];
-  const activeKey = active && artistKey(active);
-
-  return (
-    <section className="song-shelf song-shelf--artists" aria-label="Theo nghệ sĩ">
-      <header className="song-shelf__header">
-        <div className="song-shelf__title"><UserRound size={22} aria-hidden="true" /><h2>Theo nghệ sĩ</h2></div>
-      </header>
-      {status === "loading" && <p className="song-shelf__notice" role="status">Đang tải nghệ sĩ…</p>}
-      {status !== "loading" && status !== "ready" && (
-        <div className="song-shelf__notice"><p role="alert">{message}</p><button type="button" onClick={retry}>Thử lại</button></div>
-      )}
-      {status === "ready" && (active ? (
-        <div className="song-shelf__artist-stage">
-          <div className="song-shelf__artists" role="group" aria-label="Chọn nghệ sĩ">
-            {artists.map((entry) => (
-              <button type="button" key={artistKey(entry)} aria-pressed={activeKey === artistKey(entry)} aria-controls={panelId}
-                onClick={() => setSelected(artistKey(entry))}>
-                <ArtistAvatar className="song-shelf__artist-avatar" name={entry.artist} avatar={entry.avatar} />
-                <span className="song-shelf__artist-label">
-                  <strong>{entry.artist}</strong>
-                  <small>{entry.songCount.toLocaleString("vi-VN")} bài hát</small>
-                </span>
-                <ChevronRight className="song-shelf__artist-chevron" size={16} aria-hidden="true" />
-              </button>
-            ))}
-          </div>
-          <div className="song-shelf__artist-songs" id={panelId}>
-            <div className="song-shelf__artist-spotlight" key={activeKey}>
-              <div className="song-shelf__artist-copy">
-                <h3 aria-live="polite">{active.artist}</h3>
-                <p><AudioLines size={16} aria-hidden="true" /> {active.songCount.toLocaleString("vi-VN")} bài hát</p>
-                {active.artistId && <Link className="song-shelf__artist-link" to={`/artists/${encodeURIComponent(active.artistId)}`}>
-                  Xem nghệ sĩ <ArrowUpRight size={16} aria-hidden="true" />
-                </Link>}
-              </div>
-              <div className="song-shelf__artist-art" aria-hidden="true">
-                <div className="song-shelf__artist-record" />
-                <ArtistAvatar className="song-shelf__artist-cover" name={active.artist} avatar={active.avatar} />
-              </div>
-            </div>
-            <div className="song-shelf__artist-tracks" key={`${activeKey}-tracks`}>
-              <CompactTracks songs={active.songs} label={`Bài hát của ${active.artist}`} />
-            </div>
-          </div>
-        </div>
-      ) : <p className="song-shelf__notice">Thư viện chưa có nghệ sĩ.</p>)}
-    </section>
   );
 }
 
@@ -107,24 +46,6 @@ function ShelfContent({ result, label, songs, details, empty = "Chưa có bài h
   return <ShelfTracks songs={songs} label={label} details={details} />;
 }
 
-function CompactTracks({ songs, label }) {
-  const player = useMusicPlayer();
-  return <ol className="song-catalog__tracks song-catalog__tracks--compact" aria-label={label}>
-    {songs.map((song, index) => {
-      const active = player.song?._id === song._id;
-      const playing = active && player.playing;
-      return <li key={song._id} data-playing={playing}>
-        <span className="song-catalog__track-index">{playing ? <AudioLines size={15} /> : index + 1}</span>
-        <AlbumCover coverImage={song.coverImage} />
-        <div className="song-catalog__track-name"><Link to={`/songs/${encodeURIComponent(song._id)}`}>{song.title}</Link><SongArtist song={song} /></div>
-        <span className="song-catalog__track-time">{song.duration}</span>
-        <FavoriteSongButton song={song} />
-        {song.audioFile && <button type="button" className="song-catalog__track-play" aria-label={`${playing ? "Tạm dừng" : "Phát"} ${song.title}`} onClick={() => active ? player.toggle() : player.playSong(song)}>{playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button>}
-      </li>;
-    })}
-  </ol>;
-}
-
 function FreshFrequencies({ result, songs }) {
   const [range, setRange] = useState("all");
   const [now] = useState(() => Date.now());
@@ -147,9 +68,16 @@ const requestInsights = (signal) => songApi.getMyListeningInsights({ signal });
 const number = new Intl.NumberFormat("vi-VN");
 const shortDate = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short" });
 
-function ListeningInsights({ latest }) {
+function PersonalShelves({ latest }) {
   const { listenStats } = useMusicPlayer();
   const insights = useSongRequest(requestInsights, listenStats);
+  return <>
+    <ListeningInsights latest={latest} insights={insights}/>
+    <ArtistShelf history={insights.response?.data} waiting={insights.status === "loading"}/>
+  </>;
+}
+
+function ListeningInsights({ latest, insights }) {
   const [selected, setSelected] = useState(null);
   const { recentlyPlayed = [], mostPlayed = [] } = insights.response?.data ?? {};
   const recent = recentlyPlayed.filter(({ song }) => song?._id);
@@ -197,9 +125,8 @@ export default function SongShelves() {
   return (
     <div className="song-shelves">
       {accountId
-        ? <ListeningInsights key={accountId} latest={latest} />
-        : <SongShelf title="Bài hát mới" Icon={Music2} result={latest} destination="/songs?view=all" />}
-      <ArtistShelf />
+        ? <PersonalShelves key={accountId} latest={latest} />
+        : <><SongShelf title="Bài hát mới" Icon={Music2} result={latest} destination="/songs?view=all" /><ArtistShelf /></>}
       <FreshFrequencies result={latest} songs={songs} />
     </div>
   );

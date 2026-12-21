@@ -1,12 +1,18 @@
 import { createSoundRibbon } from "./soundRibbon";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AlbumCover from "../AlbumCover";
 import { getMediaUrl } from "../../utils/mediaUrl";
+
+function smoothLight(level, intensity, dt) {
+  const target = Math.max(0, Math.min(1, intensity));
+  const rate = target > level ? 4.5 : 1.85;
+  return level + (target - level) * (1 - Math.exp(-dt * rate));
+}
 
 const empty = { bass: 0, mid: 0, treble: 0, rms: 0, transient: 0, spectrum: null, available: false };
 const fallback = ["#9a72bc", "#bd766e", "#7e88ba", "#ab719b", "#709eac"];
 
-function usePalette(url, id) {
+function usePalette(url, id, orbit) {
   const [palette, setPalette] = useState(null);
   useEffect(() => {
     if (!url) return;
@@ -21,15 +27,28 @@ function usePalette(url, id) {
         const data = canvas.getImageData(0, 0, 12, 12).data;
         const total = [0, 0, 0];
         let weight = 0;
+        const buckets = new Map();
         for (let i = 0; i < data.length; i += 4) {
           const r = data[i], g = data[i + 1], b = data[i + 2];
+          const key = (r >> 6) * 16 + (g >> 6) * 4 + (b >> 6);
+          const group = buckets.get(key) ?? { channels: [0, 0, 0], weight: 0 };
           const factor = (.11 + (Math.max(r, g, b) - Math.min(r, g, b)) / 255) * data[i + 3] / 255;
           total[0] += r * factor;
           total[1] += g * factor;
           total[2] += b * factor;
           weight += factor;
+          group.channels[0] += r * factor;
+          group.channels[1] += g * factor;
+          group.channels[2] += b * factor;
+          group.weight += factor;
+          buckets.set(key, group);
         }
-        if (weight) setPalette({ url, color: "#" + total.map(value => Math.round(56 + value / weight * .65).toString(16).padStart(2, "0")).join("") });
+        if (weight) {
+          const dominant = [...buckets.values()].sort((a, b) => b.weight - a.weight)[0];
+          const tone = (channels, sum) => "#" + channels.map(value =>
+            Math.round(56 + value / sum * .65).toString(16).padStart(2, "0")).join("");
+          setPalette({ url, color: tone(total, weight), orbit: tone(dominant.channels, dominant.weight) });
+        }
       } catch {
         // Cross-origin artwork still works as a blurred DOM image.
       }
@@ -38,17 +57,47 @@ function usePalette(url, id) {
     return () => { image.onload = null; };
   }, [url]);
   const variant = Array.from(id).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % fallback.length;
-  return palette && palette.url === url ? palette.color : fallback[variant];
+  if (!palette || palette.url !== url) return fallback[variant];
+  return orbit ? palette.orbit : palette.color;
 }
 
 export default function StudioStage({ song, previous, mode, playing, meter, onAnalysis, shellRef, direction }) {
   const host = useRef(null);
   const halo = useRef(null);
+  const orbits = useRef(null);
+  const lastSong = useRef(song._id);
+
+  useLayoutEffect(() => {
+    const changed = lastSong.current !== song._id;
+    lastSong.current = song._id;
+    if (!changed || mode !== "orbit" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const fades = Array.from(host.current.querySelectorAll(".studio-stage__sleeve"), node =>
+      node.animate({ opacity: node.classList.contains("is-past") ? [1, 0] : [0, 1] },
+        { duration: 600, easing: "ease-in-out" }));
+    return () => fades.forEach(fade => fade.cancel());
+  }, [song._id, mode]);
+
+  useEffect(() => {
+    if (mode !== "orbit") return;
+    const layer = orbits.current;
+    function syncMotion() {
+      for (const animation of layer.getAnimations({ subtree: true })) {
+        if (animation.animationName !== "celestial-turn") continue;
+        // Preserve the angle while drifting more slowly between songs.
+        animation.updatePlaybackRate(playing ? 1 : .13);
+        if (document.hidden) animation.pause();
+        else animation.play();
+      }
+    }
+    syncMotion();
+    document.addEventListener("visibilitychange", syncMotion);
+    return () => document.removeEventListener("visibilitychange", syncMotion);
+  }, [mode, playing]);
   const webgl = useRef(null);
   const graphics = useRef(null);
   const renderControl = useRef(null);
   const artwork = getMediaUrl(song.coverImage);
-  const color = usePalette(artwork, song._id);
+  const color = usePalette(artwork, song._id, mode === "orbit");
   const state = useRef({ playing, meter, mode, color, artwork });
   const [glStatus, setGlStatus] = useState("idle");
   const pointer = useRef({ x: 0, y: 0 });
@@ -93,6 +142,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     let width = 1, height = 1, frame = 0, last = 0, settle = 1.2, x = 0, y = 0;
     let reported = false;
     let lastEnergy = 0, mid = 0, high = 0;
+    const orbitLayer = orbits.current;
     const dock = shell?.querySelector(".studio-controls");
     let contextLost = false;
 
@@ -133,26 +183,18 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       context.lineWidth = base < 420 ? 1.35 : 1.7;
       const spectrum = audio.spectrum;
       const maxBin = Math.round(Math.min(spectrum?.length ?? 0, audio.hzPerBin ? 16000 / audio.hzPerBin : 680));
-      if (modeName === "orbit") context.beginPath();
       for (let index = 0; index < barCount; index++) {
         const band = Math.floor(Math.exp((index / barCount) * Math.log(Math.max(2, maxBin))));
         const target = spectrum ? (spectrum[band] ?? 0) / 255 : 0;
         bars[index] += (target - bars[index]) * (1 - Math.exp(-dt * 14));
         const [cos, sin] = angles[index];
         const length = 2.5 + bars[index] * base * .097;
-        if (modeName === "orbit") {
-          const px = centerX + cos * (radius + length);
-          const py = centerY + sin * (radius + length) * .92;
-          if (index === 0) context.moveTo(px, py); else context.lineTo(px, py);
-          continue;
-        }
         context.strokeStyle = index % 3 === 0 ? "#f1cd82" : tint;
         context.beginPath();
         context.moveTo(centerX + cos * radius, centerY + sin * radius);
         context.lineTo(centerX + cos * (radius + length), centerY + sin * (radius + length));
         context.stroke();
       }
-      if (modeName === "orbit") { context.closePath(); context.stroke(); }
       context.globalAlpha = 1;
     }
 
@@ -169,7 +211,8 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       const dt = last ? Math.min((now - last) / 1000, .05) : .016;
       last = now;
       const isPure = current.mode === "pure" || reduced.matches;
-      const audio = isPure ? empty : (current.meter?.read(dt) ?? empty);
+      const orbit = current.mode === "orbit" && !isPure;
+      const audio = isPure ? empty : (current.meter?.read(dt, orbit ? .89 : .68) ?? empty);
       const available = !isPure && audio.available;
       if (available !== reported) {
         reported = available;
@@ -180,18 +223,30 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       y += ((isPure ? 0 : pointer.current.y) - y) * ease;
       const live = available && current.playing;
       const blend = isPure ? 1 : ease;
-      lastEnergy += ((live ? audio.bass * .68 + audio.rms * .38 : 0) - lastEnergy) * blend;
-      mid += ((live ? audio.mid : 0) - mid) * blend;
-      high += ((live ? audio.treble : 0) - high) * blend;
+      if (orbit) {
+        lastEnergy = smoothLight(lastEnergy, live ? audio.bass : 0, dt);
+        mid = smoothLight(mid, live ? audio.mid * 1.6 : 0, dt);
+        high = smoothLight(high, live ? audio.treble * 2 : 0, dt);
+        orbitLayer.style.setProperty("--halo-alpha", (.22 + lastEnergy * .22).toFixed(3));
+        orbitLayer.style.setProperty("--trail-alpha", (.52 + mid * .28).toFixed(3));
+        orbitLayer.style.setProperty("--star-alpha", (.36 + high * .32).toFixed(3));
+      } else {
+        lastEnergy += ((live ? audio.bass * .68 + audio.rms * .38 : 0) - lastEnergy) * blend;
+        mid += ((live ? audio.mid : 0) - mid) * blend;
+        high += ((live ? audio.treble : 0) - high) * blend;
+      }
       dock?.style.setProperty("--dock-mid", mid.toFixed(3));
       dock?.style.setProperty("--dock-high", high.toFixed(3));
       shell?.style.setProperty("--studio-drive", lastEnergy.toFixed(3));
-      element.style.setProperty("--studio-tilt-x", `${(y * -3).toFixed(2)}deg`);
-      element.style.setProperty("--studio-tilt-y", `${(x * 4).toFixed(2)}deg`);
-      element.style.setProperty("--studio-pulse", (1 + Math.min(.025, audio.bass * .021 + audio.transient * .009)).toFixed(3));
+      if (!orbit) {
+        element.style.setProperty("--studio-tilt-x", (y * -3).toFixed(2) + "deg");
+        element.style.setProperty("--studio-tilt-y", (x * 4).toFixed(2) + "deg");
+        const pulse = Math.min(.025, audio.bass * .021 + audio.transient * .009);
+        element.style.setProperty("--studio-pulse", (1 + pulse).toFixed(3));
+      }
       const chosen = current.mode;
       const use3D = chosen === "liquid" && graphics.current && !contextLost;
-      if (!isPure && width > 1 && height > 1) {
+      if (!isPure && !orbit && width > 1 && height > 1) {
         if (chosen === "fluid" || (chosen === "liquid" && !use3D)) ribbon?.draw(audio, current.color, width, height, x, y, dt, compact, saver);
         else if (!use3D) drawHalo(audio, current.color, dt, chosen);
         else graphics.current.draw(chosen, audio, current.color, x, y, dt, current.playing, current.artwork);
@@ -238,7 +293,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       const bounds = event.currentTarget.getBoundingClientRect();
       renderControl.current?.tap((event.clientX - bounds.left) / bounds.width, (event.clientY - bounds.top) / bounds.height);
     }} onPointerMove={(event) => {
-      if (event.pointerType !== "mouse" || mode === "pure") return;
+      if (event.pointerType !== "mouse" || mode === "pure" || mode === "orbit") return;
       const bounds = event.currentTarget.getBoundingClientRect();
       pointer.current.x = 2 * (event.clientX - bounds.left) / bounds.width - 1;
       pointer.current.y = 2 * (event.clientY - bounds.top) / bounds.height - 1;
@@ -247,6 +302,11 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       pointer.current.x = pointer.current.y = 0;
       renderControl.current?.wake();
     }}>
+    <div ref={orbits} className="celestial" aria-hidden="true">
+      <div className="celestial-ring outer"><i className="celestial-trail"/></div>
+      <div className="celestial-ring middle"><i/><i/><i/></div>
+      <div className="celestial-ring inner"><i className="celestial-trail"/></div>
+    </div>
     <div className="studio-stage__guides" aria-hidden="true"><i /><i /></div>
     <canvas ref={halo} className="studio-stage__halo" aria-hidden="true" />
     <canvas ref={webgl} className="studio-stage__webgl" aria-hidden="true" />

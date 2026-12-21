@@ -20,6 +20,7 @@ import DashboardPage from "./pages/account/DashboardPage";
 import AdminOverviewPage from "./pages/account/AdminOverviewPage";
 import UserAdminPage from "./pages/account/UserAdminPage";
 import ArtistAdminPage from "./pages/account/ArtistAdminPage";
+import { ArtistDirectory } from "./pages/songs/ArtistDiscovery";
 import ArtistDetailsPage from "./pages/songs/ArtistDetailsPage";
 import AlbumAdminPage from "./pages/account/AlbumAdminPage";
 import AlbumCatalogPage from "./pages/songs/AlbumCatalogPage";
@@ -47,6 +48,7 @@ const App = () => {
               <Route path="/search" element={<SearchPage />} />
               <Route path="/songs/:songId" element={<SongDetailsPage />} />
               <Route path="/profile/:userId" element={<MemberProfilePage />} />
+              <Route path="/artists" element={<ArtistDirectory />} />
               <Route path="/artists/:artistId" element={<ArtistDetailsPage />} />
               <Route path="/albums" element={<AlbumCatalogPage />} />
               <Route path="/albums/:albumId" element={<AlbumDetailsPage />} />

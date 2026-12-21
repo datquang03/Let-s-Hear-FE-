@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ArrowUpRight, AudioLines, Disc3, Grid2X2, List, Pause, Play, Search, X } from "lucide-react";
+import SonicCollection from "./SonicCollection";
 import SongCard from "../../components/SongCard";
 import gsap from "gsap";
 import AlbumCover from "../../components/AlbumCover";
 import FavoriteSongButton from "../../components/FavoriteSongButton";
 import SongArtist from "../../components/SongArtist";
-import SongShelves, { ArtistShelf } from "./SongShelves";
+import { ArtistShelf } from "./ArtistDiscovery";
+import SongShelves from "./SongShelves";
 import songApi from "../../services/songApi";
 import useSongRequest from "./useSongRequest";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
@@ -229,6 +231,8 @@ export default function SongCatalogPage({ isSearch = false }) {
   const pageParam = Number(params.get("page"));
   const page = Number.isSafeInteger(pageParam) && pageParam > 0 ? pageParam : 1;
   const libraryGrid = !isSearch && (params.get("view") === "all" || page > 1);
+
+  if (libraryGrid) return <SonicCollection page={page} order={order} />;
 
   function submitSearch(event, key) {
     event.preventDefault();

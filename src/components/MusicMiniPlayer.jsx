@@ -73,18 +73,40 @@ function MiniStudioDock() {
   const [session, setSession] = useState(null);
   const getMeter = useCallback(() => {
     if (meter.current) return meter.current;
-    const shared = createStudioMeter(getAudioElement());
+    let element = getAudioElement();
+    let shared = createStudioMeter(element);
+    let enabled = false;
     let last = -Infinity, sample;
+    // The player swaps its two audio elements when a transition finishes.
+    // Keep the public meter stable for an already open Studio session.
+    function followPlayer() {
+      const current = getAudioElement();
+      if (!current || current === element) return;
+      shared.dispose();
+      element = current;
+      shared = createStudioMeter(current);
+      last = -Infinity;
+      if (enabled) shared.activate();
+    }
     // The page atmosphere and the dock can request the same analyser frame.
     meter.current = {
-      activate: () => shared.activate(),
-      deactivate: () => shared.deactivate(),
+      activate() {
+        followPlayer();
+        enabled = true;
+        shared.activate();
+      },
+      deactivate() {
+        enabled = false;
+        shared.deactivate();
+        last = -Infinity;
+      },
       dispose: () => shared.dispose(),
-      read(dt) {
+      read(dt, smoothing) {
+        followPlayer();
         const now = performance.now();
         if (now - last >= 12) {
           last = now;
-          sample = shared.read(dt);
+          sample = shared.read(dt, smoothing);
         }
         return sample;
       },

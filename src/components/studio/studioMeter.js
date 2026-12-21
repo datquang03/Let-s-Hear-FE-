@@ -121,13 +121,14 @@ export function createStudioMeter(element) {
     return Math.sqrt(power / Math.max(1, to - from));
   }
 
-  function read(dt) {
+  function read(dt, smoothing = .68) {
     const listening = Boolean(enabled && !element.paused && !element.ended && !element.seeking && element.readyState >= 3 && connection && !capturedTrack?.muted && context.state === "running");
     let bass = 0;
     let mid = 0;
     let treble = 0;
     let rms = 0;
     if (listening) {
+      if (analyser.smoothingTimeConstant !== smoothing) analyser.smoothingTimeConstant = smoothing;
       analyser.getByteFrequencyData(spectrum);
       analyser.getByteTimeDomainData(waveform);
       bass = band(frequencies[0], frequencies[1]);

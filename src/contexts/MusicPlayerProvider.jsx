@@ -26,6 +26,12 @@ function supportsAnonymousCapture(source) {
   }
 }
 
+function setTrackSource(element, source) {
+  if (supportsAnonymousCapture(source)) element.crossOrigin = "anonymous";
+  else element.removeAttribute("crossorigin");
+  element.src = source;
+}
+
 export default function MusicPlayerProvider({ children }) {
   const detail = useMatch("/songs/:songId");
   const navigate = useNavigate();
@@ -337,7 +343,7 @@ export default function MusicPlayerProvider({ children }) {
     if (!wasPreloaded) {
       next.pause();
       next.removeAttribute("src");
-      next.src = source;
+      setTrackSource(next, source);
       next.load();
       preloadedNext.current = { id: track._id, source };
     }
@@ -361,7 +367,15 @@ export default function MusicPlayerProvider({ children }) {
     };
     transitionPending.current = true;
     finishTransition.current = durationMs > 0 ? finish : null;
-    void next.play().then(() => {
+    // A host may allow playback but deny anonymous CORS access.
+    // Retry on the incoming slot without interrupting the outgoing track.
+    void next.play().catch(reason => {
+      if (transitionVersion.current !== transition || reason.name === "AbortError" ||
+          !next.error || !next.hasAttribute("crossorigin")) throw reason;
+      next.removeAttribute("crossorigin");
+      next.src = source;
+      return next.play();
+    }).then(() => {
       if (transitionVersion.current !== transition) return;
       if (!durationMs) return finish();
       const startAt = player.currentTime;
@@ -406,9 +420,7 @@ export default function MusicPlayerProvider({ children }) {
     setDuration(0);
     setPlaying(false);
     player.volume = fadeIn.current ? 0 : targetVolume.current;
-    if (supportsAnonymousCapture(source)) player.crossOrigin = "anonymous";
-    else player.removeAttribute("crossorigin");
-    player.src = source;
+    setTrackSource(player, source);
     void resume();
   }
 
@@ -487,7 +499,7 @@ export default function MusicPlayerProvider({ children }) {
     if (preloadedNext.current?.id === upcoming._id && preloadedNext.current?.source === source && inactive.src === source) return;
     inactive.pause();
     inactive.currentTime = 0;
-    inactive.src = source;
+    setTrackSource(inactive, source);
     inactive.preload = "auto";
     inactive.volume = targetVolume.current;
     inactive.load();
@@ -594,6 +606,19 @@ export default function MusicPlayerProvider({ children }) {
     setMuted(false);
   }
 
+  function handlePlay({ currentTarget }) {
+    if (currentTarget !== audio.current) return;
+    if (!currentTarget.paused) requestAudioFocus("music");
+    setPlaying(!currentTarget.paused);
+  }
+
+  function handlePause({ currentTarget }) {
+    if (currentTarget !== audio.current) return;
+    if (currentTarget.paused) cancelFade();
+    pauseTracking();
+    setPlaying(!currentTarget.paused);
+  }
+
   return (
     <MusicPlayerContext.Provider value={{
       song, queue, playing, repeat, shuffle, volume, muted, position, duration, error, hasPrevious, hasNext, listenStats,
@@ -612,11 +637,7 @@ export default function MusicPlayerProvider({ children }) {
         ref={node => { if (activeSlot.current === 0) audio.current = node; else secondaryAudio.current = node; }}
         muted={muted}
         preload="metadata"
-        onPlay={(event) => {
-          if (event.currentTarget !== audio.current) return;
-          if (!event.currentTarget.paused) requestAudioFocus("music");
-          setPlaying(!event.currentTarget.paused);
-        }}
+        onPlay={handlePlay}
         onPlaying={({ currentTarget }) => {
           if (currentTarget !== audio.current) return;
           if (fadeIn.current) {
@@ -633,12 +654,7 @@ export default function MusicPlayerProvider({ children }) {
             listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
           }
         }}
-        onPause={(event) => {
-          if (event.currentTarget !== audio.current) return;
-          if (event.currentTarget.paused) cancelFade();
-          pauseTracking();
-          setPlaying(!event.currentTarget.paused);
-        }}
+        onPause={handlePause}
         onTimeUpdate={({ currentTarget }) => {
           if (currentTarget !== audio.current) return;
           setPosition(currentTarget.currentTime);
@@ -673,7 +689,7 @@ export default function MusicPlayerProvider({ children }) {
         }}
       />
       <audio ref={node => { if (activeSlot.current === 1) audio.current = node; else secondaryAudio.current = node; }} muted={muted} preload="auto" aria-hidden="true"
-        onPlay={({ currentTarget }) => { if (!currentTarget.paused && currentTarget === audio.current) requestAudioFocus("music"); }}
+        onPlay={handlePlay}
         onPlaying={({ currentTarget }) => {
           if (currentTarget !== audio.current) return;
           if (listen.current) listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
@@ -685,7 +701,7 @@ export default function MusicPlayerProvider({ children }) {
             listen.current.sample = { at: performance.now(), position: currentTarget.currentTime };
           }
         }}
-        onPause={({ currentTarget }) => { if (currentTarget === audio.current) pauseTracking(); }}
+        onPause={handlePause}
         onTimeUpdate={({ currentTarget }) => {
           if (currentTarget !== audio.current) return;
           setPosition(currentTarget.currentTime);
@@ -708,7 +724,7 @@ export default function MusicPlayerProvider({ children }) {
           else if (hasNext) skip(1);
         }}
         onError={({ currentTarget }) => {
-          if (currentTarget !== audio.current || !currentTarget.hasAttribute("src") || !currentTarget.error) return;
+          if (currentTarget !== audio.current || !currentTarget.hasAttribute("src") || !currentTarget.error || retryWithoutCapture(currentTarget)) return;
           setPlaying(false); setError("KhÃ´ng thá»ƒ táº£i tá»‡p Ã¢m thanh.");
         }} />
     </MusicPlayerContext.Provider>

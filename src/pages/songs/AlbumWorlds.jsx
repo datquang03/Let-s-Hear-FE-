@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Disc3, Pause, Play, Search, X } from "lucide-react";
 import AlbumCover from "../../components/AlbumCover";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
-import songApi from "../../services/songApi";
+import { buildAlbumIndex, loadAlbumTracks, useArtworkPalette } from "./albumData";
+import { flushSync } from "react-dom";
 import { getMediaUrl } from "../../utils/mediaUrl";
 import useSongRequest from "./useSongRequest";
 
@@ -16,7 +17,6 @@ const EMPTY_ALBUMS = [];
 const number = new Intl.NumberFormat("vi-VN");
 const albumPath = id => `/albums/${encodeURIComponent(id)}`;
 const searchable = value => String(value ?? "").toLocaleLowerCase("vi").normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
-const defaultPalette = { accent: "#f1cd82", shade: ".54" };
 
 const moods = [
   { id: "in-love", title: "In Love", art: "/exhibition/search-romance.jpg", description: "Những giai điệu ngọt ngào.", genres: ["romance", "romantic", "love", "bolero"] },
@@ -27,74 +27,27 @@ const moods = [
   { id: "retro", title: "Retro Vibes", art: "/exhibition/genres.jpg", description: "Thanh âm vượt thời gian.", genres: ["retro", "disco", "funk", "synthwave", "synth-pop", "city pop", "rock and roll"] },
 ];
 
-function trackAlbumId(track) {
-  return track.albumDetails?._id ?? track.albumId;
-}
+let lastPosition = 0;
+let lastScroll = 0;
 
-async function loadAlbumTracks(signal) {
-  const tracks = [];
-  const first = await songApi.getAllSongs({ page: 1, limit: 100 }, { signal });
-  tracks.push(...first.data);
-  for (let page = 2; page <= (first.pagination?.pages ?? 1); page += 1) {
-    const response = await songApi.getAllSongs({ page, limit: 100 }, { signal });
-    tracks.push(...response.data);
+function DetailLink({ album, ...props }) {
+  const navigate = useNavigate();
+  const to = albumPath(album._id);
+  function open(event) {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    lastScroll = window.scrollY;
+    const art = event.currentTarget.querySelector(".album-cover") ??
+      document.querySelector(".album-world__vinyl")?.previousElementSibling;
+    const go = () => {
+      flushSync(() => navigate(to, { state: { preview: album } }));
+      window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    if (!art || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return go();
+    art.style.viewTransitionName = "album-art";
+    document.startViewTransition(go).finished.finally(() => { art.style.viewTransitionName = ""; });
   }
-  return { data: tracks };
-}
-
-function buildAlbumIndex(tracks) {
-  const index = new Map();
-  for (const track of tracks) {
-    const id = trackAlbumId(track);
-    if (!id) continue;
-    const entry = index.get(id) ?? { tracks: [], genres: new Set(), artists: new Set() };
-    entry.tracks.push(track);
-    const genres = Array.isArray(track.genres) ? track.genres : [track.genre];
-    for (const genre of genres) if (typeof genre === "string" && genre.trim()) entry.genres.add(genre.trim());
-    const artist = track.artistDetails?.name ?? track.artist;
-    if (typeof artist === "string" && artist.trim()) entry.artists.add(artist.trim());
-    index.set(id, entry);
-  }
-  return index;
-}
-
-function useArtworkPalette(src) {
-  const [sample, setSample] = useState(null);
-  useEffect(() => {
-    if (!src) return undefined;
-    let cancelled = false;
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => {
-      if (cancelled) return;
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = 1;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) return;
-        context.drawImage(image, 0, 0, 1, 1);
-        const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
-        const brightness = (red * 299 + green * 587 + blue * 114) / 1000;
-        const lift = channel => Math.round(channel + (255 - channel) * .32);
-        setSample({ src, palette: {
-          accent: `rgb(${lift(red)} ${lift(green)} ${lift(blue)})`,
-          shade: String(.4 + brightness / 255 * .3),
-        } });
-      } catch {
-        if (!cancelled) setSample({ src, palette: defaultPalette });
-      }
-    };
-    image.onerror = () => {
-      if (!cancelled) setSample({ src, palette: defaultPalette });
-    };
-    image.src = src;
-    return () => {
-      cancelled = true;
-      image.onload = null;
-      image.onerror = null;
-    };
-  }, [src]);
-  return src ? sample?.palette ?? defaultPalette : defaultPalette;
+  return <Link {...props} to={to} onClick={open} />;
 }
 
 function useWorldBackground(album, src) {
@@ -166,7 +119,16 @@ function AlbumWorldHero({ albums, index, search, onSearch, catalogStatus, catalo
   const strip = useRef(null);
   const pointer = useRef(null);
   const swipedAt = useRef(-Infinity);
-  const [position, setPosition] = useState(0);
+  const [position, setPosition] = useState(lastPosition);
+  useEffect(() => { lastPosition = position; }, [position]);
+  useEffect(() => {
+    if (!albums.length || !lastScroll) return;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo({ top: lastScroll, behavior: "instant" });
+      lastScroll = 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [albums]);
   const player = useMusicPlayer();
   const currentIndex = albums.length ? Math.min(position, albums.length - 1) : 0;
   const album = albums[currentIndex];
@@ -288,7 +250,7 @@ function AlbumWorldHero({ albums, index, search, onSearch, catalogStatus, catalo
               {albumPlaying ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
               {albumPlaying ? "Tạm dừng album" : "Phát album"}
             </button>
-            <Link className="album-world__explore" to={albumPath(album._id)}>Khám phá album <ArrowUpRight size={17} aria-hidden="true" /></Link>
+            <DetailLink className="album-world__explore" album={album}>Khám phá album <ArrowUpRight size={17} aria-hidden="true" /></DetailLink>
           </div>
           <div className="album-world__navigation" role="group" aria-label="Chuyển album">
             <button type="button" onClick={() => step(-1)} disabled={albums.length < 2} aria-label="Album trước"><ArrowLeft size={18} aria-hidden="true" /></button>
@@ -341,11 +303,11 @@ function AlbumResults({ albums, index, query, title = "Kết quả tìm kiếm" 
       <p role="status">{number.format(results.length)} album</p>
     </header>
     {results.length ? <ul className="album-world__grid">{results.map(album => <li key={album._id}>
-      <Link className="album-world__result" to={albumPath(album._id)}>
+      <DetailLink className="album-world__result" album={album}>
         <AlbumCover coverImage={album.coverImage} />
         <span><strong>{album.name}</strong>{albumMetadata(album, index).artists[0] && <small>{albumMetadata(album, index).artists[0]}</small>}</span>
         <ArrowUpRight size={18} aria-hidden="true" />
-      </Link>
+      </DetailLink>
     </li>)}</ul> : <div className="album-world__empty-results">
       <Search size={24} aria-hidden="true" /><p>Không tìm thấy album phù hợp.</p>
       <span>Thử tên album, nghệ sĩ hoặc thể loại khác.</span>
@@ -418,11 +380,11 @@ function MoodDiscovery({ albums, index, trackStatus, trackMessage, retryTracks }
       </header>
       {trackStatus === "loading" && <p className="album-world__status" role="status">Đang phân tích thể loại từ bài hát…</p>}
       {trackStatus === "ready" && (matched.length ? <ul className="album-world__grid">{matched.map(album => <li className="album-world__recommendation-item" key={album._id}>
-        <Link className="album-world__result" to={albumPath(album._id)}>
+        <DetailLink className="album-world__result" album={album}>
           <AlbumCover coverImage={album.coverImage} />
           <span><strong>{album.name}</strong><small>{[...index.get(album._id).genres].join(" · ")}</small></span>
           <ArrowUpRight size={18} aria-hidden="true" />
-        </Link>
+        </DetailLink>
       </li>)}</ul> : <div className="album-world__empty-results">
         <Disc3 size={25} aria-hidden="true" /><p>Chưa có album phù hợp với mood này.</p>
         <span>Chọn một tần số khác để tiếp tục khám phá.</span>

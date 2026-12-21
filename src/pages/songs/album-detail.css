@@ -1,0 +1,141 @@
+.song-page.album-detail {
+  background:#0d0e12;
+  isolation:isolate;
+  --album-muted:#c4c5cd;
+  padding-bottom:calc(var(--album-bottom-space,env(safe-area-inset-bottom)) + 56px);
+}
+.album-detail .album-shell {max-width:1240px}
+.album-detail__back {position:relative;z-index:1}
+.scene {
+  display:grid;grid-template-columns:44% minmax(0,1fr);align-items:center;
+  gap:6%;min-height:clamp(440px,42vw,550px);position:relative;padding-block:36px 54px;
+}
+.scene-bg {
+  position:absolute;z-index:-1;top:-180px;bottom:-155px;left:50%;translate:-50% 0;width:100vw;
+  overflow:hidden;background:linear-gradient(117deg,var(--ambient,#785c45),var(--secondary,#425870));
+  mask-image:linear-gradient(black 55%,transparent);
+}
+.scene-bg img {width:100%;height:100%;object-fit:cover;filter:blur(5px);scale:1.04;opacity:.8}
+.scene-bg::after {
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(ellipse at 26% 55%,transparent,#090a10aa 75%),linear-gradient(100deg,#07090d33,#090a1088);
+}
+.scene-stage {width:96%;max-width:506px;aspect-ratio:1.36;perspective:1000px;justify-self:center}
+.scene-tilt {height:100%;position:relative}
+.scene-tilt::before {
+  content:"";position:absolute;inset:-18%;background:radial-gradient(ellipse,var(--secondary,#647a94),transparent 68%);opacity:.6;
+}
+.scene-art,.scene-disc {position:absolute;inset:0 auto 0 0;aspect-ratio:1;box-shadow:var(--shadow,0px) 24px 42px #0009}
+.scene-art {view-transition-name:album-art;border-radius:6px}
+.scene-art::after {content:"";position:absolute;inset:0;border-radius:inherit;border:1px solid #fffeee38;background:linear-gradient(105deg,#fff2,transparent 32%)}
+.scene-disc {
+  left:auto;right:0;top:2%;bottom:2%;border-radius:50%;display:grid;place-items:center;border:1px solid #ffffff60;
+  background:conic-gradient(from 14deg,transparent,#f8f1eb55 12%,transparent 22% 49%,#f8f1eb40 62%,transparent 75%),
+    repeating-radial-gradient(#0a0b0d 0 1px,#242428 1.5px,#101012 3px);
+}
+.scene-disc .album-cover {width:36%;border-radius:50%;border:3px solid #15151a}
+.scene-disc::after {content:"";position:absolute;width:4%;aspect-ratio:1;background:#111;border-radius:50%}
+.scene-copy {overflow-wrap:anywhere;text-shadow:0 2px 24px #0006}
+.scene-copy h1 {font-size:clamp(3rem,6vw,6rem);line-height:1.04;font-weight:800;letter-spacing:-.055em;margin:16px 0;text-wrap:balance}
+.scene-meta {color:#f3eff0;font-size:.94rem;white-space:pre-wrap}
+.scene-actions {display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.album-detail button,.track-menu summary {cursor:pointer}
+.scene-actions button,.scene-bar button,.journey button {
+  display:flex;align-items:center;justify-content:center;gap:10px;height:48px;padding-inline:24px;
+  background:var(--album-gold);color:#111217;border-radius:40px;font-size:.93rem;font-weight:750;
+}
+.scene-actions button+button {background:#10101860;color:white;border:1px solid #fff6}
+.scene-actions button:hover,.journey button:hover {filter:brightness(1.15)}
+.scene-bar {
+  display:flex;align-items:center;gap:14px;position:fixed;top:72px;inset-inline:0;z-index:30;
+  padding:9px 5vw;background:#101116dc;backdrop-filter:blur(20px);border-bottom:1px solid var(--album-line);
+}
+.scene-bar .album-cover,.scene-bar button,.journey button {width:42px;height:42px;padding:0;flex:none}
+.scene-bar div {min-width:0;flex:1}
+.scene-bar strong {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.scene-bar small {color:var(--album-muted)}
+.album-detail .album-detail__songs {margin-top:12px}
+.album-detail .album-track {grid-template-columns:36px 46px minmax(0,1fr) 62px 42px 40px 40px;min-height:70px;scroll-margin-top:142px}
+.album-detail .album-track:is(:hover,:focus-within,[data-playing=true]) {background:color-mix(in srgb,var(--album-gold) 11%,transparent)}
+.album-track__index svg,.mobile-fav {display:none}
+.album-track:hover .album-track__index:enabled svg {display:block}
+.album-track:hover .album-track__index:enabled span:not(.equalizer) {display:none}
+.album-track__play {grid-column:-3}
+.track-menu {position:relative;grid-column:-2}
+.track-menu summary {display:grid;place-items:center;height:38px;list-style:none}
+.track-menu>div {position:absolute;right:0;bottom:100%;width:190px;background:#22232b;padding:8px;border-radius:12px;box-shadow:0 10px 36px #0008;font-size:.87rem;z-index:5}
+.track-menu>div>* {display:block;padding:9px}
+.track-menu>div>*:hover {color:var(--album-gold)}
+.equalizer {display:flex;gap:2px;height:18px;align-items:center}
+.equalizer i {height:100%;width:3px;background:currentColor;border-radius:4px;animation:meter .55s infinite alternate}
+.equalizer i:nth-child(2){animation-delay:-.4s}
+.equalizer i:nth-child(3){animation-delay:-.2s}
+.equalizer i:nth-child(4){animation-delay:-.5s}
+[data-paused=true] .equalizer i {animation-play-state:paused}
+.journey {margin-top:60px}
+.journey h2 {font:clamp(1.8rem,4vw,2.8rem) Georgia,serif;margin-top:8px}
+.journey>div {display:flex;gap:20px;overflow:auto;scroll-snap-type:x proximity;padding:26px 0;scrollbar-width:thin}
+.journey article {position:relative;flex:0 0 clamp(144px,38vw,220px);scroll-snap-align:start;overflow-wrap:anywhere;font-weight:650}
+.journey .album-cover {margin-bottom:14px}
+.journey button {position:absolute;right:10px;top:calc(clamp(144px,38vw,220px) - 52px)}
+.scene-loading i,.scene-loading .scene-stage,.scene-placeholder,.scene-rows i {display:block;background:#ffffff15;border-radius:8px;height:24px;margin-block:14px}
+.scene-loading .scene-stage {width:70%;aspect-ratio:1;height:auto}
+.scene-loading i:first-child {height:70px}
+.scene-loading i:last-child,.scene-placeholder {width:45%}
+.scene-rows i {height:54px}
+@media (hover:hover) {
+  .track-menu:not([open]) summary,.journey button {opacity:0}
+  .album-track:is(:hover,:focus-within) summary,.journey article:is(:hover,:focus-within) button {opacity:1}
+}
+@media(max-width:800px) {
+  .scene {grid-template-columns:100%;min-height:0;gap:20px;text-align:center;padding:10px 0 32px}
+  .scene-stage {width:min(74vw,340px)}
+  .scene-copy h1 {font-size:clamp(2rem,9vw,3.8rem);margin:10px 0}
+  .scene-actions {justify-content:center;margin-top:18px;gap:8px}
+  .scene-actions button {padding-inline:15px;height:44px;font-size:.85rem;gap:6px}
+  .scene-meta {font-size:.84rem}
+  .album-detail .album-track {grid-template-columns:20px 40px minmax(0,1fr) 37px 32px;gap:6px;padding-inline:0;min-height:64px}
+  .album-track__duration,.row-fav {display:none}
+  .mobile-fav {display:block}
+  .scene-loading .scene-stage {max-width:210px}
+}
+@keyframes scene-pulse {from{opacity:.6}}
+@keyframes meter {from{transform:scaleY(.22)}}
+@keyframes disc-turn {to{transform:rotate(360deg)}}
+@keyframes scene-rise {from{opacity:0;transform:translateY(15px) scale(.94)}}
+@keyframes slide-disc {from{translate:-48% 0}}
+@keyframes scene-title {from{clip-path:inset(0 0 100%);translate:0 16px}to{clip-path:inset(0)}}
+@keyframes scene-fade {from{opacity:0}}
+@media(prefers-reduced-motion:no-preference) {
+  ::view-transition-group(album-art) {animation-duration:.52s}
+  .scene-bg img {animation:scene-rise .8s both}
+  .scene-tilt {animation:scene-rise .55s backwards;transition:transform .22s;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+  .scene-tilt::before,.track-menu summary,.journey button {transition:opacity .25s}
+  .scene-tilt:hover::before {opacity:1}
+  .scene-disc {animation:slide-disc .84s .16s backwards,disc-turn 9s linear infinite;animation-play-state:running,paused;transition:translate .42s}
+  .scene[data-playing=true] .scene-disc {animation-play-state:running,running}
+  .scene-stage:hover .scene-disc {translate:6% 0}
+  .scene-copy h1 {animation:scene-title .54s .45s backwards}
+  .scene-meta,.scene-actions,.scene-bar {animation:scene-rise .42s backwards}
+  .scene-meta {animation-delay:.56s}
+  .scene-actions {animation-delay:.67s}
+  .album-track:not(.seen) {opacity:0}
+  .album-track.seen {animation:scene-fade .4s var(--delay) backwards}
+  .album-track img,.journey .album-cover {transition:transform .34s,box-shadow .34s}
+  .album-track:hover img {transform:scale(1.08)}
+  .journey article:hover .album-cover {transform:perspective(800px) rotateY(-5deg) scale(1.03);box-shadow:0 6px 24px color-mix(in srgb,var(--album-gold) 24%,transparent)}
+  .journey>div {scroll-behavior:smooth}
+  .scene-loading i,.scene-rows {animation:scene-pulse .9s infinite alternate}
+}
+@media(prefers-reduced-motion:reduce) {
+  .equalizer i {animation:none}
+  ::view-transition-group(*) {animation:none}
+}
+
+@media(max-width:760px) {
+  .scene-bar {top:64px}
+}
+.scene-profile {position:relative}
+.scene-loading {position:absolute;inset:0;pointer-events:none}
+.scene-loading .scene-bg {bottom:0}
+.scene-profile:has(> .scene-loading:only-child) {min-height:780px}
