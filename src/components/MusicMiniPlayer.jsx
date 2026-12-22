@@ -31,18 +31,18 @@ function MiniPlayerBar({ barRef, expand, open, art, gesture, hidden }) {
         <span className="mini-eq" aria-hidden="true"><i/><i/><i/><i/></span>
       </span>
       <span className="mini-copy" data-flip-id="studio-title" data-studio-flip-id="title">
-        <strong key={song._id}>{song.title}</strong>
+        <strong key={song._id}>{player.listening.room && "Nghe chung · "}{song.title}</strong>
         <small>{song.artistDetails?.name || song.artist}</small>
       </span>
       <ChevronUp size={16}/>
     </button>
     <div className="mini-main">
       <FavoriteSongButton key={song._id} song={song}/>
-      <button className="mini-extra" aria-label="Phát ngẫu nhiên" aria-pressed={player.shuffle} onClick={player.toggleShuffle}><Shuffle size={18}/></button>
+      <button className="mini-extra" aria-label="Phát ngẫu nhiên" aria-pressed={player.shuffle} disabled={!!player.listening.room} onClick={player.toggleShuffle}><Shuffle size={18}/></button>
       <button className="mini-extra" disabled={!player.hasPrevious} aria-label="Bài trước" onClick={() => player.skip(-1)}><SkipBack size={19} fill="currentColor"/></button>
-      <button className="mini-play" aria-label={playing ? "Tạm dừng" : "Phát bài hát"} onClick={player.toggle}><span aria-hidden="true" className="studio-play-glyph"/></button>
+      <button className="mini-play" disabled={player.roomLocked && !player.canJoinAudio} aria-label={playing ? "Tạm dừng" : "Phát bài hát"} onClick={player.toggle}><span aria-hidden="true" className="studio-play-glyph"/></button>
       <button disabled={!player.hasNext} aria-label="Bài tiếp theo" onClick={() => player.skip(1)}><SkipForward size={19} fill="currentColor"/></button>
-      <button className="mini-extra" aria-label={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} aria-pressed={player.repeat} onClick={player.toggleRepeat}>{player.repeatMode === "ONE" ? <Repeat1 size={19}/> : <Repeat size={19}/>}</button>
+      <button className="mini-extra" aria-label={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} aria-pressed={player.repeat} disabled={!!player.listening.room} onClick={player.toggleRepeat}>{player.repeatMode === "ONE" ? <Repeat1 size={19}/> : <Repeat size={19}/>}</button>
     </div>
     <div className="mini-tools">
       <MusicVolume/>

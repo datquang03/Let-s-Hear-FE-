@@ -1,3 +1,4 @@
+import { signalRoomConnection } from "../services/roomsApi";
 import useNotificationSound from "./useNotificationSound";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { getMediaUrl } from "../utils/mediaUrl";
@@ -155,7 +156,9 @@ export default function NotificationBell() {
     socket.on("connect", syncNotifications);
     socket.on("notifications:changed", syncNotifications);
     const notifyRoom = detail => window.dispatchEvent(new CustomEvent("listening-room", { detail }));
-    const reconnectRoom = () => notifyRoom(null);
+    const reconnectRoom = () => signalRoomConnection(true);
+    const disconnected = () => signalRoomConnection(false);
+    socket.on("disconnect", disconnected);
     socket.on("room:changed", notifyRoom);
     socket.on("connect", reconnectRoom);
     socket.connect();
@@ -177,7 +180,9 @@ export default function NotificationBell() {
       controller.abort();
       socket.off("room:changed", notifyRoom);
       socket.off("connect", reconnectRoom);
+      socket.off("disconnect", disconnected);
       socket.disconnect();
+      disconnected();
     };
   }, [accountId, refresh]);
   useEffect(() => {

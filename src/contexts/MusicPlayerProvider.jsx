@@ -354,7 +354,7 @@ export default function MusicPlayerProvider({ children }) {
     const player = audio.current;
     if (!room || !song || !player.readyState || player.error) return;
     const target = roomPosition(room, player.duration);
-    if (Math.abs(target - player.currentTime) > .75) player.currentTime = target;
+    if (Math.abs(target - player.currentTime) > (room.playing && !room.forceSeek ? .75 : .05)) player.currentTime = target;
     if (!room.playing) player.pause();
     else if (player.paused && target < player.duration) void resume();
   }
@@ -1066,6 +1066,7 @@ export default function MusicPlayerProvider({ children }) {
   };
   const roomNotice = () => { toast.info("Mở phòng nghe chung để quản lý phát nhạc."); navigate("/rooms"); return false; };
   const roomControls = room ? {
+    roomLocked: !host, canJoinAudio: room.playing && !playing,
     hasNext: host && Boolean(song), hasPrevious: false,
     close: listening.disconnect, playSong: roomNotice, playCollection: roomNotice, playFromQueue: roomNotice,
     startRadio: roomNotice, smartShuffle: roomNotice, toggleRepeat: roomNotice, toggleShuffle: roomNotice,

@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
-import { roomsApi } from "../services/roomsApi";
+import { roomsApi, roomConnected } from "../services/roomsApi";
 import songApi from "../services/songApi";
 
 export default function useRoom(account) {
   const [snapshot, set] = useState(null);
   const [loaded, setLoaded] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [enteringMode, setEntering] = useState("");
+  const [issue, setIssue] = useState("");
+  const [synced, setSynced] = useState(false);
+  const [failedSong, setFailedSong] = useState("");
+  const [retry, setRetry] = useState(0);
   const session = useRef(null);
   const room = snapshot?.account === account ? snapshot : null;
   const id = room?._id;
@@ -15,45 +20,67 @@ export default function useRoom(account) {
   useEffect(() => {
     const scope = { controller: new AbortController(), current: null };
     session.current = scope;
-    queueMicrotask(() => { set(null); setBusy(false); });
+    queueMicrotask(() => { set(null); setBusy(false); setEntering(""); setIssue(""); setSynced(false); setLoaded(null); });
     return () => scope.controller.abort();
   }, [account]);
 
   const disconnect = useCallback(() => {
     session.current.current = null;
+    session.current.epoch = (session.current.epoch ?? 0) + 1;
+    setSynced(false);
     set(null);
   }, []);
 
   async function request(key, path, body) {
     const scope = session.current;
     const { signal } = scope.controller;
+    const epoch = scope.epoch;
     const write = Boolean(body);
     const entering = !scope.current;
-    if (!account || signal.aborted || ((entering || write) && scope.lock)) return;
-    if (write || entering) { scope.lock = true; setBusy(true); }
+    const exclusive = entering || (write && path !== "/reactions");
+    if (!account || signal.aborted || (exclusive && scope.lock)) return;
+    if (exclusive) { scope.lock = true; setBusy(true); }
+    if (entering) {
+      setIssue("");
+      setEntering(!key ? "create" : path ? "join" : key);
+    }
     const sent = Date.now();
     try {
       const result = await roomsApi(key, path, body, signal);
-      if (signal.aborted || (!entering && scope.current?._id !== key)) return;
-      if (path === "/reactions") return;
+      if (signal.aborted || epoch !== scope.epoch || (!entering && scope.current?._id !== key)) return;
+      if (path === "/reactions") {
+        window.dispatchEvent(new CustomEvent("lounge-reaction",{detail:{roomId:key,emoji:body.emoji}}));
+        return true;
+      }
       const data = result?.data;
-      if (!data) return disconnect();
+      if (!data) { disconnect(); return true; }
       if (scope.current && (scope.current._id !== data._id || data.version < scope.current.version ||
-        (data.version === scope.current.version && data.serverTime < scope.current.serverTime))) return;
-      scope.current = { ...data, account, offset: data.serverTime - (sent + Date.now()) / 2 };
+        (data.version === scope.current.version && data.serverTime < scope.current.serverTime))) return true;
+      const forceSeek = body?.action === "SEEK" || scope.seekVersion === data.version;
+      scope.seekVersion = null;
+      scope.current = { ...data, account, forceSeek, offset: data.serverTime - (sent + Date.now()) / 2 };
       set(scope.current);
+      if (entering || !write) setSynced(roomConnected());
+      return true;
     } catch (error) {
-      if (signal.aborted || (!entering && scope.current?._id !== key)) return;
+      if (signal.aborted || epoch !== scope.epoch || (!entering && scope.current?._id !== key)) return;
       const status = error.response?.status;
+      if (entering) {
+        setIssue(status === 409 ? (key ? "Phòng đã đầy. Hãy thử một phòng khác." : "Bạn đã có 5 phòng đang mở.") :
+          status === 404 || status === 400 ? "Mã mời không hợp lệ hoặc phòng đã đóng." :
+          status === 429 ? "Quá nhiều yêu cầu. Vui lòng thử lại sau." : "Chưa thể kết nối. Hãy kiểm tra mạng và thử lại.");
+        return false;
+      }
+      if (!write) setSynced(false);
       if (status === 404 && !write) {
         disconnect();
         toast.info("Phòng đã đóng hoặc bạn đã rời phòng.");
-      } else if (write || entering) {
+      } else if (write) {
         toast.error(status === 409 ? "Phòng vừa thay đổi. Đang đồng bộ lại." : "Không thể hoàn tất yêu cầu phòng nghe.");
-        if (!entering && path === "/commands") void request(key, "", null);
+        if (path === "/commands") void request(key, "", null);
       }
     } finally {
-      if ((write || entering) && !signal.aborted) { scope.lock = false; setBusy(false); }
+      if (exclusive && !signal.aborted) { scope.lock = false; setBusy(false); if (entering) setEntering(""); }
     }
   }
 
@@ -68,10 +95,20 @@ export default function useRoom(account) {
       timer = setTimeout(() => reload(), 160);
     };
     function changed({ detail }) {
+      if (detail?.connection !== undefined) {
+        setSynced(false);
+        if (detail.connection) refresh();
+        return;
+      }
       if (!detail) return refresh();
       if (detail.roomId !== id) return;
+      if (detail.action === "SEEK") session.current.seekVersion = detail.version;
       if (detail.action === "CLOSE") return disconnect();
-      if (detail.action === "REACTION") return toast(detail.reaction?.emoji);
+      if (detail.action === "REACTION") {
+        if (detail.reaction?.user !== account && detail.reaction?.emoji)
+          window.dispatchEvent(new CustomEvent("lounge-reaction",{detail:{roomId:id,emoji:detail.reaction.emoji}}));
+        return;
+      }
       if (detail.version > session.current.current?.version || ["KICK", "LEAVE"].includes(detail.action)) refresh();
     }
     const visible = () => { if (!document.hidden) refresh(); };
@@ -83,19 +120,21 @@ export default function useRoom(account) {
       window.removeEventListener("listening-room", changed);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [id, disconnect]);
+  }, [id, disconnect, account]);
 
   useEffect(() => {
     if (!songId) return;
     const controller = new AbortController();
     songApi.getSongById(songId, { signal: controller.signal }).then(({ data }) => {
       if (!controller.signal.aborted) setLoaded(data);
-    }).catch(() => { if (!controller.signal.aborted) toast.error("Không thể tải bài trong phòng."); });
+    }).catch(() => { if (!controller.signal.aborted) setFailedSong(songId); });
     return () => controller.abort();
-  }, [songId, account]);
+  }, [songId, account, retry]);
 
   return {
-    room, host, busy, disconnect, track: loaded?._id === songId ? loaded : null,
+    room, host, busy, disconnect, enteringMode, issue, synced, failed: !!songId && failedSong === songId && loaded?._id !== songId,
+    retry: () => { setFailedSong(""); setRetry(n => n+1); },
+    track: loaded?._id === songId ? loaded : null,
     enter: (key, invite) => request(key, invite ? "/join" : "", invite ? { invite } : key ? null : {}),
     command: (action, fields = {}) => request(id, "/commands", { action, version: room.version, ...fields }),
     react: emoji => request(id, "/reactions", { emoji })

@@ -1,124 +1,105 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { toast } from "sonner";
+import { Clipboard, Disc3, Headphones, Users, ArrowUpRight, Radio } from "lucide-react";
+import { MotionConfig } from "motion/react";
 import { useMusicPlayer } from "../contexts/musicPlayerContext";
 import { roomsApi } from "../services/roomsApi";
-import { searchApi, validTerm } from "../services/searchApi";
-import songApi from "../services/songApi";
+import { getMediaUrl } from "../utils/mediaUrl";
+import { parseInvite } from "../contexts/roomClock";
+import { useDetails } from "./roomData";
+import RoomStudio from "./RoomStudio";
 import "./rooms.css";
 
-function Lobby({ enter, busy }) {
-  const [rooms, setRooms] = useState(null);
-  const [code, setCode] = useState("");
+function Spaces({ account, enter, busy }) {
+  const [rooms,setRooms] = useState(null);
+  const [limit,more] = useState(3);
+  const [revision,retry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    roomsApi("", "", null, controller.signal).then(({ data }) => setRooms(data))
-      .catch(() => { if (!controller.signal.aborted) setRooms(false); });
+    roomsApi("", "", null, controller.signal).then(({ data }) => {
+      if (!controller.signal.aborted) setRooms(data);
+    }).catch(() => { if (!controller.signal.aborted) setRooms(false); });
     return () => controller.abort();
-  }, []);
-  const [id, invite] = code.trim().split(/\s+/);
-  return <>
-    <section>
-      <h2>Mở phòng mới</h2>
-      <p>Mời tối đa 19 người khác cùng nghe và bình chọn bài tiếp theo.</p>
-      <button disabled={busy} onClick={() => enter("")}>Tạo phòng</button>
-    </section>
-    <section>
-      <h2>Nhận được lời mời?</h2>
-      <form onSubmit={e => { e.preventDefault(); void enter(id, invite); }}>
-        <input type="password" autoComplete="off" aria-label="Mã phòng và mã mời" placeholder="Dán lời mời riêng" value={code} onChange={e => setCode(e.target.value)} />
-        <button disabled={busy || !/^[a-f0-9]{24}$/i.test(id) || !/^[\w-]{32}$/.test(invite)}>Tham gia</button>
-      </form>
-    </section>
-    <section><h2>Phòng của bạn</h2>
-      {rooms === null ? "Đang tải…" : !rooms ? "Không tải được danh sách phòng." : !rooms.length ? "Bạn chưa tham gia phòng nào." :
-        rooms.map(r => <button disabled={busy} key={r._id} onClick={() => enter(r._id)}>Mở phòng · {r._id.slice(-6)}</button>)}
-    </section>
-  </>;
+  }, [revision]);
+  const visible = rooms ? rooms.slice(0,limit) : [];
+  const details = useDetails("room",visible.map(r=>r._id));
+  const songs = useDetails("song",visible.map(r=>details[r._id]?.song));
+  return <section className="lr-spaces">
+    <h2>Phòng của bạn</h2>
+    {rooms === null ? <div className="lr-skeleton" role="status" aria-label="Đang tải phòng"/> :
+      !rooms ? <button onClick={() => retry(n=>n+1)}>Không tải được phòng · Thử lại</button> :
+      !rooms.length ? <div className="lr-empty"><Headphones/>Âm nhạc hay hơn khi được sẻ chia.</div> :
+      <div>{visible.map(r => {
+        const detail = details[r._id];
+        const track = songs[detail?.song];
+        return <button key={r._id} disabled={busy} onClick={() => enter(r._id)} title="Quay lại phòng">
+          {track?.coverImage ? <img src={getMediaUrl(track.coverImage)} loading="lazy" alt=""/> : <Disc3/>}
+          <span><b>Phòng · {r._id.slice(-6)}</b>
+            <small>{r.host===account ? "Chủ phòng" : "Thành viên"}{detail && " · "+detail.count+"/20"}</small>
+            {detail && <small>{detail.playing ? "Đang phát" : detail.song ? "Tạm dừng" : "Chưa có bài"} {track?.title}</small>}
+            <span>Quay lại phòng ↗</span>
+          </span>
+        </button>;
+      })}</div>}
+    {rooms?.length > limit && <button onClick={()=>more(n=>n+3)}>Xem thêm phòng</button>}
+  </section>;
 }
 
-function QueueItem({ item, current, account, host, command, busy }) {
-  const [song, setSong] = useState(null);
-  useEffect(() => {
-    if (current) return;
-    const controller = new AbortController();
-    songApi.getSongById(item.song, { signal: controller.signal }).then(({ data }) => setSong(data)).catch(() => {});
-    return () => controller.abort();
-  }, [item.song, current]);
-  const voted = item.votes.includes(account);
-  return <div className="room-row">
-    <span>{current ? "Đang chọn" : song ? song.title + " · " + song.artist : "Bài " + item.song.slice(-6)}</span>
-    {!current && <button aria-pressed={voted} disabled={busy} onClick={() => command(voted ? "UNVOTE" : "VOTE", { itemId:item._id })}>
-      {voted ? "Hủy bình chọn" : "Bình chọn"} · {item.votes.length}</button>}
-    {host && <button disabled={busy} onClick={() => command("REMOVE", { itemId:item._id })}>Gỡ</button>}
-  </div>;
-}
-
-function Party({ player, account }) {
-  const { room, host, busy, command, react, disconnect } = player.listening;
-  const [query, setQuery] = useState("");
-  const [matches, setMatches] = useState([]);
-  const [page, setPage] = useState(0);
-  const offset = Math.min(page, Math.max(0, Math.ceil(room.queue.length / 6) - 1)) * 6;
-  useEffect(() => {
-    if (!validTerm(query)) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      searchApi.find(query, true, controller.signal).then(({ data }) => {
-        if (!controller.signal.aborted) setMatches(data.songs);
-      }).catch(() => {});
-    }, 350);
-    return () => { controller.abort(); clearTimeout(timer); };
-  }, [query]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(room._id + " " + room.invite);
-      toast.success("Đã sao chép. Chỉ chia sẻ riêng với người bạn muốn mời.");
-    } catch { toast.error("Trình duyệt chặn sao chép."); }
+function Lobby({ account, listening }) {
+  const { busy,enter,enteringMode,issue } = listening;
+  const [code,setCode] = useState("");
+  const [message,setMessage] = useState("");
+  const pair = parseInvite(code);
+  async function paste() {
+    try { setCode(await navigator.clipboard.readText()); setMessage(""); }
+    catch { setMessage("Hãy dán lời mời trực tiếp vào ô nhập."); }
   }
-  return <>
-    <section>
-      <small>PHÒNG {room._id.slice(-6)} · {host ? "CHỦ PHÒNG" : "THÀNH VIÊN"} · {room.members.length}/20</small>
-      <h2>{player.song?.title ?? (room.queue.length ? "Đang tải bài…" : "Thêm bài đầu tiên")}</h2>
-      <p>{player.error || player.song?.artist}</p>
-      {player.song && (host || (room.playing && !player.playing)) &&
-        <button disabled={busy} onClick={player.toggle}>{room.playing ? player.playing ? "Tạm dừng" : "Tham gia nghe" : "Phát"}</button>}
-      {host && room.queue.length > 0 && <button disabled={busy} onClick={() => command("NEXT")}>Bài tiếp</button>}
-      <div>{["❤️","🔥","👏","🎵","😂","👍"].map(emoji => <button key={emoji} disabled={busy} onClick={() => react(emoji)}>{emoji}</button>)}</div>
-    </section>
-    <section>
-      <h2>Hàng đợi · {room.queue.length}</h2>
-      <input type="search" maxLength={80} placeholder="Tìm bài để thêm…" aria-label="Tìm bài" value={query} onChange={e => { setQuery(e.target.value); setMatches([]); }} />
-      {matches.map(s => <div className="room-row" key={s._id}><span>{s.title} · {s.artist}</span>
-        <button disabled={busy} onClick={() => command("ADD", { songId:s._id })}>+ Thêm</button></div>)}
-      {room.queue.slice(offset, offset + 6).map((item,i) => <QueueItem key={item._id} {...{ item, account, host, busy, command }} current={offset + i === 0} />)}
-      {offset > 0 && <button onClick={() => setPage(offset / 6 - 1)}>Trang trước</button>}
-      {offset + 6 < room.queue.length && <button onClick={() => setPage(offset / 6 + 1)}>Trang sau</button>}
-    </section>
-    <section><h2>Quản lý phòng</h2>
-      {host && <>
-        <button onClick={copy}>Sao chép lời mời</button>
-        <button disabled={busy} onClick={() => command("ROTATE_INVITE")}>Đổi mã mời</button>
-        {room.members.filter(id => id !== account).map(userId => <div className="room-row" key={userId}>
-          <Link to={"/profile/" + userId}>Thành viên · {userId.slice(-6)}</Link>
-          <button disabled={busy} onClick={() => window.confirm("Chuyển quyền chủ phòng?") && command("TRANSFER", { userId })}>Trao quyền</button>
-          <button disabled={busy} onClick={() => window.confirm("Mời thành viên này ra khỏi phòng?") && command("KICK", { userId })}>Mời ra</button>
-        </div>)}
-      </>}
-      <div><button disabled={busy} onClick={disconnect}>Về nghe riêng</button>
-        <button disabled={busy} onClick={() => command("LEAVE")}>Rời phòng</button>
-        {host && <button disabled={busy} onClick={() => window.confirm("Đóng phòng cho tất cả thành viên?") && command("CLOSE")}>Đóng phòng</button>}
+  return <div className="lr-lobby">
+    <header className="lr-hero">
+      <div className="lr-record" aria-hidden="true"><Disc3/></div>
+      <div className="lr-wrap">
+        <small className="lr-kicker"><Radio size={18}/> LET'S HEAR / SOCIAL AUDIO</small>
+        <h1>Cùng một giai điệu.<br/><em>Cùng một nhịp.</em></h1>
+        <p>Mở một phòng nghe riêng, mời bạn bè và cùng bình chọn bài hát tiếp theo.</p>
+        <span><Users size={17}/> Tối đa 20 người mỗi phòng</span>
       </div>
-    </section>
-  </>;
+    </header>
+    <div className="lr-wrap">
+      {!account ? <Link className="lr-primary" to="/login">Đăng nhập để nghe chung</Link> : <>
+        <div className="lr-actions">
+          <section><Headphones/><h2>Tạo không gian nghe.</h2><p>Bạn là chủ phòng và có thể mời bạn bè bằng mã riêng.</p>
+            <button className="lr-primary" disabled={busy} onClick={()=>enter("")}>{enteringMode==="create"?"Đang tạo phòng…":"Tạo phòng nghe"}<ArrowUpRight size={18}/></button>
+          </section>
+          <form onSubmit={e=>{e.preventDefault();if(pair) void enter(...pair);}}>
+            <Users/><h2>Tham gia cùng bạn bè.</h2><p>Dán lời mời gồm ID phòng và mã mời từ chủ phòng.</p>
+            <div><label><input type="password" autoComplete="off" value={code} onChange={e=>{setCode(e.target.value);setMessage("");}}
+              placeholder="Dán lời mời riêng" aria-label="Mã phòng và mã mời"/>
+              <button type="button" onClick={paste} aria-label="Dán lời mời"><Clipboard size={17}/></button></label>
+              <button disabled={busy || !pair}>{enteringMode==="join"?"Đang vào…":"Tham gia phòng"}</button></div>
+            {(message || (code && !pair)) && <small role="alert">{message || "Vui lòng dán đầy đủ ID phòng và mã mời."}</small>}
+          </form>
+        </div>
+        {issue && <p role="alert">{issue}</p>}
+        <Spaces {...{account,enter,busy}}/>
+      </>}
+    </div>
+    {enteringMode && <div className="lr-connecting" role="status"><div className="lr-record"><Disc3/></div>
+      <b>Let's Hear</b>Đang kết nối không gian nghe…
+      <div className="lr-placeholder" aria-hidden="true">
+        <div>{[1,2,3].map(n=><i className="lr-skeleton" key={n}/>)}</div>
+        <div><i className="lr-skeleton"/><i className="lr-skeleton"/></div>
+        <div>{[1,2,3].map(n=><i className="lr-skeleton" key={n}/>)}</div>
+      </div></div>}
+  </div>;
 }
 
 export default function RoomsPage() {
   const player = useMusicPlayer();
-  const account = useSelector(s => s.auth.currentUser?._id ?? s.auth.currentUser?.id);
-  return <main className="rooms"><small>LET’S HEAR / LISTEN TOGETHER</small><h1>Nghe chung</h1>
-    {!account ? <Link to="/login">Đăng nhập để tham gia</Link> : player.listening.room ?
-      <Party player={player} account={account} /> : <Lobby key={account} {...player.listening} />}
-  </main>;
+  const account = useSelector(s=>s.auth.currentUser?._id ?? s.auth.currentUser?.id);
+  const room = player.listening.room;
+  return <MotionConfig reducedMotion="user"><main className="rooms">
+    {room ? <RoomStudio key={room._id} player={player} account={account}/> :
+      <Lobby key={account} account={account} listening={player.listening}/>}
+  </main></MotionConfig>;
 }

@@ -27,9 +27,9 @@ export default function StudioTimeline({ player, mini = false, covered = false }
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
-  const canSeek = Number.isFinite(duration) && duration > 0;
+  const canSeek = !player.roomLocked && Number.isFinite(duration) && duration > 0;
   const metadataDuration = Number.isFinite(song.durationSeconds) && song.durationSeconds > 0 ? song.durationSeconds : 0;
-  const total = canSeek ? duration : metadataDuration;
+  const total = duration > 0 ? duration : metadataDuration;
   const progress = total ? Math.max(0, Math.min(100, ((draft ?? position) / total) * 100)) : 0;
   const preview = draft !== null && total ? draft / total : hover;
   const rail = useRef(null);

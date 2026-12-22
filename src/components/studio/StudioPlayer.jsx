@@ -239,7 +239,7 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
           <button className="studio-icon" aria-label="Dừng và đóng trình phát" title="Dừng và đóng trình phát" onClick={player.close}><X size={20}/></button>
         </div>
       </> : <>
-      <div className="studio-chrome__label"><span>Let’s Hear / Listening Studio</span><strong>Đang nghe</strong></div>
+      <div className="studio-chrome__label"><span>Let’s Hear / Listening Studio</span><strong>{player.listening.room ? "Nghe chung · " + player.listening.room._id.slice(-6) : "Đang nghe"}</strong></div>
       <div className="studio-chrome__actions">
         <button type="button" className="studio-icon" title="Lịch sử nghe" aria-label="Lịch sử nghe" aria-expanded={drawer === "history"} onClick={(event) => openDrawer("history", event)}><History size={19} /></button>
         <button type="button" className="studio-icon" title="Hiệu ứng hình ảnh" aria-label="Hiệu ứng hình ảnh" aria-expanded={drawer === "effects"} onClick={(event) => openDrawer("effects", event)}><SlidersHorizontal size={19} /></button>
@@ -278,14 +278,14 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
           </div>
           <StudioTimeline key={song._id} player={player} />
           <div className="studio-controls__transport" role="group" aria-label="Điều khiển phát nhạc">
-            <button type="button" className="studio-icon" aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên" aria-pressed={player.shuffle} onClick={player.toggleShuffle}><Shuffle size={20} /></button>
+            <button type="button" className="studio-icon" aria-label="Phát ngẫu nhiên" title="Phát ngẫu nhiên" aria-pressed={player.shuffle} disabled={!!player.listening.room} onClick={player.toggleShuffle}><Shuffle size={20} /></button>
             <button type="button" className="studio-icon" aria-label="Bài trước" title="Bài trước" disabled={!player.hasPrevious} onClick={() => player.skip(-1)}><SkipBack size={26} fill="currentColor" /></button>
-            <button type="button" className="studio-play" aria-label={player.playing ? "Tạm dừng" : "Phát bài hát"} title={player.playing ? "Tạm dừng" : "Phát bài hát"}
+            <button type="button" className="studio-play" disabled={player.roomLocked && !player.canJoinAudio} aria-label={player.playing ? "Tạm dừng" : "Phát bài hát"} title={player.playing ? "Tạm dừng" : "Phát bài hát"}
               onClick={() => { if (!sheet && mode !== "pure" && !matchMedia("(prefers-reduced-motion: reduce)").matches) meter.activate(); player.toggle(); }}>
               <span aria-hidden="true" className="studio-play-glyph" />
             </button>
             <button type="button" className="studio-icon" aria-label="Bài tiếp theo" title="Bài tiếp theo" disabled={!player.hasNext} onClick={() => player.skip(1)}><SkipForward size={26} fill="currentColor" /></button>
-            <button type="button" className="studio-icon" aria-label={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} title={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} aria-pressed={player.repeat} onClick={player.toggleRepeat}>{player.repeatMode === "ONE" ? <Repeat1 size={20}/> : <Repeat size={20}/>}</button>
+            <button type="button" className="studio-icon" aria-label={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} title={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} aria-pressed={player.repeat} disabled={!!player.listening.room} onClick={player.toggleRepeat}>{player.repeatMode === "ONE" ? <Repeat1 size={20}/> : <Repeat size={20}/>}</button>
           </div>
           {sheet && <div className="sheet-volume">
             <button className="studio-icon" aria-label={player.muted ? "Bật tiếng" : "Tắt tiếng"} onClick={player.toggleMute}>
