@@ -103,6 +103,7 @@ const send = async (method, url, data) => {
 };
 const comment = (id, cid) => commentsPath(id) + "/" + encodeURIComponent(cid);
 export const commentApi = {
+  mentions: (id, q, signal) => get(commentsPath(id) + "/mentions", { q }, signal),
   edit: (id, cid, content) => send("patch", comment(id, cid), { content }),
   remove: (id, cid) => send("delete", comment(id, cid)),
   pin: (id, cid, pinned) => send("put", comment(id, cid) + "/pin", { pinned }),

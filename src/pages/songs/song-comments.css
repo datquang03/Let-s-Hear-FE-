@@ -196,3 +196,31 @@
   .song-comments article .sound-comment-item__footer { grid-template-columns:minmax(0,1fr); }
   .sound-comment-item__footer .sound-comment-item__reply { justify-self:start; }
 }
+
+
+.mention-input { min-width:0; }
+.mention-input small { display:block; font-variant-numeric:tabular-nums; text-align:right; margin-top:4px; }
+.mention-input [role=alert] { font-size:.84rem; }
+.song-comments .comments-text { white-space:pre-wrap; }
+.song-comments .comment-mention { color:var(--detail-gold); padding-inline:3px; border-radius:5px; background:color-mix(in srgb,var(--detail-gold) 11%,transparent); }
+.song-comments .comment-mention:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:3px; }
+.song-comments article[data-mentioned] { background:color-mix(in srgb,var(--detail-gold) 12%,transparent); box-shadow:inset 3px 0 var(--detail-gold); border-radius:10px; }
+.mention-popup {
+  position:fixed; z-index:12000; box-sizing:border-box; overflow:auto; overscroll-behavior:contain;
+  padding:6px; border:1px solid var(--detail-line); border-radius:17px; color:var(--detail-text);
+  background:linear-gradient(var(--detail-panel),var(--detail-panel)),var(--detail-bg);
+  box-shadow:0 14px 42px #0003; scrollbar-width:thin; font-size:14px;
+}
+.mention-popup>strong { display:block; color:var(--detail-muted); font-size:10px; padding:8px 10px; letter-spacing:.15em; text-transform:uppercase; }
+.mention-popup [role=option] { cursor:pointer; display:flex; gap:10px; padding:7px 10px; border-radius:11px; align-items:center; overflow-wrap:anywhere; }
+.mention-popup [aria-selected=true] { background:color-mix(in srgb,var(--detail-gold) 14%,transparent); }
+.mention-popup [role=option]>span { position:relative; display:grid; place-items:center; background:var(--detail-line); width:34px; height:34px; flex:none; border-radius:50%; overflow:hidden; font-weight:700; }
+.mention-popup img { position:absolute; width:100%; height:100%; object-fit:cover; }
+.mention-popup mark { background:transparent; color:var(--detail-gold); font-weight:750; }
+.mention-popup [role=status] { padding:8px 10px; font-size:.82rem; }
+.mention-loading i { display:block; height:30px; margin:6px; border-radius:10px; background:currentColor; opacity:.08; }
+@media (prefers-reduced-motion:no-preference) {
+  .song-comments .sound-comment-item { transition:background-color .28s,box-shadow .28s; }
+  .mention-loading i { animation:mention-wait 1s ease-in-out infinite alternate; }
+  @keyframes mention-wait { to {opacity:.15} }
+}

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Ellipsis, Headphones, Pause, Play } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -10,7 +10,7 @@ import { groupHistory } from "./historyData";
 function Skeleton({ count = 7 }) {
   return <div role="status" aria-label="Đang tải lịch sử" className="activity-loading">
     {count > 2 && <i/>}
-    {Array.from({length:count}, (_,i) => <div key={i}><i/><span><i/><i/></span><i/><i/></div>)}
+    {Array.from({length:count}, (_,i) => <div key={i}><i/><span><i/><i/></span><i/><i/><i/></div>)}
   </div>;
 }
 
@@ -22,20 +22,20 @@ const HistoryRow = memo(function HistoryRow({ entry, time, playing, onPlay, onMe
   const album = t.albumDetails?.name ?? t.album;
   const cover = getMediaUrl(t.coverImage);
   const Icon = playing ? Pause : Play;
-  return <li className="activity-row" data-playing={playing} draggable={!!t.audioFile}
+  return <li className="activity-row" data-playing={playing} draggable={!!t.audioFile && !!onDrag}
     onDragStart={e => {
       if (e.target.closest("a,.favorite-song-control,.activity-more")) { e.preventDefault(); return; }
       e.dataTransfer.effectAllowed = "copy";
       e.dataTransfer.setData("application/x-letshear",entry._id);
-      onDrag(t);
-    }} onDragEnd={() => onDrag(null)}>
-    <button className="activity-hit" disabled={!t.audioFile} aria-label={(playing ? "Tạm dừng " : "Phát ") + t.title}
+      onDrag?.(t);
+    }} onDragEnd={() => onDrag?.(null)}>
+    <button className="activity-hit" disabled={!t.audioFile || !onPlay} aria-label={(playing ? "Tạm dừng " : "Phát ") + t.title}
       onClick={() => onPlay(t)}>
       <span>{cover && <img src={cover} draggable={false} loading="lazy" alt=""/>}<Icon size={19} fill="currentColor"/></span>
     </button>
     <div className="activity-copy">
-      <Link draggable={false} to={"/songs/"+t._id} onClick={dismiss}>{t.title}</Link>
-      <small>{artistId ? <Link draggable={false} to={"/artists/"+artistId} onClick={dismiss}>{artist}</Link> : artist}
+      <Link draggable={false} title={t.title} to={"/songs/"+t._id} onClick={dismiss}>{t.title}</Link>
+      <small title={[artist,album].filter(Boolean).join(" · ")}>{artistId ? <Link draggable={false} to={"/artists/"+artistId} onClick={dismiss}>{artist}</Link> : artist}
         {album && <span> · {album}</span>}</small>
     </div>
     <time dateTime={entry.listenedAt}>{time}</time>
@@ -51,15 +51,20 @@ export default function HistoryFeed({ player, dismiss, onMenu, onDrag, active })
   const [failed, setFailed] = useState(0);
   const sentinel = useRef(null);
   const request = useRef(null);
-  const latest = useRef(player);
-  useEffect(() => { latest.current = player; }, [player]);
+  const refresh = useRef(false);
+  const latest = useRef(null);
+  useLayoutEffect(() => { latest.current = { player, dismiss }; });
+  const navigate = useCallback(event => latest.current.dismiss(event), []);
   const play = useCallback(track => {
-    const p = latest.current;
+    const p = latest.current.player;
     if (p.song._id === track._id) p.toggle();
     else p.playSong(track);
   }, []);
   const load = useCallback(async page => {
-    if (request.current) return;
+    if (request.current) {
+      if (page === 1) refresh.current = true;
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     setPending(page);
@@ -80,31 +85,40 @@ export default function HistoryFeed({ player, dismiss, onMenu, onDrag, active })
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => { if (!cancelled) void load(1); });
+    return () => { cancelled = true; };
+  }, [load, player.listenStats]);
+  useEffect(() => {
+    if (!pending && refresh.current) {
+      refresh.current = false;
+      queueMicrotask(() => { if (sentinel.current) void load(1); });
+    }
+  }, [pending, load]);
+  useEffect(() => {
     return () => {
-      cancelled = true;
       request.current?.abort();
       request.current = null;
     };
-  }, [load, player.listenStats]);
+  }, [cache]);
   useEffect(() => {
     const node = sentinel.current;
     if (!active || pending || failed || !node || !cache.next()) return;
     const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
+      const nextPage = cache.next();
+      if (!entry.isIntersecting || !nextPage || !node.isConnected) return;
       observer.disconnect();
-      void load(cache.next());
+      void load(nextPage);
     }, { root:node.closest(".activity-scroll"), rootMargin:"0px 0px 160px" });
     observer.observe(node);
     return () => observer.disconnect();
   }, [active, pending, failed, entries, cache, load]);
   const groups = useMemo(() => groupHistory(entries ?? []), [entries]);
   return <AnimatePresence initial={false} mode="popLayout">
-    {pending && !entries ? <motion.div key="loading" exit={{opacity:0}} transition={{duration:.09}}><Skeleton/></motion.div> :
-      <motion.div key="feed" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.12}}>
+    {pending && !entries ? <motion.div key="loading" exit={{opacity:0}} transition={{duration:.2}}><Skeleton/></motion.div> :
+      <motion.div key="feed" initial={{opacity:0}} animate={{opacity:1}} transition={{duration:.2}}>
         {groups.map(([label,rows]) => <section key={label} className="activity-day">
-          <h3>{label}</h3>
+          <h3>{label}<span aria-hidden="true">{rows.length}</span></h3>
           <ul>{rows.map(({entry, time}) => <HistoryRow key={entry._id} entry={entry} time={time}
-            playing={player.playing && player.song._id === entry.song?._id} onPlay={play} onMenu={onMenu} onDrag={onDrag} dismiss={dismiss}/>)}</ul>
+            playing={player.playing && player.song._id === entry.song?._id} onPlay={player.listening?.room ? null : play} onMenu={onMenu} onDrag={onDrag} dismiss={navigate}/>)}</ul>
         </section>)}
         {failed ? <div role="alert" className="activity-empty">Không tải được lịch sử nghe.<button onClick={() => load(failed)}>Thử lại</button></div> :
           !groups.length && !pending ? <div className="activity-empty"><Headphones size={35}/><h3>Hành trình âm nhạc bắt đầu từ đây.</h3>

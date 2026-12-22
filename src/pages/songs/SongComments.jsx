@@ -1,3 +1,6 @@
+import { mentionCount, resolvedTags, tag } from "../../utils/mentions";
+import { toast } from "sonner";
+import MentionInput from "./MentionInput";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
@@ -13,12 +16,12 @@ import "./song-comments.css";
 const limit = 20;
 const dates = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
 
-function Composer({ songId, parent, onPosted }) {
-  const [draft, setDraft] = useState("");
+function Composer({ songId, parent, onPosted, replyTo, hidden }) {
+  const [draft, setDraft] = useState(() => replyTo ? tag(replyTo)+" " : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const content = draft.trim();
-  const valid = content.length > 0 && content.length <= 2000;
+  const valid = content.length > 0 && content.length <= 2000 && mentionCount(content) <= 5;
   const label = parent ? "Viết phản hồi…" : "Chia sẻ cảm nhận về bài hát…";
 
   async function submit(event) {
@@ -37,15 +40,26 @@ function Composer({ songId, parent, onPosted }) {
     }
   }
 
-  return <form onSubmit={submit}>
-    <textarea aria-label={label} placeholder={label} rows={2} disabled={busy}
-      value={draft} onChange={event => setDraft(event.target.value)} />
+  return <form hidden={hidden} onSubmit={submit}>
+    <MentionInput songId={songId} label={label} value={draft} setValue={setDraft} disabled={busy || hidden}/>
     <div className="comments-actions">
-      <small>{content.length}/2000</small>
       <button disabled={busy || !valid}>{busy ? "Đang gửi…" : parent ? "Gửi phản hồi" : "Gửi bình luận"}</button>
     </div>
     {error && <p role="alert">{error}</p>}
   </form>;
+}
+
+function CommentText({ item }) {
+  const { currentUser } = useAuth();
+  const self = currentUser?._id ?? currentUser?.id;
+  const parts = [];
+  let cursor = 0;
+  for (const { user, username, start, end } of resolvedTags(item.content,item.mentions)) {
+    parts.push(item.content.slice(cursor,start));
+    parts.push(<Link className="comment-mention" key={start} to={self === user ? "/profile" : "/profile/" + encodeURIComponent(user)}><strong>@{username}</strong></Link>);
+    cursor = end;
+  }
+  return <p className="comments-text">{parts}{item.content.slice(cursor)}</p>;
 }
 
 function Comment({ item, icons, songId, onAdded, nested, refresh }) {
@@ -96,7 +110,7 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
   }
 
   async function manage(type) {
-    if (busy) return;
+    if (busy || (type === "edit" && (!text.trim() || text.length > 2000 || mentionCount(text)>5))) return;
     setBusy(true);
     setError("");
     try {
@@ -133,7 +147,7 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
     }
   }
 
-  return <article className="sound-comment-item">
+  return <article id={"comment-"+item._id} className="sound-comment-item">
     <header className="sound-comment-item__header">
       <div className="sound-comment-item__identity">
         {authorId ? <Link className="comments-author" to={own ? "/profile" : "/profile/" + encodeURIComponent(authorId)}>{identity}</Link> : identity}
@@ -150,7 +164,7 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
       </div></details>}
       </div>
     </header>
-    <p className="comments-text">{item.content}</p>
+    <CommentText item={item}/>
     <div className="comments-actions sound-comment-item__footer">
       <div className="sound-comment-item__reactions">
         {icons.filter(icon => (reaction.reactions[icon] || 0) > 0).map(icon => <button className="sound-comment-item__reaction" key={icon} type="button" disabled={busy || !currentUser} aria-pressed={reaction.myReaction === icon} onClick={() => react(icon)}>{icon} {reaction.reactions[icon]}</button>)}
@@ -165,17 +179,17 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
     {error && <p role="alert">{error}</p>}
     {action && <form onSubmit={event => { event.preventDefault(); void manage(action); }}>
       {action === "delete" ? <p>{nested ? "Xóa phản hồi này?" : "Xóa bình luận và mọi phản hồi?"}</p> :
-        <textarea rows={2} aria-label={action === "edit" ? "Sửa bình luận" : "Lý do báo cáo"}
-          placeholder={action === "edit" ? "Nội dung" : "Lý do báo cáo"} value={text}
-          maxLength={action === "edit" ? 2000 : 500} onChange={event => setText(event.target.value)} />}
+        action === "edit" ? <MentionInput songId={songId} label="Sửa bình luận" value={text} setValue={setText} disabled={busy}/> :
+        <textarea rows={2} aria-label="Lý do báo cáo" placeholder="Lý do báo cáo" value={text}
+          maxLength={500} onChange={event => setText(event.target.value)} />}
       <div className="comments-actions">
         <button type="button" disabled={busy} onClick={() => setAction("")}>Hủy</button>
-        <button disabled={busy || (action !== "delete" && !text.trim())}>
+        <button disabled={busy || (action === "edit" && (text.length>2000 || mentionCount(text)>5)) || (action !== "delete" && !text.trim())}>
           {action === "delete" ? "Xác nhận xóa" : action === "edit" ? "Lưu" : "Gửi báo cáo"}
         </button>
       </div>
     </form>}
-    {expanded && <Thread songId={songId} parent={item._id} replyCount={count} showComposer={replyOpen}
+    {expanded && <Thread songId={songId} parent={item._id} replyCount={count} showComposer={replyOpen} replyTo={!own && authorId ? item.author.username : null}
       onAdded={(delta = 1) => { setCount(n => n + delta); onAdded(delta); }} />}
   </article>;
 }
@@ -183,7 +197,9 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
 function CommentPage({ songId, parent, page, onPage, onAdded, sort }) {
   const request = useCallback(signal => songApi.getComments(songId, parent, page, limit, signal, sort),
     [songId, parent, page, sort]);
-  const { status, response, message, retry } = useSongRequest(request);
+  const location = useLocation();
+  const target = new URLSearchParams(location.search).get("commentId");
+  const { status, response, message, retry } = useSongRequest(request, !parent && target ? location.key : undefined);
   if (status === "loading") return <div className="inside-skeleton" role="status" aria-label="Đang tải bình luận" />;
   if (status !== "ready") return <p role="alert">{message} <button onClick={retry}>Thử lại</button></p>;
   const pages = Math.ceil(response.pagination.total / limit);
@@ -200,7 +216,7 @@ function CommentPage({ songId, parent, page, onPage, onAdded, sort }) {
   </>;
 }
 
-function Thread({ songId, parent = undefined, onAdded, replyCount = 0, showComposer = false }) {
+function Thread({ songId, parent = undefined, onAdded, replyCount = 0, showComposer = false, replyTo }) {
   const { currentUser } = useAuth();
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState("newest");
@@ -210,7 +226,7 @@ function Thread({ songId, parent = undefined, onAdded, replyCount = 0, showCompo
     setPage(parent ? Math.ceil((replyCount + 1) / limit) : 1);
     setRevision(n => n + 1);
   }
-  const composer = currentUser && <Composer songId={songId} parent={parent} onPosted={posted} />;
+  const composer = currentUser && <Composer hidden={!!parent && !showComposer} replyTo={replyTo} songId={songId} parent={parent} onPosted={posted} />;
   return <div className={parent ? "comments-replies" : undefined}>
     {!parent && (composer || <p><Link to="/login">Đăng nhập</Link> để bình luận và thả cảm xúc.</p>)}
     {!parent && <div className="comments-actions">
@@ -219,17 +235,46 @@ function Thread({ songId, parent = undefined, onAdded, replyCount = 0, showCompo
     </div>}
     <CommentPage sort={sort} key={page + "-" + revision} songId={songId} parent={parent}
       page={page} onPage={setPage} onAdded={onAdded} />
-    {parent && showComposer && composer}
+    {parent && composer}
   </div>;
 }
 
 export default function SongComments({ song }) {
-  const { hash } = useLocation();
+  const { hash, search, key } = useLocation();
   useEffect(() => {
     if (hash !== "#song-comments") return;
-    const frame = requestAnimationFrame(() => document.getElementById("song-comments")?.scrollIntoView());
-    return () => cancelAnimationFrame(frame);
-  }, [hash, song._id]);
+    const section = document.getElementById("song-comments");
+    const target = new URLSearchParams(search).get("commentId");
+    let marked, timer, observer;
+    const find = () => {
+      const row = document.getElementById("comment-" + target);
+      if (!row || !section.contains(row)) return false;
+      marked = row;
+      marked.scrollIntoView({ block:"center" });
+      marked.dataset.mentioned = "true";
+      clearTimeout(timer);
+      observer?.disconnect();
+      timer = setTimeout(() => { delete marked.dataset.mentioned; },2500);
+      return true;
+    };
+    const frame = requestAnimationFrame(() => {
+      if (target && find()) return;
+      section.scrollIntoView();
+      if (!target) return;
+      observer = new MutationObserver(find);
+      observer.observe(section,{ childList:true, subtree:true });
+      timer = setTimeout(() => {
+        observer.disconnect();
+        if (!section.querySelector(".inside-skeleton")) toast.info("Chưa tìm thấy bình luận trên trang này. Có thể đó là phản hồi hoặc bình luận đã bị xóa.");
+      },3500);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      clearTimeout(timer);
+      if (marked) delete marked.dataset.mentioned;
+    };
+  }, [hash, search, key, song._id]);
   const { currentUser } = useAuth();
   const [count, setCount] = useState(song.commentCount);
   return <section id="song-comments" className="inside-card song-comments" aria-labelledby="comments-heading" style={{ "--comment-art": `url(${getMediaUrl(song.coverImage)})` }}>

@@ -712,3 +712,26 @@ body:has(.lh-library) .site-bell section { background:#211c29; color:#f5f0f7; }
   .site-nav:has(.site-bell) .site-nav__actions { gap:2px; margin-left:2px; }
   .site-nav:has(.site-bell) .site-brand { font-size:17px; gap:4px; }
 }
+
+.site-bell section { max-height:min(74dvh,620px); scrollbar-width:thin; }
+.site-bell :is(button,a,summary,input):focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+.site-bell .bell-tools { display:grid; grid-template-columns:auto 1fr 40px 40px; gap:3px; margin:8px 0 12px; }
+.site-bell .bell-tools button { min-width:0; padding-inline:7px; min-height:39px; }
+.site-bell .bell-tools button:nth-child(2) { justify-self:start; }
+.bell-settings { grid-column:1/-1; padding:10px 12px; background:#988aba12; border-radius:14px; margin-top:6px; font-size:13px; }
+.bell-settings label { display:flex; align-items:center; gap:9px; min-height:36px; }
+.bell-settings input { accent-color:#8260bd; }
+.bell-settings input[type=range] { flex:1; min-width:0; }
+.site-bell article { padding-inline:5px; border-radius:12px; border-top:none; margin-bottom:3px; }
+.site-bell article[data-unread=true] { background:#988aba10; }
+.site-bell article:before { content:""; flex:none; width:8px; }
+.site-bell article a { display:flex; gap:12px; min-width:0; align-items:center; line-height:1.5; }
+.bell-avatar { position:relative; flex:none; width:38px; height:38px; background:#988aba30; border-radius:50%; display:grid; place-items:center; font-weight:700; }
+.bell-avatar img { position:absolute; width:100%; height:100%; object-fit:cover; border-radius:50%; }
+.bell-avatar svg { position:absolute; bottom:-2px; right:-3px; background:#ede8fa; color:#4a3376; padding:3px; border-radius:50%; }
+.bell-loading i { display:block; height:56px; margin:8px 0; background:currentColor; opacity:.07; border-radius:12px; }
+@media (prefers-reduced-motion:no-preference) {
+  .site-bell .bell-tools [aria-label="Âm báo"] svg { animation:site-badge-arrival .24s ease-out; }
+  .bell-loading i { animation:bell-wait 1s ease-in-out infinite alternate; }
+  @keyframes bell-wait { to {opacity:.13} }
+}

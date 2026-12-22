@@ -1090,7 +1090,10 @@ export default function MusicPlayerProvider({ children }) {
       getAudioElement, studioRef, playSong, playCollection, playFromQueue, toggle, skip, seek, changeVolume, close,
       addToQueue: (input, source) => enqueue(input, "playLastQueue", source),
       playNext: (input, source) => enqueue(input, "playNextQueue", source),
-      moveQueue: (lane, from, to) => updateQueue(s => move(s, lane, from, to)),
+      moveQueue: (lane, from, to, itemId) => updateQueue(s => {
+        const index = itemId ? s[lane].findIndex(item => item.queueItemId === itemId) : from;
+        return move(s, lane, index, to);
+      }),
       clearQueue, toggleAutoplay, favoriteChanges, isFavorite, updateFavorite,
       toggleRepeat, toggleShuffle: () => updateQueue(shuffled),
       toggleMute: () => {

@@ -29,6 +29,8 @@ export default function useQueueDrag(rows, lane, player) {
       row.removeAttribute("data-drag");
       list.removeEventListener("pointermove", move);
       list.removeEventListener("pointerup", finish);
+      list.removeEventListener("pointercancel", reset);
+      window.removeEventListener("blur", reset);
       list.removeEventListener("lostpointercapture", reset);
       document.removeEventListener("keydown", escape);
       cleanup.current = null;
@@ -36,16 +38,17 @@ export default function useQueueDrag(rows, lane, player) {
     function escape(event) {
       if (event.key === "Escape") { event.preventDefault(); reset(); }
     }
-    function finish() {
-      if (ghost) { cancelAnimationFrame(frame); draw(); }
+    function finish(event) {
+      y = event.clientY;
+      if (ghost) { cancelAnimationFrame(frame); draw(true); }
       reset();
-      if (target !== index) player.moveQueue(lane,index,target);
+      if (target !== index) player.moveQueue(lane,index,target,rows[index].queueItemId);
     }
-    function draw() {
+    function draw(dropping = false) {
       const rect = scroll.getBoundingClientRect();
       const top = list.getBoundingClientRect().top;
       const step = Math.min(14,Math.max(-14,y < rect.top+42 ? (y-rect.top-42)/3 : Math.max(0,y-rect.bottom+42)/3));
-      if (step) scroll.scrollTop += step;
+      if (step && !dropping) scroll.scrollTop += step;
       target = Math.max(0,Math.min(rows.length-1, Math.round((y-grab-top)/height)));
       const localY = y-grab-panel.getBoundingClientRect().top;
       ghost.style.transform = "translateY("+localY+"px) scale(1.02)";
@@ -58,12 +61,13 @@ export default function useQueueDrag(rows, lane, player) {
           node.style.setProperty("--shift", shift+"px");
         }
       }
-      frame = requestAnimationFrame(draw);
+      if (!dropping) frame = requestAnimationFrame(() => draw());
     }
     function move(event) {
       y = event.clientY;
       if (ghost || Math.abs(y-start) < 6) return;
       ghost = row.cloneNode(true);
+      ghost.style.opacity = "1";
       ghost.classList.add("pq-ghost");
       ghost.setAttribute("aria-hidden","true");
       ghost.inert = true;
@@ -76,6 +80,8 @@ export default function useQueueDrag(rows, lane, player) {
     cleanup.current = reset;
     list.addEventListener("pointermove",move);
     list.addEventListener("pointerup",finish);
+    list.addEventListener("pointercancel",reset);
+    window.addEventListener("blur",reset);
     list.addEventListener("lostpointercapture",reset);
     document.addEventListener("keydown",escape);
   };

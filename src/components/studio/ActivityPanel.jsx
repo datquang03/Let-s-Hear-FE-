@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { X, ListEnd, ListStart, Play, Heart, Music2, User, Disc3 } from "lucide-react";
 import { MotionConfig } from "motion/react";
@@ -18,12 +18,12 @@ function Actions({ player, track, dismiss, close }) {
   const album = track.albumDetails?._id ?? track.albumId;
   const saved = player.isFavorite(track._id);
   const run = action => { close(); action(); };
-  return <dialog ref={ref} className="activity-actions" aria-label={"Tùy chọn "+track.title}
+  return <dialog ref={ref} className="activity-actions" data-lenis-prevent aria-label={"Tùy chọn "+track.title}
     onCancel={e => { e.preventDefault(); e.stopPropagation(); close(); }}
     onClick={e => { if (e.target === ref.current) close(); }}>
     <div>
       <header><b>{track.title}</b><button onClick={close} aria-label="Đóng tùy chọn"><X size={18}/></button></header>
-      {track.audioFile && <>
+      {track.audioFile && !player.listening?.room && <>
         <button onClick={() => run(() => player.song._id === track._id ? !player.playing && player.toggle() : player.playSong(track))}><Play/>Phát ngay</button>
         <button onClick={() => run(() => player.playNext(track) && toast.success("Sẽ phát tiếp theo"))}><ListStart/>Phát tiếp theo</button>
         <button onClick={() => run(() => player.addToQueue(track) && toast.success("Đã thêm vào cuối hàng đợi"))}><ListEnd/>Thêm vào cuối hàng đợi</button>
@@ -38,22 +38,37 @@ function Actions({ player, track, dismiss, close }) {
   </dialog>;
 }
 
-export default function ActivityPanel({ initial, player, art, closeRef, onClose, dismiss }) {
-  const [tab,setTab] = useState(initial);
+export default function ActivityPanel({ tab, player, art, onTab, closeRef, onClose, dismiss }) {
   const [visited,setVisited] = useState(false);
   const [menu,setMenu] = useState(null);
   const [drag,setDrag] = useState(null);
   const history = tab === "history";
   function select(value) {
-    setTab(value);
+    onTab(value);
     setVisited(true);
   }
+  const hover = useRef(null);
+  const stopHover = () => clearTimeout(hover.current);
+  useEffect(() => () => clearTimeout(hover.current), []);
+  useLayoutEffect(() => {
+    const drawer = closeRef.current?.closest("aside");
+    if (!drawer) return;
+    const siblings = [...drawer.parentElement.children].filter(node => node !== drawer && !node.matches(".studio-drawer-shade") && !node.inert);
+    for (const node of siblings) node.inert = true;
+    return () => { for (const node of siblings) node.inert = false; };
+  }, [closeRef]);
+  const dragTrack = useCallback(track => {
+    clearTimeout(hover.current);
+    setDrag(track);
+  }, []);
   function drop(e,next) {
+    stopHover();
     e.preventDefault();
     if (!drag) return;
     const ok = next ? player.playNext(drag) : player.addToQueue(drag);
     if (ok) toast.success(next ? "Sẽ phát tiếp theo" : "Đã thêm vào cuối hàng đợi");
     setDrag(null);
+    if (ok) select("queue");
   }
   return <MotionConfig reducedMotion="user">
     <div className="activity-art" aria-hidden="true">{art.layers.map((url,i) => url && <img key={url} alt="" src={url} data-front={i===art.layers.length-1}/>)}</div>
@@ -68,16 +83,23 @@ export default function ActivityPanel({ initial, player, art, closeRef, onClose,
           e.currentTarget.querySelector('[aria-selected="false"]').focus();
         }}>
         {["history","queue"].map((value,i) => <button key={value} id={"tab-"+value} role="tab" tabIndex={tab === value ? 0 : -1}
-          aria-selected={tab===value} aria-controls={"panel-"+value} onClick={() => select(value)}>{i ? "Phát tiếp theo" : "Lịch sử nghe"}</button>)}
+          aria-selected={tab===value} aria-controls={"panel-"+value} onClick={() => select(value)}
+          onDragEnter={() => {
+            if (!drag || value !== "queue" || !history) return;
+            stopHover();
+            hover.current = setTimeout(() => select("queue"), 420);
+          }} onDragLeave={stopHover}
+          onDragOver={e => { if (drag && value === "queue") { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }}
+          onDrop={e => { if (value === "queue") drop(e,true); }}>{i ? "Phát tiếp theo" : "Lịch sử nghe"}</button>)}
       </div>
     </div>
-    <div className="activity-scroll" role="tabpanel" id="panel-history" aria-labelledby="tab-history" inert={!history}>
-      {(history || visited) && <HistoryFeed player={player} active={history} dismiss={dismiss} onMenu={setMenu} onDrag={setDrag}/>}
+    <div className="activity-scroll" role="tabpanel" id="panel-history" aria-labelledby="tab-history" data-lenis-prevent inert={!history}>
+      {(history || visited) && <HistoryFeed player={player} active={history} dismiss={dismiss} onMenu={setMenu} onDrag={player.listening?.room ? null : dragTrack}/>}
     </div>
-    <div className="activity-scroll" role="tabpanel" id="panel-queue" aria-labelledby="tab-queue" inert={history}>
+    <div className="activity-scroll" role="tabpanel" id="panel-queue" aria-labelledby="tab-queue" data-lenis-prevent inert={history}>
       {(!history || visited) && <StudioQueue player={player} dismiss={dismiss}/>}
     </div>
-    {drag && <div className="activity-drop">{[true,false].map(next => <button key={String(next)}
+    {drag && <div className="activity-drop"><strong>{drag.title}</strong>{[true,false].map(next => <button key={String(next)}
       onDragOver={e => { e.preventDefault(); e.dataTransfer.dropEffect="copy"; e.currentTarget.dataset.over="true"; }}
       onDragLeave={e => delete e.currentTarget.dataset.over}
       onDrop={e => drop(e,next)}>{next ? "Phát tiếp theo" : "Thêm cuối hàng đợi"}</button>)}</div>}

@@ -84,15 +84,16 @@ function Cover({ track }) {
 function Row({ item, index, lane, player, drag }) {
   const { track } = item;
 
-  const move = to => player.moveQueue(lane, index, to);
-  return <motion.li data-index={index} layout="position"
+  const move = to => player.moveQueue(lane, index, to, item.queueItemId);
+  return <motion.li data-index={index} data-item={item.queueItemId} layout="position" transition={{layout:{type:"spring",stiffness:420,damping:40}}}
     initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="pq-row">
     <button className="pq-grip" title="Kéo hoặc dùng phím lên, xuống" aria-label={"Di chuyển " + track.title}
-      onPointerDown={event => drag(event,index)}
+      aria-keyshortcuts="ArrowUp ArrowDown" onPointerDown={event => drag(event,index)}
       onKeyDown={e => {
         if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
         e.preventDefault();
-        move(Math.max(0, index + (e.key === "ArrowUp" ? -1 : 1)));
+        const to = index + (e.key === "ArrowUp" ? -1 : 1);
+        if (to >= 0 && to < player[lane].length) move(to);
       }}><GripVertical size={17}/></button>
     <button className="pq-main" onClick={() => player.playFromQueue(item.queueItemId)}>
       <Cover track={track}/>
@@ -126,12 +127,13 @@ function Group({ player, lane, title }) {
 
 export default function StudioQueue({ player: p, dismiss }) {
   const t = p.song;
+  const source = p.current?.source ?? p.playbackContext;
   const types = { ALBUM:"Album", PLAYLIST:"Playlist", SAVED_PLAYLIST:"Playlist đã lưu", SINGLE:"Bài hát", ARTIST:"Nghệ sĩ",
     FAVORITES:"Yêu thích", SEARCH:"Tìm kiếm", CHART:"Bảng xếp hạng", RECOMMENDATION:"Đề xuất", RECENTLY_PLAYED:"Nghe gần đây", MOOD:"Cảm xúc" };
 
   return <MotionConfig reducedMotion="user" transition={{ duration: .27, ease: "easeOut" }}>
     <div className="pq">
-      <h3>Now playing <button onClick={p.clearQueue}>Xóa hàng đợi</button></h3>
+      <h3>Đang phát {p.queue.length > 1 && <button onClick={p.clearQueue}>Xóa hàng đợi</button>}</h3>
       <div className="pq-now">
         <motion.div key={t._id} initial={{ opacity: 0 }} animate={{ opacity: 1 }}><Cover track={t}/></motion.div>
         <Link to={"/songs/" + t._id} onClick={dismiss}><b>{t.title}</b><small>{t.artistDetails?.name ?? t.artist}</small>
@@ -139,6 +141,7 @@ export default function StudioQueue({ player: p, dismiss }) {
         {p.playing && <span className="pq-eq"><i/><i/><i/></span>}
         <button aria-label={p.playing ? "Tạm dừng" : "Phát"} onClick={p.toggle}>{p.playing ? <Pause/> : <Play/>}</button>
       </div>
+      {p.listening?.room ? <Link to="/rooms" className="pq-room" onClick={dismiss}>Quản lý hàng đợi trong phòng nghe chung →</Link> : <>
       <details className="pq-options"><summary>Tùy chọn bài hát</summary><SaveTrack playlistAdded={p.playlistAdded} key={t._id} track={t}/>
       <div className="pq-save"><button onClick={() => feedback(p,t,!p.hiddenIds?.includes(t._id))}>{p.hiddenIds?.includes(t._id) ? "Cho phép đề xuất lại" : "Không quan tâm"}</button></div>
       <div className="pq-save">
@@ -149,11 +152,14 @@ export default function StudioQueue({ player: p, dismiss }) {
       </div>
       </details>
       <Group player={p} lane="forward" title="Tiếp tục"/>
-      <Group player={p} lane="playNextQueue" title="Play next"/>
-      <h3>Playing from · {p.radio ? "Radio" : types[p.playbackContext?.type]}</h3><b>{p.playbackContext?.name}</b>
-      <Group player={p} lane="contextQueue" title="Up next"/>
-      <Group player={p} lane="playLastQueue" title="Play last"/>
-      <h3>{p.radio ? "Radio" : "AutoPlay"} <button aria-label="Tự động phát" aria-pressed={(!!p.radio || p.autoplayEnabled)} onClick={p.toggleAutoplay}>
+      <Group player={p} lane="playNextQueue" title="Ưu tiên phát tiếp"/>
+      {source && <div className="pq-source">
+        <small>Đang phát từ · {p.radio ? "Radio" : types[source.type] ?? "Thư viện"}</small>
+        <b title={source.name}>{source.name || t.title}</b>
+      </div>}
+      <Group player={p} lane="contextQueue" title="Tiếp theo"/>
+      <Group player={p} lane="playLastQueue" title="Cuối hàng đợi"/>
+      <h3 className="pq-auto">{p.radio ? "Radio" : "AutoPlay"} <button aria-label="Tự động phát" aria-pressed={(!!p.radio || p.autoplayEnabled)} onClick={p.toggleAutoplay}>
         <InfinityIcon size={23}/>{(!!p.radio || p.autoplayEnabled) ? "Bật" : "Tắt"}</button></h3>
       {(!!p.radio || p.autoplayEnabled) && <>
         <Group player={p} lane="autoplayQueue" title="Đề xuất"/>
@@ -163,6 +169,7 @@ export default function StudioQueue({ player: p, dismiss }) {
       </>}
       {!p.loading && !p.radio && !p.autoplayEnabled && p.queue.length < 2 && <p className="pq-end">Không còn bài tiếp theo.</p>}
       <details className="pq-options" open={["offline","conflict"].includes(p.syncStatus)}><summary>Phiên nghe và bài đã ẩn</summary><Preferences player={p}/></details>
+      </>}
     </div>
   </MotionConfig>;
 }

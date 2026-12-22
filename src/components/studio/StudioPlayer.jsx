@@ -135,25 +135,26 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
     return () => query.removeEventListener("change", change);
   }, [meter, visuals.mode]);
 
+  const drawerOpen = Boolean(drawer);
   useEffect(() => {
     let exit;
     function finish() {
       setDrawer(null);
       drawerTrigger.current?.focus({ preventScroll: true });
     }
-    drawerCloseRef.current = drawer ? () => {
+    drawerCloseRef.current = drawerOpen ? () => {
       if (exit) return;
       const panel = drawerPanel.current;
       if (!panel?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
-      const mobile = matchMedia("(max-width: 650px)").matches;
+      const mobile = matchMedia("(max-width: 680px)").matches;
       exit = panel.animate([{ opacity: 1, transform: "translate(0, 0)" },
         { opacity: 0, transform: mobile ? "translateY(24px)" : "translateX(24px)" }],
       { duration: 220, easing: "ease-in", fill: "forwards" });
       exit.onfinish = finish;
     } : null;
-    if (drawer) closeDrawer.current?.focus({ preventScroll: true });
+    if (drawerOpen) closeDrawer.current?.focus({ preventScroll: true });
     return () => { drawerCloseRef.current = null; exit?.cancel(); };
-  }, [drawer, drawerCloseRef]);
+  }, [drawerOpen, drawerCloseRef]);
 
   function selectMode(next) {
     setVisuals(previous => ({ ...previous, mode: next }));
@@ -321,7 +322,7 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
             closeRef={closeDrawer} close={() => drawerCloseRef.current?.()}>
             <ModeButtons mode={mode} select={selectMode} reduced={reduced}/>
           </VisualStudio> :
-          <ActivityPanel initial={drawer} player={player} dismiss={dismiss} art={art} closeRef={closeDrawer} onClose={() => drawerCloseRef.current?.()}/>}
+          <ActivityPanel tab={drawer} onTab={setDrawer} player={player} dismiss={dismiss} art={art} closeRef={closeDrawer} onClose={() => drawerCloseRef.current?.()}/>}
       </aside>
     </>}
   </div>;
