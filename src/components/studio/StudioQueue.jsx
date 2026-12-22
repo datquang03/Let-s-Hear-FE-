@@ -158,10 +158,10 @@ export default function StudioQueue({ player: p, dismiss }) {
       {(!!p.radio || p.autoplayEnabled) && <>
         <Group player={p} lane="autoplayQueue" title="Đề xuất"/>
         {p.loading && <div className="pq-loader" role="status" aria-label="Đang tải đề xuất"/>}
-        {p.autoError && <small>Không tải được đề xuất. Tắt rồi bật AutoPlay để thử lại.</small>}
-        {!p.autoError && p.exhausted && !p.autoplayQueue.length && <small>Đã hết đề xuất phù hợp.</small>}
+        {p.autoError && <small>Chưa có bài phát được. Hãy thử bỏ ẩn bài hát hoặc thêm bài vào hàng đợi.</small>}
+        {!p.autoError && p.exhausted && !p.autoplayQueue.length && <small>Đang chọn bài tiếp theo…</small>}
       </>}
-      {!p.loading && p.queue.length < 2 && <p className="pq-end">Không còn bài tiếp theo.</p>}
+      {!p.loading && !p.radio && !p.autoplayEnabled && p.queue.length < 2 && <p className="pq-end">Không còn bài tiếp theo.</p>}
       <details className="pq-options" open={["offline","conflict"].includes(p.syncStatus)}><summary>Phiên nghe và bài đã ẩn</summary><Preferences player={p}/></details>
     </div>
   </MotionConfig>;

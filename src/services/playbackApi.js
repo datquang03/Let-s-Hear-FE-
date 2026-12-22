@@ -23,6 +23,7 @@ export const playbackApi = {
   radio: (id, body, signal) => send("post", "/songs/" + id + "/radio", body, signal),
   smart: (body, signal) => send("post", songs + "smart-shuffle", body, signal),
   mix: (kind, signal) => send("post", songs + "mixes/" + kind, { limit: 20 }, signal),
+  rotation: signal => send("get", songs + "recommendations", undefined, signal, false, { limit: 20 }),
   recommend: (body, signal) => send("post", songs + "recommendations/context", body, signal),
   event: (body, signal) => send("post", songs + "playback-events", body, signal),
   hidden: (page, signal) => send("get", songs + "not-interested", undefined, signal, true, { page, limit: 20 }),

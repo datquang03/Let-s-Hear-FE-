@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advance, back, context, initial, insert, move, pack, peek, recommendations, unpack, shuffled, switchSmart, weave, upcoming } from "./playback.js";
+import { advance, back, context, continueAutoplay, initial, insert, move, pack, peek, recommendations, unpack, shuffled, switchSmart, weave, upcoming } from "./playback.js";
 import { fromSnapshot, requestFor, snapshotOf, sourceOf } from "./playbackContract.js";
 
 const songs = ids => [...ids].map(_id => ({ _id, audioFile: "/" + _id, genre: "Piano", artist: _id }));
@@ -154,4 +154,34 @@ test("snapshot preserves previous, lane, original order and excludes non-autopla
   assert.equal(snapshotOf({...s,radio:"A"},"tablet",0,1).nextCursor,undefined);
   assert.equal(snapshotOf({...s,smart:true},"tablet",0,1).recommendationSessionId,undefined);
   assert.equal(pack(s).nextCursor,undefined);
+});
+
+test("continuous autoplay prefers fresh tracks then least recently played", () => {
+  const s = end(end(album("A")));
+  const next = continueAutoplay(s, songs("BBCAXX"));
+  assert.equal(sequence(next), "CDEXAB");
+  assert.equal(next.current, s.current);
+});
+
+test("continuous autoplay respects manual priority, hidden songs and invalid media", () => {
+  const s = add(album("E"), "X");
+  const next = continueAutoplay({ ...s, hiddenIds: ["B","Y"] }, [...songs("XYEZ"), { _id: "Q" }]);
+  assert.equal(sequence(next), "EXZACD");
+});
+
+test("continuous autoplay stays bounded through 500 transitions with two songs", () => {
+  let s = context(initial(), songs("AB"), "A", { type: "PLAYLIST" });
+  for (let i = 0; i < 500; i++) {
+    s = end(continueAutoplay(s));
+    assert.equal(s.current.songId, i % 2 ? "A" : "B");
+    assert.ok(s.playbackHistory.length <= 150);
+  }
+});
+
+test("only replay a singleton if enabled, visible and nothing else is queued", () => {
+  const s = context(initial(), songs("A"), "A", { type: "SINGLE" });
+  assert.equal(sequence(continueAutoplay(s)), "AA");
+  assert.equal(sequence(continueAutoplay(add(s, "B"))), "AB");
+  assert.equal(sequence(continueAutoplay({ ...s, hiddenIds: ["A"] })), "A");
+  assert.equal(sequence(continueAutoplay({ ...s, autoplayEnabled: false }, songs("B"))), "A");
 });

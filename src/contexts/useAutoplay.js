@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { playbackApi } from "../services/playbackApi";
-import { recommendations, smartSlots, weave } from "./playback";
+import { continueAutoplay, recommendations, smartSlots, weave } from "./playback";
 import { requestFor, token } from "./playbackContract";
 
 export default function useAutoplay(state, commit) {
@@ -12,9 +12,44 @@ export default function useAutoplay(state, commit) {
   const need = Boolean(session && (smart || ((state.radio || state.autoplayEnabled) &&
     (nearEnd || state.loading) && !state.exhausted && state.autoplayQueue.length <= 3)));
   const page = state.autoPage ?? 0;
+  const rotation = useRef(null);
   const cursors = useRef(new Map());
   const latest = useEffectEvent(() => state);
   const update = useEffectEvent((key, fn) => commit(s => s.playbackSessionId === key ? fn(s) : s));
+
+  const refill = Boolean(session && state.exhausted && (state.radio || state.autoplayEnabled) &&
+    nearEnd && state.autoplayQueue.length <= 2 && !smart);
+  const currentId = state.current?.queueItemId;
+  const queued = state.autoplayQueue.length;
+  useEffect(() => {
+    if (!refill) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function replenish() {
+      let cache = rotation.current;
+      if (cache?.session !== session || Date.now() >= cache.until) {
+        update(session, s => ({ ...s, autoError: false }));
+        let tracks = [];
+        try {
+          const response = await playbackApi.rotation(signal);
+          if (Array.isArray(response.data)) tracks = response.data;
+        } catch {
+          if (cache?.session === session) tracks = cache.tracks;
+        }
+        if (signal.aborted) return;
+        cache = { session, tracks, until: Date.now() + 60000 };
+        rotation.current = cache;
+      }
+      if (signal.aborted) return;
+      update(session, s => {
+        if (!s.exhausted || s.current?.queueItemId !== currentId) return s;
+        const next = continueAutoplay(s, cache.tracks);
+        return { ...next, autoError: !next.autoplayQueue.length && !next.contextQueue.length, loading: false };
+      });
+    }
+    void replenish();
+    return () => controller.abort();
+  }, [session, refill, currentId, queued, state.hiddenIds]);
 
   useEffect(() => {
     const key = [session, Boolean(state.smart), state.radio ?? ""].join("/");
@@ -74,10 +109,10 @@ export default function useAutoplay(state, commit) {
         return { ...next, ...common, emptyPages: empty, autoComplete: done, exhausted: done || empty >= 3 };
       });
     }
-    void load().catch(error => {
+    void load().catch(() => {
       if (signal.aborted) return;
       update(session, s => mode === "SMART_SHUFFLE" ? { ...s, loading: false, smartDone: true, smartError: true }
-        : { ...s, loading: false, exhausted: true, autoError: error.response?.status !== 404 });
+        : { ...s, loading: false, exhausted: true, autoError: false });
     });
     return () => controller.abort();
   }, [session, mode, state.smart, state.radio, need, page]);

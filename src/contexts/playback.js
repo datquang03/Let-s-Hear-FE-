@@ -81,6 +81,27 @@ export function recommendations(s, tracks) {
   return { ...s, autoplayQueue: [...s.autoplayQueue, ...batch], loading: false, exhausted: !batch.length };
 }
 
+// A finished recommendation cursor is final. Continue from a separate pool,
+// keeping explicit queues, hidden tracks and the current song out of rotation.
+export function continueAutoplay(s, pool = []) {
+  if (!s.current || (!s.autoplayEnabled && !s.radio)) return s;
+  const blocked = new Set([...(s.hiddenIds ?? []), ...upcoming(s).map(item => item.songId)]);
+  const current = s.current.track;
+  const last = new Map(s.playbackHistory.map((item, i) => [item.songId, i]));
+  const candidates = new Map();
+  for (const track of [...pool, ...s.playbackHistory.map(item => item.track), ...s.originalContextTracks]) {
+    if (!playable(track) || track._id === current._id || blocked.has(track._id)) continue;
+    if (!candidates.has(track._id)) candidates.set(track._id, track);
+  }
+  const picks = [...candidates.values()]
+    .sort((a, b) => (last.get(a._id) ?? -1) - (last.get(b._id) ?? -1))
+    .slice(0, 10);
+  if (!picks.length && !upcoming(s).length && playable(current) && !blocked.has(current._id)) picks.push(current);
+  if (!picks.length) return s;
+  const extra = items(picks, { type: "RECOMMENDATION", name: "AutoPlay" }, "autoplayQueue");
+  return { ...s, autoplayQueue: [...s.autoplayQueue, ...extra] };
+}
+
 export function move(s, lane, from, to) {
   if (!lanes.includes(lane) || !s[lane][from]) return s;
   const list = [...s[lane]];

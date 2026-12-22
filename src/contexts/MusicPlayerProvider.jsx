@@ -718,14 +718,14 @@ export default function MusicPlayerProvider({ children }) {
       audio.current.currentTime = 0;
       void resume();
     } else if (!select(next, true)) {
-      pendingEnd.current = Boolean(s.radio || s.autoplayEnabled) && !s.exhausted;
+      pendingEnd.current = Boolean(s.radio || s.autoplayEnabled);
       audio.current.pause();
       setPlaying(false);
     }
   }
 
   const resumePending = useEffectEvent(() => {
-    if (pendingEnd.current && live.current.autoplayQueue.length) select(advance(live.current), true);
+    if (!room && pendingEnd.current && live.current.autoplayQueue.length) select(advance(live.current), true);
   });
   useEffect(() => { resumePending(); }, [state.autoplayQueue]);
 
