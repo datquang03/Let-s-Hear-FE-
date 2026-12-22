@@ -49,6 +49,7 @@ function AlbumTrack({ song, index, playing, active, play }) {
       <summary aria-label={"Tùy chọn "+song.title}><Ellipsis size={19}/></summary>
       <div onClick={e => e.currentTarget.parentElement.open = false}>
         <Link to={"/songs/"+encodeURIComponent(song._id)}>Chi tiết bài hát</Link>
+        {song.audioFile && <button onClick={() => player.playNext(song)}>Phát tiếp theo</button>}
         {song.audioFile && <button onClick={() => player.addToQueue(song)}>Thêm vào hàng đợi</button>}
         <div className="mobile-fav"><FavoriteSongButton song={song}/></div>
       </div>
@@ -74,8 +75,8 @@ function AlbumStudio({ album, page }) {
   const palette = useArtworkPalette(getMediaUrl(album.coverImage));
   const pageLink = (value) => ({ search: value > 1 ? `?page=${value}` : "" });
   function playTrack(track) {
-    if (current?._id === track._id) player.toggle();
-    else player.playCollection(tracks, track._id);
+    if (current?._id === track._id && player.playing) player.toggle();
+    else player.playCollection(tracks, track._id, { type: "ALBUM", id: album._id, name: album.name });
   }
 
   return <div style={{ "--album-gold": palette.accent, "--ambient": palette.ambient, "--secondary": palette.secondary }}>

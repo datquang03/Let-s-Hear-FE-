@@ -1,13 +1,13 @@
 import { useId, useRef, useState } from "react";
-import { Pause, Play, Repeat1, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
-import { useMusicPlayer } from "../contexts/musicPlayerContext";
+import { Pause, Play, Repeat, Repeat1, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
+import { useMusicPlayer, usePosition } from "../contexts/musicPlayerContext";
 import { formatPlaybackTime } from "../utils/formatPlaybackTime";
 import "./music-player.css";
 
 export function MusicTransport({ active = true, onPlay, onSkip, repeatFirst = false }) {
-  const { playing, hasPrevious, hasNext, repeat, toggleRepeat } = useMusicPlayer();
+  const { playing, hasPrevious, hasNext, repeat, repeatMode, toggleRepeat } = useMusicPlayer();
   const repeatButton = (
-    <button type="button" onClick={toggleRepeat} aria-pressed={repeat} aria-label="Lặp lại một bài" title="Lặp lại một bài"><Repeat1 size={19} /></button>
+    <button type="button" onClick={toggleRepeat} aria-pressed={repeat} aria-label={repeatMode === "ALL" ? "Lặp toàn bộ" : repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} title={repeatMode === "ALL" ? "Lặp toàn bộ" : repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"}>{repeatMode === "ONE" ? <Repeat1 size={19}/> : <Repeat size={19}/>}</button>
   );
   return (
     <div className="music-transport">
@@ -62,7 +62,8 @@ export function MusicVolume() {
 }
 
 export function MusicSeek({ active = true }) {
-  const { position, duration, seek } = useMusicPlayer();
+  const position = usePosition();
+  const { duration, seek } = useMusicPlayer();
   return (
     <input className="music-seek" type="range" min="0" max={active && duration ? duration : 1} step="0.1"
       disabled={!active || !duration} value={active ? Math.min(position, duration) : 0}

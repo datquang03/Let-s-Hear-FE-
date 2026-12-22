@@ -16,7 +16,7 @@ function PersonalizedShelf({ children }) {
       <button type="button" aria-pressed={!showRecommendations} onClick={() => setShowRecommendations(false)}>Bài mới</button>
       <button type="button" aria-pressed={showRecommendations} onClick={() => setShowRecommendations(true)}>Gợi ý</button>
     </div>
-    {showRecommendations ? <DiscoveryTrackSlider songs={tracks} label="Nhạc gợi ý" /> : children}
+    {showRecommendations ? <DiscoveryTrackSlider recommended songs={tracks} label="Nhạc gợi ý" /> : children}
   </>;
 }
 

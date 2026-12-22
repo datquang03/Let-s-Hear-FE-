@@ -1,3 +1,4 @@
+import { playbackApi } from "../../services/playbackApi";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Navigate, Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -95,6 +96,11 @@ function PickInsights() {
   </aside>;
 }
 
+const mixes = {
+  DAILY: "Mix hôm nay", DISCOVER: "Khám phá", ON_REPEAT: "Nghe nhiều",
+  REDISCOVER: "Nghe lại", NEW: "Mới phát hành", CHILL: "Thư giãn", FAVORITE_ARTISTS: "Nghệ sĩ yêu thích"
+};
+
 function Content({ tab, pid, member, viewer, setArt }) {
   const { song } = useMusicPlayer();
   const positions = useRef(null);
@@ -110,7 +116,7 @@ function Content({ tab, pid, member, viewer, setArt }) {
     switch (tab) {
       case "member": return playlistApi.byUser(member, params, signal);
       case "saved": return playlistApi.saved(params, signal);
-      case "picks": return songApi.recommendations(20, signal).then(recommendationSongs);
+      case "picks": return filter.mix ? playbackApi.mix(filter.mix, signal) : songApi.recommendations(20, signal).then(recommendationSongs);
       case "explore": return songApi.getAllSongs(params, { signal });
       default: return songApi.trending(params, signal);
     }
@@ -140,6 +146,7 @@ function Content({ tab, pid, member, viewer, setArt }) {
     if (rows.length) positions.current = Flip.getState(rows);
     setFilter(next);
   }
+  const source = chart ? { type: "CHART", name: "Bảng xếp hạng" } : picks ? { type: "RECOMMENDATION", name: mixes[filter.mix] ?? "Dành cho bạn" } : { type: "MOOD", name: mood || "Khám phá" };
   const period = filter.period || "7d";
   async function act(task, reload = true) {
     if (busy || refreshing) return;
@@ -168,6 +175,11 @@ function Content({ tab, pid, member, viewer, setArt }) {
   return <>
     {!pid && (!(chart || picks) || (ready && !tracks?.length) || message) &&
       <Banner tab={tab}/>}
+    {picks && <div className="lh-mixes" role="group" aria-label="Mix cá nhân">
+      <button aria-pressed={!filter.mix} onClick={() => changeFilter({})}>Dành cho bạn</button>
+      {Object.entries(mixes).map(([mix,label]) => <button key={mix} aria-pressed={filter.mix === mix}
+        onClick={() => changeFilter({ mix })}>{label}</button>)}
+    </div>}
     {chart && <div className="lh-tools su-toolbar">
       <div className="su-period" style={{"--period":Object.keys(periods).indexOf(period)}}>
         {Object.entries(periods).map(([value,label]) => <button key={value} aria-pressed={period === value}
@@ -189,13 +201,13 @@ function Content({ tab, pid, member, viewer, setArt }) {
     {ready && !pid && <>
       {!data.length && <div className="lh-empty"><Icon size={36}/><p>{info[tab][2]}</p>{["picks","saved","trending"].includes(tab) && <Link to="/library?tab=explore">Khám phá nhạc ↗</Link>}</div>}
       {picks && <PickInsights/>}
-      {(chart || picks) && <Spotlight tracks={tracks} chart={chart ? data : null} period={periods[period]}/>}
+      {!!tracks?.length && (chart || picks) && <Spotlight source={source} tracks={tracks} chart={chart ? data : null} period={periods[period]}/>}
       {!!tracks?.length && <>
-        <h2>{tabs[tab]} <small>{chart && periods[period] + " · "}{pagination?.total ?? tracks.length} bài</small></h2>
-        <Tracks tracks={tracks} chart={chart ? data : null}/>
+        <h2>{mixes[filter.mix] ?? tabs[tab]} <small>{chart && periods[period] + " · "}{pagination?.total ?? tracks.length} bài</small></h2>
+        <Tracks source={source} tracks={tracks} chart={chart ? data : null}/>
       </>}
       {["saved", "member"].includes(tab) && <div className="lh-grid">{data.map((item,index) =>
-        <CollectionCard key={item._id} item={item} index={index}/>)}</div>}
+        <CollectionCard saved={tab === "saved"} key={item._id} item={item} index={index}/>)}</div>}
       {(page > 1 || pagination?.pages > 1) && <div className="lh-tools">
         <button disabled={page <= 1} onClick={() => setPage(page - 1)}>Trước</button>{page}
         <button disabled={page >= pagination.pages} onClick={() => setPage(page + 1)}>Sau</button>

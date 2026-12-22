@@ -17,9 +17,8 @@ export default function CompactTracks({ songs, label, collection = false }) {
         <div className="song-catalog__track-name"><Link to={`/songs/${encodeURIComponent(song._id)}`}>{song.title}</Link><SongArtist song={song} /></div>
         <span className="song-catalog__track-time">{song.duration}</span>
         <FavoriteSongButton song={song} />
-        {song.audioFile && <button type="button" className="song-catalog__track-play" aria-label={`${playing ? "Tạm dừng" : "Phát"} ${song.title}`} onClick={() => active ? player.toggle() : collection ? player.playCollection(songs, song._id) : player.playSong(song)}>{playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button>}
+        {song.audioFile && <button type="button" className="song-catalog__track-play" aria-label={`${playing ? "Tạm dừng" : "Phát"} ${song.title}`} onClick={() => active ? player.toggle() : collection ? player.playCollection(songs, song._id, { type: "ARTIST", id: song.artistDetails?._id ?? song.artistId, name: song.artistDetails?.name ?? song.artist }) : player.playSong(song)}>{playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button>}
       </li>;
     })}
   </ol>;
 }
-

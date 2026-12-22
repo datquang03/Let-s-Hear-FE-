@@ -28,6 +28,7 @@ const songApi = {
     (await api.get(songsPath, { params, signal })).data,
   getAllArtists: async ({ signal } = defaultOptions) =>
     (await api.get(`${songsPath}/artists`, { signal })).data,
+  listeningHistory: (page, signal) => get("/songs/me/listening-history", { page, limit: 24 }, signal),
   getMyListeningInsights: async ({ signal } = defaultOptions) =>
     (await api.get(`${songsPath}/me/listening-insights`, { signal })).data,
   getMyFavorites: async (params, { signal } = defaultOptions) =>

@@ -147,17 +147,29 @@ function ChangePassword({ user }) {
 
 export default function SettingsPage() {
   const { currentUser } = useAuth();
-  const { playbackSettings, updatePlaybackSettings } = useMusicPlayer();
+  const { activeSource, playbackSettings, updatePlaybackSettings } = useMusicPlayer();
   return <AccountLayout active="security">
     <section className="space-view playback-settings" aria-labelledby="playback-title">
       <header className="playback-settings__header">
         <div><span className="playback-settings__eyebrow">PLAYER SETTINGS</span><h2 id="playback-title">Phát nhạc</h2>
           <p>Tùy chỉnh cách chuyển bài và hiệu ứng khi nghe.</p></div>
-        <button className="playback-settings__reset" type="button" onClick={() => updatePlaybackSettings({ enabled:true, seconds:5, gapless:true, motion:true })}>
+        <button className="playback-settings__reset" type="button" onClick={() => updatePlaybackSettings({ quality:"ORIGINAL", normalization:"TRACK", enabled:true, seconds:5, gapless:true, motion:true })}>
           <RotateCcw size={16} aria-hidden="true"/> Khôi phục mặc định
         </button>
       </header>
       <div className="playback-settings__toggles">
+        <label className="playback-settings__option">Chất lượng
+          <select style={{colorScheme:"dark", background:"#272435", color:"white", padding:8, borderRadius:10}} value={playbackSettings.quality} onChange={e => updatePlaybackSettings({ quality:e.target.value })}>
+            <option value="ORIGINAL">Bản gốc</option><option value="DATA_SAVER">Tiết kiệm</option>
+            <option value="STANDARD">Tiêu chuẩn</option><option value="HIGH">Cao</option>
+          </select>
+        </label>
+        <label className="playback-settings__option">Cân bằng âm lượng
+          <select style={{colorScheme:"dark", background:"#272435", color:"white", padding:8, borderRadius:10}} value={playbackSettings.normalization} onChange={e => updatePlaybackSettings({ normalization:e.target.value })}>
+            <option value="TRACK">Theo bài</option><option value="ALBUM">Theo album</option><option value="OFF">Tắt</option>
+          </select>
+        </label>
+        {activeSource && <small>Nguồn phát {activeSource.quality} · Có sẵn {activeSource.availableQualities?.join(", ")} · Mức đề xuất {activeSource.normalization?.mode}</small>}
         <label className="playback-settings__option">
           <span><strong>Bật Crossfade</strong><small>Chuyển mượt giữa hai bài hát.</small></span>
           <input type="checkbox" checked={playbackSettings.enabled} onChange={e => updatePlaybackSettings({ enabled:e.target.checked })} />

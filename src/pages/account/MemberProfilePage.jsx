@@ -135,7 +135,7 @@ function PublicPlaylistCard({ playlist }) {
       <div><h3><Link to={`/playlists/${encodeURIComponent(playlist._id)}`}>{playlist.name}</Link></h3>
         <p>{response ? `${tracks.length} bài hát` : "Playlist công khai"}</p></div>
       <button type="button" aria-label={`Phát playlist ${playlist.name}`} disabled={!playable.length}
-        onClick={() => player.playCollection(playable, playable[0]?._id)}><Play size={16} fill="currentColor"/></button>
+        onClick={() => player.playCollection(playable, playable[0]?._id, { type: "PLAYLIST", id: playlist._id, name: playlist.name })}><Play size={16} fill="currentColor"/></button>
     </div>
   </article>;
 }
@@ -188,10 +188,10 @@ function SharedFavorites({ userId, compact = false }) {
         all.push(...(next.data ?? []));
       }
       const queue = all.filter(track => track.audioFile);
-      if (queue.length) player.playCollection(queue, queue[0]._id);
+      if (queue.length) player.playCollection(queue, queue[0]._id, { type: "RECOMMENDATION", name: "Bài hát yêu thích" });
     } catch {
       toast.error("Không thể tải toàn bộ danh sách. Đang phát các bài trên trang này.");
-      player.playCollection(playable, playable[0]._id);
+      player.playCollection(playable, playable[0]._id, { type: "RECOMMENDATION", name: "Bài hát yêu thích" });
     } finally {
       setPlayingAll(false);
     }
@@ -214,7 +214,7 @@ function SharedFavorites({ userId, compact = false }) {
             <AlbumCover coverImage={track.coverImage}/>
             <Link to={"/songs/" + track._id}>{track.title}<small>{track.artist}</small></Link>
             <button type="button" disabled={!track.audioFile} aria-label={(playing ? "Tạm dừng " : "Phát ") + track.title}
-              onClick={() => playing ? player.toggle() : player.playCollection(tracks, track._id)}>
+              onClick={() => playing ? player.toggle() : player.playCollection(tracks, track._id, { type: "RECOMMENDATION", name: "Bài hát yêu thích" })}>
               {playing ? <Pause size={16}/> : <Play size={16}/>}
             </button>
           </div>;

@@ -1,3 +1,4 @@
+import { usePosition } from "../../contexts/musicPlayerContext";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatPlaybackTime } from "../../utils/formatPlaybackTime";
 
@@ -13,7 +14,9 @@ function Waveform({ data }) {
 }
 
 export default function StudioTimeline({ player, mini = false, covered = false }) {
-  const { duration, position, song, seek } = player;
+  const time = usePosition();
+  const position = player.inactive ? 0 : time;
+  const { duration, song, seek } = player;
   const [hover, setHover] = useState(null);
   const [draft, setDraft] = useState(null);
   const dragging = useRef(false);

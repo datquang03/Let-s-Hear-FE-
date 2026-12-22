@@ -20,15 +20,6 @@ function duration(tracks) {
     Math.floor(total/60)%60 && Math.floor(total/60)%60+" phút", total%60 && total%60+" giây"].filter(Boolean).join(" ");
 }
 
-function shuffled(tracks) {
-  const list = [...tracks];
-  for (let i = list.length-1; i > 0; i--) {
-    const j = Math.floor(Math.random()*(i+1));
-    [list[i], list[j]] = [list[j], list[i]];
-  }
-  return list;
-}
-
 function tilt(event) {
   if (event.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const el = event.currentTarget;
@@ -50,10 +41,8 @@ export function AlbumScene({ album, tracks, ready, active, loading }) {
   const playable = tracks.some(t => t.audioFile);
   const label = playing ? "Tạm dừng" : "Phát album";
   const play = () => {
-    const ids = new Set(tracks.filter(t => t.audioFile).map(t => t._id));
-    const sameQueue = player.queue.length === ids.size && player.queue.every(t => ids.has(t._id));
-    if (playing || (active && sameQueue)) player.toggle();
-    else player.playCollection(tracks, player.song?._id);
+    if (playing || (active && player.playbackContext?.id === album._id)) player.toggle();
+    else player.playCollection(tracks, undefined, { type: "ALBUM", id: album._id, name: album.name }, false);
   };
   const metadata = useMemo(() => {
     const genres = new Set(tracks.flatMap(t => t.genres ?? [t.genre]).filter(g => typeof g === "string"));
@@ -101,7 +90,8 @@ export function AlbumScene({ album, tracks, ready, active, loading }) {
           : loading && <div className="scene-placeholder"/>}
         {playable && <div className="scene-actions">
           <button onClick={play}><Icon size={18} fill="currentColor"/>{label}</button>
-          <button onClick={() => player.playCollection(shuffled(tracks))}><Shuffle size={18}/>Shuffle</button>
+          <button onClick={() => player.playCollection(tracks, undefined, { type: "ALBUM", id: album._id, name: album.name }, true)}><Shuffle size={18}/>Shuffle</button>
+          <button onClick={() => player.playNext(tracks, { type: "ALBUM", id: album._id, name: album.name })}>Phát tiếp theo</button>
         </div>}
       </div>
     </header>
@@ -135,7 +125,7 @@ export function RelatedAlbums({ album, tracks }) {
       <Link to={"/albums/"+encodeURIComponent(item._id)} state={{preview:item}}>
         <AlbumCover coverImage={item.coverImage}/>{item.name}
       </Link>
-      {songs.some(t => t.audioFile) && <button aria-label={"Phát "+item.name} onClick={() => player.playCollection(songs)}><Play size={17} fill="currentColor"/></button>}
+      {songs.some(t => t.audioFile) && <button aria-label={"Phát "+item.name} onClick={() => player.playCollection(songs, undefined, { type: "ALBUM", id: item._id, name: item.name }, false)}><Play size={17} fill="currentColor"/></button>}
     </article>)}</div>
   </section>;
 }

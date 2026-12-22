@@ -18,7 +18,7 @@ export default function SearchTracks({ songs, view = "grid", offset = 0, busy = 
       const url = songUrl(song._id);
       const cover = spotlight ? getMediaUrl(song.coverImage) : null;
       const label = playing ? `Tạm dừng ${song.title}` : `Phát ${song.title}`;
-      const play = () => { if (current) player.toggle(); else player.playSong(song); };
+      const play = () => { if (current && player.playing) player.toggle(); else player.playCollection(songs, song._id, { type: "SEARCH", name: "Kết quả tìm kiếm" }); };
       return <article className="find-track" key={song._id} data-playing={playing} data-flip-id={`result-${song._id}`} data-find-motion>
         {cover && <img className="find-track__ambient" src={cover} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />}
         <div className="find-track__index">

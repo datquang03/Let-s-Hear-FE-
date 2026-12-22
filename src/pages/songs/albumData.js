@@ -32,6 +32,7 @@ export async function loadAlbumTracks(signal) {
     const response = await songApi.getAllSongs({ page, limit: 100 }, { signal });
     tracks.push(...response.data);
   }
+  tracks.sort((a,b) => (a.discNumber ?? 0)-(b.discNumber ?? 0) || (a.trackNumber ?? 0)-(b.trackNumber ?? 0) || a._id.localeCompare(b._id));
   return { data: tracks };
 }
 
@@ -90,4 +91,3 @@ export function useArtworkPalette(src) {
   }, [src]);
   return src ? sample?.palette ?? defaultPalette : defaultPalette;
 }
-

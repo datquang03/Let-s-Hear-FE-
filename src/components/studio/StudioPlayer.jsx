@@ -1,10 +1,12 @@
+import VisualStudio from "./VisualStudio";
+import { defaults, readVisuals } from "./visualSettings";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import gsap from "gsap";
-import { AudioLines, ChevronDown, Disc3, Droplet, History, Info, ListMusic, Maximize, Minimize, Moon, Mic2, Pause, Play, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Waves, X, Volume2, VolumeX } from "lucide-react";
+import { AudioLines, ChevronDown, Disc3, Droplet, History, Info, ListMusic, Maximize, Minimize, Moon, Mic2, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, SlidersHorizontal, Waves, X, Volume2, VolumeX } from "lucide-react";
+import ActivityPanel from "./ActivityPanel";
 import AlbumCover from "../AlbumCover";
 import FavoriteSongButton from "../FavoriteSongButton";
-import ListeningHistory from "../ListeningHistory";
 import { MusicVolume } from "../MusicControls";
 import SongAlbum from "../SongAlbum";
 import SongArtist from "../SongArtist";
@@ -28,30 +30,6 @@ const modes = [
 ];
 
 
-function StudioQueue({ player, dismiss }) {
-  const current = player.queue.findIndex(item => item._id === player.song._id);
-  const upcoming = current < 0 ? [] : player.queue.slice(current + 1);
-  const rows = [player.song, ...upcoming];
-  return <>
-    <p className="studio-drawer__subtitle">Đang nghe · {upcoming.length} bài tiếp theo</p>
-    <ol className="studio-queue">
-      {rows.map(track => {
-        const active = track._id === player.song._id;
-        const playing = active && player.playing;
-        return <li key={track._id} data-current={active}>
-          <AlbumCover coverImage={track.coverImage} />
-          <div><Link to={`/songs/${encodeURIComponent(track._id)}`} onClick={dismiss}>{track.title}</Link><span>{track.artistDetails?.name ?? track.artist}</span></div>
-          <span className="studio-queue__duration">{track.duration}</span>
-          <button type="button" disabled={!track.audioFile} aria-label={`${playing ? "Tạm dừng" : "Phát"} ${track.title}`}
-            onClick={() => active ? player.toggle() : player.playFromQueue(track._id)}>
-            {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
-          </button>
-        </li>;
-      })}
-    </ol>
-  </>;
-}
-
 function ModeButtons({ mode, select, reduced }) {
   return <div className="studio-modes" style={{ "--selected": modes.findIndex(item => item.id === mode) }} role="group" aria-label="Kiểu visualizer">
     {modes.map(({ id, label, Icon }) => <button key={id} type="button" aria-pressed={id === mode} disabled={reduced && id !== "pure"} onClick={() => select(id)}>
@@ -64,7 +42,32 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
   const player = useMusicPlayer();
   const song = player.song;
   const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [mode, setMode] = useState(reduced ? "pure" : "orbit");
+  const settingsKey = "letshear:visual:v1:" + player.historyCache.accountId;
+  const [visuals, setVisuals] = useState(() => readVisuals(settingsKey));
+  const [saved, setSaved] = useState(true);
+  const preview = useRef(null);
+  const mode = reduced ? "pure" : visuals.mode;
+  const values = visuals.profiles[mode];
+  function change(patch) {
+    setVisuals(previous => ({ ...previous, profiles: { ...previous.profiles,
+      [mode]: { ...previous.profiles[mode], ...patch } } }));
+  }
+  const pendingSave = useRef(null);
+  useEffect(() => () => pendingSave.current?.(), []);
+  useEffect(() => {
+    const save = () => {
+      pendingSave.current = null;
+      try { localStorage.setItem(settingsKey, JSON.stringify(visuals)); setSaved(true); }
+      catch { setSaved(false); }
+    };
+    pendingSave.current = save;
+    const timer = setTimeout(save, 160);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      clearTimeout(timer);
+    };
+  }, [settingsKey, visuals]);
   const [lyricsOpen, setLyricsOpen] = useState(initialLyrics);
   const lyricsButton = useRef(null);
   const lyricsPanel = useRef(null);
@@ -124,11 +127,13 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
     const query = matchMedia("(prefers-reduced-motion: reduce)");
     function change() {
       setReduced(query.matches);
-      if (query.matches) { setMode("pure"); meter.deactivate(); }
+      if (query.matches) meter.deactivate();
+      else if (visuals.mode !== "pure") meter.activate();
     }
+    if (visuals.mode === "pure") meter.deactivate();
     query.addEventListener("change", change);
     return () => query.removeEventListener("change", change);
-  }, [meter]);
+  }, [meter, visuals.mode]);
 
   useEffect(() => {
     let exit;
@@ -141,8 +146,8 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
       const panel = drawerPanel.current;
       if (!panel?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) { finish(); return; }
       const mobile = matchMedia("(max-width: 650px)").matches;
-      exit = panel.animate([{ transform: "translate(0, 0)" },
-        { transform: mobile ? "translateY(100%)" : "translateX(100%)" }],
+      exit = panel.animate([{ opacity: 1, transform: "translate(0, 0)" },
+        { opacity: 0, transform: mobile ? "translateY(24px)" : "translateX(24px)" }],
       { duration: 220, easing: "ease-in", fill: "forwards" });
       exit.onfinish = finish;
     } : null;
@@ -151,7 +156,7 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
   }, [drawer, drawerCloseRef]);
 
   function selectMode(next) {
-    setMode(next);
+    setVisuals(previous => ({ ...previous, mode: next }));
     if (next === "pure") meter.deactivate();
     else if (!matchMedia("(prefers-reduced-motion: reduce)").matches) meter.activate();
   }
@@ -250,7 +255,7 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
         style={{"--dir":artwork.direction}}>
         <AlbumCover key={song._id} coverImage={song.coverImage}/>
       </div> : <div className="studio-visual">
-        <StudioStage song={song} previous={artwork.previous} mode={mode} playing={player.playing} meter={meter}
+        <StudioStage settings={values} quality={visuals.quality} preview={preview} previewOpen={drawer === "effects"} song={song} previous={artwork.previous} mode={mode} playing={player.playing} meter={meter}
           onAnalysis={setAnalysis} shellRef={shellRef} direction={artwork.direction} />
         <div className="studio-visual__modes"><ModeButtons mode={mode} select={selectMode} reduced={reduced} /></div>
       </div>}
@@ -279,7 +284,7 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
               <span aria-hidden="true" className="studio-play-glyph" />
             </button>
             <button type="button" className="studio-icon" aria-label="Bài tiếp theo" title="Bài tiếp theo" disabled={!player.hasNext} onClick={() => player.skip(1)}><SkipForward size={26} fill="currentColor" /></button>
-            <button type="button" className="studio-icon" aria-label="Lặp lại bài hát" title="Lặp lại bài hát" aria-pressed={player.repeat} onClick={player.toggleRepeat}><Repeat1 size={20} /></button>
+            <button type="button" className="studio-icon" aria-label={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} title={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} aria-pressed={player.repeat} onClick={player.toggleRepeat}>{player.repeatMode === "ONE" ? <Repeat1 size={20}/> : <Repeat size={20}/>}</button>
           </div>
           {sheet && <div className="sheet-volume">
             <button className="studio-icon" aria-label={player.muted ? "Bật tiếng" : "Tắt tiếng"} onClick={player.toggleMute}>
@@ -307,15 +312,16 @@ export default function StudioPlayer({ sheet, art, onFull, initialQueue, initial
     </div>
 
     {drawer && <>
-      <button type="button" tabIndex={-1} className="studio-drawer-shade" aria-label="Đóng bảng" onClick={() => drawerCloseRef.current?.()} />
-      <aside ref={drawerPanel} className="studio-drawer" key={drawer} aria-label={drawerTitle}>
-        <header><h2>{drawerTitle}</h2><button ref={closeDrawer} type="button" className="studio-icon" aria-label="Đóng bảng" onClick={() => drawerCloseRef.current?.()}><X size={20} /></button></header>
-        {drawer === "queue" && <StudioQueue player={player} dismiss={dismiss} />}
-        {drawer === "history" && <ListeningHistory onNavigate={dismiss} showTime />}
-        {drawer === "effects" && <>
-          <ModeButtons mode={mode} select={selectMode} reduced={reduced} />
-          <p className="studio-drawer__subtitle">{audioStatus}. Pure tắt chuyển động phản ứng với âm thanh.</p>
-        </>}
+      <button type="button" tabIndex={-1} className="studio-drawer-shade" data-activity={drawer !== "effects"} aria-label="Đóng bảng" onClick={() => drawerCloseRef.current?.()} />
+      <aside ref={drawerPanel} className="studio-drawer" data-studio={drawer === "effects"} data-activity={drawer !== "effects"} key={drawer === "effects" ? drawer : "activity"} aria-label={drawer === "effects" ? drawerTitle : "Phiên nghe của bạn"}>
+        {drawer === "effects" ?
+          <VisualStudio mode={mode} values={values} quality={visuals.quality} change={change}
+            setQuality={quality => setVisuals(previous => ({ ...previous, quality }))} reset={() => change(defaults)}
+            preview={preview} cover={cover} status={audioStatus} reduced={reduced} saved={saved}
+            closeRef={closeDrawer} close={() => drawerCloseRef.current?.()}>
+            <ModeButtons mode={mode} select={selectMode} reduced={reduced}/>
+          </VisualStudio> :
+          <ActivityPanel initial={drawer} player={player} dismiss={dismiss} art={art} closeRef={closeDrawer} onClose={() => drawerCloseRef.current?.()}/>}
       </aside>
     </>}
   </div>;

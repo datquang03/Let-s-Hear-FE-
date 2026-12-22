@@ -98,6 +98,10 @@ export default function NotificationBell() {
     const syncNotifications = () => refresh();
     socket.on("connect", syncNotifications);
     socket.on("notifications:changed", syncNotifications);
+    const notifyRoom = detail => window.dispatchEvent(new CustomEvent("listening-room", { detail }));
+    const reconnectRoom = () => notifyRoom(null);
+    socket.on("room:changed", notifyRoom);
+    socket.on("connect", reconnectRoom);
     socket.connect();
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
@@ -116,6 +120,8 @@ export default function NotificationBell() {
       socket.off("connect", syncNotifications);
       socket.off("notifications:changed", syncNotifications);
       controller.abort();
+      socket.off("room:changed", notifyRoom);
+      socket.off("connect", reconnectRoom);
       socket.disconnect();
     };
   }, [accountId, refresh]);

@@ -6,7 +6,7 @@
   let time = 0, pulse = 2, previous = 0, baseline = 0, cooldown = 0;
   let touch = 2, touchX = 0, touchY = 0;
 
-  function draw(audio, tint, w, h, x, y, dt, compact, saver) {
+  function draw(audio, tint, w, h, x, y, dt, compact, saver, gain = 1) {
     context.clearRect(0, 0, w, h);
     if (width !== w || height !== h || color !== tint) {
       width = w; height = h; color = tint;
@@ -47,8 +47,8 @@
       for (let i = 0; i < points; i++) {
         const u = i / (points - 1);
         const sampleIndex = samples ? Math.floor(u * (samples.length - 1) * (.69 + depth * .24)) : 0;
-        const raw = samples ? (samples[sampleIndex] - 128) / 128 : 0;
-        const neighbor = samples ? ((samples[Math.max(0, sampleIndex - 9)] + samples[Math.min(samples.length - 1, sampleIndex + 9)]) / 2 - 128) / 128 : 0;
+        const raw = samples ? gain * (samples[sampleIndex] - 128) / 128 : 0;
+        const neighbor = samples ? gain * ((samples[Math.max(0, sampleIndex - 9)] + samples[Math.min(samples.length - 1, sampleIndex + 9)]) / 2 - 128) / 128 : 0;
         const wave = raw * .35 + neighbor * .65;
         const envelope = Math.sin(Math.PI * u);
         const propagation = pulse < 1.25 ? Math.exp(-((u - pulse + depth * .08) ** 2) * 108) * Math.max(0, 1 - pulse * .72) : 0;

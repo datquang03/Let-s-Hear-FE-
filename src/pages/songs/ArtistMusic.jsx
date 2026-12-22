@@ -31,7 +31,7 @@ function Tracks({ list, grid, artist }) {
       return <li key={song._id} aria-current={active || undefined} data-playing={playing}>
         <button className="as-play" disabled={!song.audioFile}
           aria-label={(playing ? "Tạm dừng " : "Phát ") + song.title}
-          onClick={() => active ? player.toggle() : player.playCollection(list, song._id)}>
+          onClick={() => playing ? player.toggle() : player.playCollection(list, song._id, { type: "ARTIST", id: artist._id, name: artist.name })}>
           {playing ? <span className="as-meter"><i/><i/><i/><i/></span> : <span>{String(index+1).padStart(2,"0")}</span>}
           <Icon fill="currentColor" size={17}/>
         </button>
@@ -109,7 +109,7 @@ export function Discography({ albums, artist }) {
             </div>
           </Link>
           {tracks.some(s=>s.audioFile) && <button aria-label={(playing?"Tạm dừng ":"Phát nhạc của "+artist.name+" trong ")+album.name}
-            onClick={()=>active ? player.toggle() : player.playCollection(tracks)}>
+            onClick={()=>active ? player.toggle() : player.playCollection(tracks, undefined, { type: "ALBUM", id: album._id, name: album.name }, false)}>
             <Icon size={17} fill="currentColor"/>
           </button>}
         </article>;

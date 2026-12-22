@@ -267,3 +267,8 @@ body:has(.music-mini__error) .find-page { --find-bottom: calc(151px + env(safe-a
   .find-tracks[data-spotlight="true"] .find-track__duration { display: none; }
   .find-tracks[data-spotlight="true"] .find-track__actions { grid-column: 1 / -1; }
 }
+
+.search-cloud {display:grid;gap:.6rem;font-size:.85rem;margin-block:.7rem;grid-column:1/-1}
+.search-cloud div {display:flex;flex-wrap:wrap;align-items:center;gap:.45rem}
+.search-cloud :is(button,a) {color:inherit;background:#9889ad22;padding:.36rem .65rem;border:0;border-radius:1rem;overflow-wrap:anywhere;cursor:pointer}
+.search-cloud input {accent-color:#a68ce0}

@@ -118,7 +118,7 @@ function Showcase({ artists }) {
           <h3 key={id} aria-live="polite" style={{"--name-size":active.name.length > 40 ? "1.65rem" : active.name.length > 22 ? "2.4rem" : "4rem"}}>{active.name}</h3>
           <p key={id+"-count"}>{count != null ? countText(count) : loading ? "Đang tải…" : "Khám phá âm nhạc"}</p>
           <div key={id+"-actions"}>
-            <button disabled={!songs.some(s => s.audioFile)} onClick={() => current ? player.toggle() : player.playCollection(songs)}>
+            <button disabled={!songs.some(s => s.audioFile)} onClick={() => current ? player.toggle() : player.playCollection(songs, undefined, { type: "ARTIST", id, name: active.name })}>
               <Icon size={16} fill="currentColor"/>{playing ? "Tạm dừng" : "Phát nhạc"}
             </button>
             <Link to={profile(active)}>Xem hồ sơ <ArrowUpRight size={16}/></Link>

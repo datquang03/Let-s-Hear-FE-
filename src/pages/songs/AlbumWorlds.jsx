@@ -246,7 +246,7 @@ function AlbumWorldHero({ albums, index, search, onSearch, catalogStatus, catalo
           <div className="album-world__actions">
             <button type="button" className="album-action" disabled={!playable}
               title={!playable ? "Chưa có bài hát có thể phát trong album này" : undefined}
-              onClick={() => albumPlaying ? player.toggle() : player.playCollection(metadata.tracks)}>
+              onClick={() => albumPlaying ? player.toggle() : player.playCollection(metadata.tracks, undefined, { type: "ALBUM", id: album._id, name: album.name }, false)}>
               {albumPlaying ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <Play size={18} fill="currentColor" aria-hidden="true" />}
               {albumPlaying ? "Tạm dừng album" : "Phát album"}
             </button>

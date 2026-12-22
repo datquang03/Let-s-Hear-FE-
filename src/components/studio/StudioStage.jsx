@@ -1,3 +1,5 @@
+import { OrbitRings } from "./VisualStudio";
+import { response } from "./visualSettings";
 import { createLiquidSilk } from "./liquidSilk";
 import { createSoundRibbon } from "./soundRibbon";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -62,7 +64,7 @@ function usePalette(url, id, useDominant) {
   return useDominant ? palette.dominant : palette.color;
 }
 
-export default function StudioStage({ song, previous, mode, playing, meter, onAnalysis, shellRef, direction }) {
+export default function StudioStage({ settings, quality, preview, previewOpen, song, previous, mode, playing, meter, onAnalysis, shellRef, direction }) {
   const host = useRef(null);
   const halo = useRef(null);
   const silk = useRef(null);
@@ -89,10 +91,12 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     if (mode !== "orbit") return;
     const layer = orbits.current;
     function syncMotion() {
-      for (const animation of layer.getAnimations({ subtree: true })) {
-        if (animation.animationName !== "celestial-turn") continue;
+      const animations = layer.getAnimations({ subtree: true });
+      if (preview.current) animations.push(...preview.current.getAnimations({ subtree:true }));
+      for (const animation of animations) {
+        if (!["celestial-turn","celestial-breathe"].includes(animation.animationName)) continue;
         // Preserve the angle while drifting more slowly between songs.
-        animation.updatePlaybackRate(playing ? 1 : .13);
+        animation.updatePlaybackRate((playing ? 1 : .13) * settings.speed / 100);
         if (document.hidden) animation.pause();
         else animation.play();
       }
@@ -100,22 +104,26 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     syncMotion();
     document.addEventListener("visibilitychange", syncMotion);
     return () => document.removeEventListener("visibilitychange", syncMotion);
-  }, [mode, playing]);
+  }, [mode, playing, settings.speed, preview, previewOpen]);
   const webgl = useRef(null);
   const graphics = useRef(null);
   const renderControl = useRef(null);
   const artwork = getMediaUrl(song.coverImage);
-  const color = usePalette(artwork, song._id, staticArt);
-  const state = useRef({ playing, meter, mode, color, artwork });
+  const extracted = usePalette(artwork, song._id, staticArt);
+  const color = settings.color || extracted;
+  const state = useRef({ playing, meter, mode, color, artwork, settings, quality });
   const [glStatus, setGlStatus] = useState("idle");
   const pointer = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
-    state.current = { playing, meter, mode, color, artwork };
+    const resized = state.current.quality !== quality;
+    state.current = { playing, meter, mode, color, artwork, settings, quality };
     const element = shellRef.current;
     element?.style.setProperty("--studio-ink", color);
+    element?.style.setProperty("--vs-glow", String(settings.glow / 100));
+    if (resized) renderControl.current?.resize();
     renderControl.current?.wake();
-  }, [playing, meter, mode, color, artwork, shellRef]);
+  }, [playing, meter, mode, color, artwork, shellRef, settings, quality, previewOpen]);
 
   const wantsWebGL = mode === "liquid";
   useEffect(() => {
@@ -161,7 +169,8 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
     function resize() {
       width = Math.max(1, element.clientWidth);
       height = Math.max(1, element.clientHeight);
-      const dpr = Math.min(devicePixelRatio || 1, width < 480 ? 1.25 : 1.5);
+      const limit = state.current.quality === "eco" ? 1 : state.current.quality === "high" ? 1.5 : width < 480 ? 1.25 : 1.5;
+      const dpr = Math.min(devicePixelRatio || 1, limit);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       context?.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -172,7 +181,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       wake();
     }
 
-    function drawHalo(audio, tint, dt, modeName) {
+    function drawHalo(audio, tint, dt, modeName, profile) {
       if (!context) return;
       context.clearRect(0, 0, width, height);
       const base = Math.min(width, height);
@@ -200,7 +209,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       const maxBin = Math.round(Math.min(spectrum?.length ?? 0, audio.hzPerBin ? 16000 / audio.hzPerBin : 680));
       for (let index = 0; index < barCount; index++) {
         const band = Math.floor(Math.exp((index / barCount) * Math.log(Math.max(2, maxBin))));
-        const target = spectrum ? (spectrum[band] ?? 0) / 255 : 0;
+        const target = spectrum ? response((spectrum[band] ?? 0) / 255, profile.sensitivity) * profile.intensity / 100 : 0;
         bars[index] += (target - bars[index]) * (1 - Math.exp(-dt * 14));
         const [cos, sin] = angles[index];
         const length = 2.5 + bars[index] * base * .097;
@@ -213,6 +222,22 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       context.globalAlpha = 1;
     }
 
+    const adjusted = {};
+    const bands = ["bass","mid","treble","rms","transient","sub","bassBand","lowMid","middle","highMid","high"];
+    let lastPreview = 0;
+    function mirror(source, now) {
+      if (!preview.current || now-lastPreview < 32) return;
+      const target = preview.current.querySelector("canvas");
+      if (!target) return;
+      lastPreview = now;
+      const ctx = target.getContext("2d");
+      if (!ctx) return;
+      const scale = target.height / source.height;
+      const w = source.width * scale;
+      ctx.clearRect(0,0,target.width,target.height);
+      ctx.drawImage(source,(target.width-w)/2,0,w,target.height);
+    }
+
     function render(now) {
       frame = 0;
       if (document.hidden) return;
@@ -223,14 +248,19 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       if (averageFrame > 27) saver = true;
       else if (averageFrame < 20) saver = false;
       const fluid = current.mode === "fluid" && !reduced.matches;
-      const interval = fluid ? (current.playing ? 0 : 48) : compact || saver ? 31 : 0;
+      const eco = current.quality === "eco";
+      const conserve = eco || (current.quality === "auto" && (compact || saver));
+      const interval = fluid && !current.playing ? 48 : eco || (!fluid && conserve) ? 31 : 0;
       if (last && now - last < interval) { frame = requestAnimationFrame(render); return; }
       const dt = last ? Math.min((now - last) / 1000, fluid ? .25 : .05) : .016;
       last = now;
       const isPure = current.mode === "pure" || reduced.matches;
       const orbit = current.mode === "orbit" && !isPure;
-      const audio = isPure ? empty : (current.meter?.read(dt, fluid ? .92 : orbit ? .89 : .68) ?? empty);
-      const available = !isPure && audio.available;
+      const signal = isPure ? empty : (current.meter?.read(dt, fluid ? .92 : orbit ? .89 : .68) ?? empty);
+      const available = !isPure && signal.available;
+      const profile = current.settings;
+      const strength = profile.intensity / 100;
+      const motionDt = dt * profile.speed / 100;
       if (available !== reported) {
         reported = available;
         onAnalysis(available);
@@ -242,11 +272,20 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
           shell?.style.removeProperty("--studio-drive");
           inFluid = true;
         }
-        if (width > 1 && height > 1) flow?.draw(current, width, height, dt, audio);
+        if (width > 1 && height > 1) flow?.draw(current, width, height, dt, signal);
+        mirror(silkCanvas,now);
         frame = requestAnimationFrame(render);
         return;
       }
       inFluid = false;
+      // Never change the shared meter signal used by the dock and lyrics.
+      const audio = adjusted;
+      audio.spectrum = signal.spectrum;
+      audio.waveform = signal.waveform;
+      audio.hzPerBin = signal.hzPerBin;
+      for (const band of bands) {
+        audio[band] = signal[band] == null ? undefined : Math.min(1, response(signal[band],profile.sensitivity) * strength);
+      }
       const ease = 1 - Math.exp(-dt * 12);
       x += ((isPure ? 0 : pointer.current.x) - x) * ease;
       y += ((isPure ? 0 : pointer.current.y) - y) * ease;
@@ -256,7 +295,14 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
         lastEnergy = smoothLight(lastEnergy, live ? audio.bass : 0, dt);
         mid = smoothLight(mid, live ? audio.mid * 1.6 : 0, dt);
         high = smoothLight(high, live ? audio.treble * 2 : 0, dt);
-        orbitLayer.style.setProperty("--halo-alpha", (.22 + lastEnergy * .22).toFixed(3));
+        const mini = preview.current?.querySelector(".celestial");
+        const halo = ((.22 + lastEnergy * .22) * profile.glow / 100).toFixed(3);
+        orbitLayer.style.setProperty("--halo-alpha", halo);
+        if (mini) {
+          mini.style.setProperty("--halo-alpha", halo);
+          mini.style.setProperty("--trail-alpha", (.52 + mid * .28).toFixed(3));
+          mini.style.setProperty("--star-alpha", (.36 + high * .32).toFixed(3));
+        }
         orbitLayer.style.setProperty("--trail-alpha", (.52 + mid * .28).toFixed(3));
         orbitLayer.style.setProperty("--star-alpha", (.36 + high * .32).toFixed(3));
       } else {
@@ -278,9 +324,10 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       if (!isPure && !orbit && width > 1 && height > 1) {
         if (chosen === "liquid" && !use3D && context) {
           auroraFallback ??= createSoundRibbon(context);
-          auroraFallback.draw(audio, current.color, width, height, x, y, dt, compact, saver);
-        } else if (!use3D) drawHalo(audio, current.color, dt, chosen);
-        else graphics.current.draw(chosen, audio, current.color, x, y, dt, current.playing, current.artwork);
+          auroraFallback.draw(audio, current.color, width, height, x, y, motionDt, compact, conserve, strength * profile.sensitivity / 100);
+        } else if (!use3D) drawHalo(audio, current.color, motionDt, chosen, profile);
+        else graphics.current.draw(chosen, audio, current.color, x, y, motionDt, current.playing, current.artwork);
+        mirror(use3D ? canvas3d : canvas,now);
       }
       settle -= dt;
       if (!isPure && (current.playing || settle > 0)) frame = requestAnimationFrame(render);
@@ -316,7 +363,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       dock?.style.removeProperty("--dock-mid");
       dock?.style.removeProperty("--dock-high");
     };
-  }, [onAnalysis, shellRef]);
+  }, [onAnalysis, shellRef, preview]);
 
   return <div ref={host} className="studio-stage" data-mode={mode} data-webgl={glStatus}
     onPointerDown={(event) => {
@@ -332,11 +379,7 @@ export default function StudioStage({ song, previous, mode, playing, meter, onAn
       pointer.current.x = pointer.current.y = 0;
       renderControl.current?.wake();
     }}>
-    <div ref={orbits} className="celestial" aria-hidden="true">
-      <div className="celestial-ring outer"><i className="celestial-trail"/></div>
-      <div className="celestial-ring middle"><i/><i/><i/></div>
-      <div className="celestial-ring inner"><i className="celestial-trail"/></div>
-    </div>
+    <OrbitRings ref={orbits}/>
     <div className="studio-stage__guides" aria-hidden="true"><i /><i /></div>
     <canvas ref={silk} className="studio-stage__silk" aria-hidden="true" />
     <canvas ref={halo} className="studio-stage__halo" aria-hidden="true" />

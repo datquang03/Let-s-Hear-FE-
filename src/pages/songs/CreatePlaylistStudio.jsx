@@ -1,4 +1,5 @@
-﻿import { useLayoutEffect, useRef, useState } from "react";
+import { useMusicPlayer } from "../../contexts/musicPlayerContext";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Check, LoaderCircle, LockKeyhole, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { playlistApi } from "../../services/songApi";
@@ -9,6 +10,7 @@ import PlaylistArtwork from "./PlaylistArtwork";
 import { saveStyle, styles } from "./playlistAppearance";
 
 export default function CreatePlaylistStudio({ owner, track, onCancel, onCreated }) {
+  const { playlistAdded } = useMusicPlayer();
   const dialog = useRef(null);
   const artwork = useRef(null);
   const saving = useRef(false);
@@ -57,6 +59,7 @@ export default function CreatePlaylistStudio({ owner, track, onCancel, onCreated
     if (track) {
       try {
         await playlistApi.toggleSong(item._id,track.songId,true);
+        playlistAdded(track.songId);
         toast.success("Đã tạo playlist và thêm bài hát");
       } catch (reason) {
         toast.error("Đã tạo playlist nhưng chưa thêm được bài hát. " + getErrorMessage(reason));

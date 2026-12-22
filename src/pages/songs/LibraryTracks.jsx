@@ -1,3 +1,4 @@
+import { reasonFor } from "../../contexts/playbackContract";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpRight, Trash2, Ellipsis, LockKeyhole, Globe2 } from "lucide-react";
@@ -18,13 +19,13 @@ function duration(seconds) {
   return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2,"0");
 }
 
-function CollectionPlay({ tracks, label = false }) {
-  const { song, queue } = useMusicPlayer();
+function CollectionPlay({ source, tracks, label = false }) {
+  const { song, playbackContext, originalContextTracks: queue } = useMusicPlayer();
   const playable = tracks.filter(track => track.audioFile);
-  const same = playable.length === queue.length &&
+  const same = playbackContext?.id === source.id && playable.length === queue.length &&
     playable.every((track, index) => track._id === queue[index]._id);
   const current = same && playable.find(track => track._id === song?._id);
-  return <Playback tracks={playable} song={current || playable[0]} label={label}/>;
+  return <Playback source={source} tracks={playable} song={current || playable[0]} label={label}/>;
 }
 
 function CollectionCover({ item, tracks }) {
@@ -64,7 +65,7 @@ function Actions({ item, url }) {
   </details>;
 }
 
-export function CollectionCard({ item, index, personal = false, fresh = false }) {
+export function CollectionCard({ item, index, personal = false, saved = false, fresh = false }) {
   const navigate = useNavigate();
   const ref = useRef(null);
   const [visible, show] = useState(false);
@@ -95,7 +96,7 @@ export function CollectionCard({ item, index, personal = false, fresh = false })
       <div className="ps-sleeve">
         <Vinyl/>
         <Link to={url} onClick={open} aria-label={item.name}><CollectionCover item={item} tracks={tracks}/></Link>
-        <CollectionPlay tracks={tracks}/>
+        <CollectionPlay source={{ type: saved ? "SAVED_PLAYLIST" : "PLAYLIST", id: item._id, name: item.name }} tracks={tracks}/>
       </div>
       <div className="ps-meta">
         <Link className="ps-title" to={url} onClick={open}>{item.name}</Link>
@@ -114,13 +115,13 @@ export function CollectionCard({ item, index, personal = false, fresh = false })
       <small>{item.owner?.username} · {item.isPublic ? "Công khai" : "Riêng tư"}</small>
       {response && <small>{tracks.length} bài {total && "· " + total}</small>}
     </Link>
-    <CollectionPlay tracks={tracks}/>
+    <CollectionPlay source={{ type: saved ? "SAVED_PLAYLIST" : "PLAYLIST", id: item._id, name: item.name }} tracks={tracks}/>
     <Link className="su-more" to={url} aria-label={"Mở và quản lý " + item.name}><ArrowUpRight size={18}/></Link></footer>
     {message && <button title={message} onClick={retry}>Tải lại playlist</button>}
   </article>;
 }
 
-export function Tracks({ tracks, chart, edit, act, busy }) {
+export function Tracks({ source, tracks, chart, edit, act, busy }) {
   const player = useMusicPlayer();
   function move(i, step) {
     const ids = tracks.map(track => track._id);
@@ -145,12 +146,12 @@ export function Tracks({ tracks, chart, edit, act, busy }) {
       <strong>{current ? <span className="su-eq" aria-label={player.playing ? "Đang phát" : "Tạm dừng"}><i/><i/><i/><i/></span> : row?.rank ?? i + 1}</strong>
       <Movement row={row}/>
       <AlbumCover coverImage={song.coverImage}/>
-      <Link className="lh-title" to={"/songs/" + song._id}>{song.title}<small>{song.artist}</small></Link>
+      <Link className="lh-title" to={"/songs/" + song._id}>{song.title}<small>{[song.artist, reasonFor(song)].filter(Boolean).join(" · ")}</small></Link>
       {song.genre && <span className="su-genre">{song.genre}</span>}
       {row && <span className="su-plays">{row.plays.toLocaleString("vi-VN")} lượt nghe</span>}
       <span className="su-duration">{song.durationSeconds > 0 ? duration(song.durationSeconds) : song.duration !== "0:00" && song.duration}</span>
       {!edit && <FavoriteSongButton song={song}/>}
-      <Playback tracks={tracks} song={song}/>
+      <Playback source={source} tracks={tracks} song={song}/>
       {edit && <>
         <button disabled={busy || i === 0} aria-label="Đưa lên" onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
         <button disabled={busy || i === tracks.length - 1} aria-label="Đưa xuống" onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
@@ -179,6 +180,8 @@ export function Playlist({ item, viewer, act, busy }) {
   },[state]);
   const owner = viewer && viewer === item.owner?._id;
   const id = item._id;
+  const music = useMusicPlayer();
+  const source = { type: !owner && item.isSaved ? "SAVED_PLAYLIST" : "PLAYLIST", id, name: item.name };
   const songs = item.songs.map(entry => entry.song);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -194,7 +197,7 @@ export function Playlist({ item, viewer, act, busy }) {
         <h1>{item.name}</h1>
         <p>{item.owner?.username} · {songs.length} bài · {item.isPublic ? "Công khai" : "Riêng tư"}</p>
         <p>{item.description}</p>
-        <div className="su-actions"><CollectionPlay tracks={songs} label/></div>
+        <div className="su-actions"><CollectionPlay source={source} tracks={songs} label/><button aria-pressed={!!music.smart && music.playbackContext?.id === id} onClick={() => music.smartShuffle(songs, source)}>Smart Shuffle{music.smart && music.playbackContext?.id === id ? " · Bật" : ""}</button><button onClick={() => music.playNext(songs, source)}>Phát tiếp theo</button></div>
       </div>
     </div>
     <div className="lh-tools">
@@ -264,13 +267,13 @@ export function Playlist({ item, viewer, act, busy }) {
         results.response.data.map(track => <div className="lh-row" key={track._id}>
           <span className="lh-title">{track.title}<small>{track.artist}</small></span>
           <button disabled={busy || songs.some(s => s._id === track._id)}
-            onClick={() => act(() => playlistApi.toggleSong(id, track._id, true))}>Thêm</button>
+            onClick={() => act(async () => { await playlistApi.toggleSong(id, track._id, true); music.playlistAdded(track._id); })}>Thêm</button>
         </div>) : results.message || "Không tìm thấy bài hát"}
       {page > 1 && <button onClick={() => setPage(page - 1)}>Trước</button>}
       {page < results.response?.pagination?.pages && <button onClick={() => setPage(page + 1)}>Sau</button>}
       <button onClick={() => setQuery("")}>Đóng kết quả</button>
     </section>}
     {!songs.length && <p>Playlist chưa có bài hát.</p>}
-    <Tracks tracks={songs} edit={owner && id} act={act} busy={busy} />
+    <Tracks source={source} tracks={songs} edit={owner && id} act={act} busy={busy} />
   </>;
 }

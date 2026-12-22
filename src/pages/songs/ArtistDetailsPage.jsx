@@ -120,22 +120,17 @@ async function share(name) {
   }
 }
 
-function Controls({ songs, name }) {
+function Controls({ songs, name, id }) {
   const player = useMusicPlayer();
   const tracks = useMemo(() => songs.filter(s => s.audioFile), [songs]);
   const current = tracks.some(s => s._id === player.song?._id);
   const playing = current && player.playing;
   const Icon = playing ? Pause : Play;
   function shuffle() {
-    const list = [...tracks];
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [list[i], list[j]] = [list[j], list[i]];
-    }
-    player.playCollection(list);
+    player.playCollection(tracks, undefined, { type: "ARTIST", id, name }, true);
   }
   return <div className="as-actions">
-    {!!tracks.length && <button className="as-primary" onClick={() => current ? player.toggle() : player.playCollection(tracks)}>
+    {!!tracks.length && <button className="as-primary" onClick={() => current ? player.toggle() : player.playCollection(tracks, undefined, { type: "ARTIST", id, name })}>
       <Icon size={18} fill="currentColor"/>{playing ? "Tạm dừng" : current ? "Tiếp tục" : "Phát nhạc"}
     </button>}
     {tracks.length > 1 && <button onClick={shuffle} aria-label="Phát ngẫu nhiên"><Shuffle size={18}/><span>Phát ngẫu nhiên</span></button>}
@@ -186,7 +181,7 @@ function Spotlight({ artist, songs }) {
             {genres.slice(0,2).map(g=><span key={g}>{g}</span>)}
             {!aside && listens && <span>{listens} lượt nghe</span>}
           </div>
-          <Controls songs={songs} name={artist.name}/>
+          <Controls id={artist._id} songs={songs} name={artist.name}/>
         </div>
         <Portrait artist={artist}/>
       </div>

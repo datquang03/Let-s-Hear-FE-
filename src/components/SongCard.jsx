@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Clock3, Disc3, Headphones, Play } from "lucide-react";
+import { Clock3, Disc3, Headphones, Pause, Play } from "lucide-react";
 import { useMusicPlayer } from "../contexts/musicPlayerContext";
 import { getMediaUrl } from "../utils/mediaUrl";
 import FavoriteSongButton from "./FavoriteSongButton";
@@ -29,6 +29,8 @@ export default function SongCard({ song, detail = undefined, alreadySaved = fals
   const timer = useRef(null);
   const [burst, setBurst] = useState(null);
   const player = useMusicPlayer();
+  const active = player.song?._id === _id;
+  const Icon = active && player.playing ? Pause : Play;
   const totalListens = player.listenStats[_id]?.totalListens ?? song.totalListens;
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -73,11 +75,12 @@ export default function SongCard({ song, detail = undefined, alreadySaved = fals
             className="song-card__play"
             type="button"
             onClick={() => {
-              if (player.playSong(song)) navigate(destination);
+              if (active) player.toggle();
+              else if (player.playSong(song)) navigate(destination);
             }}
-            aria-label={`Mở và phát ${title}`}
+            aria-label={(active && player.playing ? "Tạm dừng " : "Phát ") + title}
           >
-            <Play size={19} fill="currentColor" aria-hidden="true" />
+            <Icon size={19} fill="currentColor" aria-hidden="true" />
           </button>
         )}
       </div>

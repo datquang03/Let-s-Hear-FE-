@@ -39,6 +39,7 @@ const NAV_LINKS = [
 const USER_MENU_LINKS = [
   { label: "Hồ sơ", href: "/profile", icon: UserRound },
   { label: "Danh sách nhạc đã thích", href: "/favorites", icon: Heart },
+  { label: "Nghe chung", href: "/rooms", icon: Music2 },
   { label: "Cài đặt", href: "/settings", icon: Settings },
 ];
 

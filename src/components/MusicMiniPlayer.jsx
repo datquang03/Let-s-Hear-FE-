@@ -1,7 +1,7 @@
 ﻿import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { Flip } from "gsap/Flip";
-import { ChevronUp, Disc3, ListMusic, Maximize2, Repeat1, Shuffle, SkipBack, SkipForward, X } from "lucide-react";
+import { ChevronUp, Disc3, ListMusic, Maximize2, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, X } from "lucide-react";
 import { useMusicPlayer } from "../contexts/musicPlayerContext";
 import { MusicVolume } from "./MusicControls";
 import FavoriteSongButton from "./FavoriteSongButton";
@@ -42,7 +42,7 @@ function MiniPlayerBar({ barRef, expand, open, art, gesture, hidden }) {
       <button className="mini-extra" disabled={!player.hasPrevious} aria-label="Bài trước" onClick={() => player.skip(-1)}><SkipBack size={19} fill="currentColor"/></button>
       <button className="mini-play" aria-label={playing ? "Tạm dừng" : "Phát bài hát"} onClick={player.toggle}><span aria-hidden="true" className="studio-play-glyph"/></button>
       <button disabled={!player.hasNext} aria-label="Bài tiếp theo" onClick={() => player.skip(1)}><SkipForward size={19} fill="currentColor"/></button>
-      <button className="mini-extra" aria-label="Lặp lại bài hát" aria-pressed={player.repeat} onClick={player.toggleRepeat}><Repeat1 size={19}/></button>
+      <button className="mini-extra" aria-label={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} aria-pressed={player.repeat} onClick={player.toggleRepeat}>{player.repeatMode === "ONE" ? <Repeat1 size={19}/> : <Repeat size={19}/>}</button>
     </div>
     <div className="mini-tools">
       <MusicVolume/>

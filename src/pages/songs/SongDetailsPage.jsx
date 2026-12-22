@@ -16,7 +16,7 @@ import {
   UsersRound,
   Pause,
   Play,
-  Repeat1,
+  Repeat, Repeat1,
   Share2,
   Shuffle,
   SkipBack,
@@ -29,6 +29,7 @@ import { MusicVolume } from "../../components/MusicControls";
 import SongAlbum from "../../components/SongAlbum";
 import SongArtist from "../../components/SongArtist";
 
+import { Radio } from "lucide-react";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
 import { getMediaUrl } from "../../utils/mediaUrl";
 import { formatPlaybackTime } from "../../utils/formatPlaybackTime";
@@ -61,11 +62,11 @@ function PersonalListens({ songId, live }) {
 
 function TrackRow({ track, index, activeId, player, navigate }) {
   const cover = getMediaUrl(track.coverImage);
-  const isPlaying = activeId === track._id && player.playing;
+  const isPlaying = activeId === track.queueItemId && player.playing;
 
   function playTrack() {
-    if (activeId === track._id) return player.toggle();
-    const played = player.playFromQueue(track._id);
+    if (activeId === track.queueItemId) return player.toggle();
+    const played = player.playFromQueue(track.queueItemId);
     if (played) navigate(`/songs/${encodeURIComponent(track._id)}`);
   }
 
@@ -95,7 +96,7 @@ function ListeningQueue({ song }) {
   const player = useMusicPlayer();
   const navigate = useNavigate();
   const queue = player.queue ?? [];
-  const current = queue.findIndex((track) => track._id === player.song?._id);
+  const current = queue.findIndex(track => track.queueItemId === player.currentQueueItemId);
   const upcoming = current < 0 ? [] : queue.slice(current, current + 6);
   if (!upcoming.length) return null;
 
@@ -107,7 +108,7 @@ function ListeningQueue({ song }) {
       </header>
       <div className="song-detail__queue-list">
         {upcoming.map((track, index) => (
-          <TrackRow key={track._id} track={track} index={current + index} activeId={player.song?._id} player={player} navigate={navigate} />
+          <TrackRow key={track.queueItemId} track={track} index={current + index} activeId={player.currentQueueItemId} player={player} navigate={navigate} />
         ))}
       </div>
       {player.song._id !== song._id && (
@@ -170,7 +171,7 @@ function Controls({ song, active, playing }) {
     song,
     playing: active && playing,
     getAudioElement: player.getAudioElement,
-    position: active ? player.position : 0,
+    inactive: !active,
     duration: active ? player.duration : 0,
     seek: player.seek,
   };
@@ -184,7 +185,7 @@ function Controls({ song, active, playing }) {
           {playing ? <Pause size={25} fill="currentColor" /> : <Play size={25} fill="currentColor" />}
         </button>
         <button type="button" title="Bài tiếp theo" onClick={() => player.skip(1)} disabled={!active || !player.hasNext} aria-label="Bài tiếp theo"><SkipForward size={20} /></button>
-        <button type="button" title="Lặp lại bài hát" onClick={player.toggleRepeat} aria-label="Lặp lại bài hát" aria-pressed={player.repeat}><Repeat1 size={18} /></button>
+        <button type="button" title={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} onClick={player.toggleRepeat} aria-label={player.repeatMode === "ALL" ? "Lặp toàn bộ" : player.repeatMode === "ONE" ? "Lặp một bài" : "Tắt lặp"} aria-pressed={player.repeat}>{player.repeatMode === "ONE" ? <Repeat1 size={18}/> : <Repeat size={18}/>}</button>
       </div>}
       <div className="song-detail__action-row">
         <FavoriteSongButton key={song._id} song={song} />
@@ -194,6 +195,8 @@ function Controls({ song, active, playing }) {
           if (added) toast.success("Đã thêm bài hát vào hàng đợi");
           else toast.message("Bài hát đã có trong hàng đợi");
         }} aria-label="Thêm vào hàng đợi" title="Thêm vào hàng đợi"><ListPlus size={19} /></button>}
+        {audio && <button className="song-detail__icon-button" title="Phát tiếp theo" aria-label="Phát tiếp theo" onClick={() => player.playNext(song) && toast.success("Sẽ phát tiếp theo")}>↳</button>}
+        {audio && <button className="song-detail__icon-button" aria-label="Mở Radio bài hát" title="Radio bài hát" onClick={() => player.startRadio(song)}><Radio size={19}/></button>}
         {audio && <MusicVolume />}
         {hasLyrics && <a className="song-detail__icon-button" href="#song-lyrics" aria-label="Đến lời bài hát" title="Lời bài hát"><AlignLeft size={19} /></a>}
         {hasQueue && <a className="song-detail__icon-button" href="#song-studio-queue" aria-label="Đến hàng đợi" title="Hàng đợi"><ListMusic size={19} /></a>}
@@ -319,6 +322,7 @@ function SectionNav() {
 }
 
 function SongCommunity({ songId, title, viewer }) {
+  const { playlistAdded } = useMusicPlayer();
   const [listeners, setListeners] = useState(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -342,6 +346,7 @@ function SongCommunity({ songId, title, viewer }) {
     setBusy(true);
     try {
       await playlistApi.toggleSong(id, songId, true);
+      playlistAdded(songId);
       setOpen(false);
       toast.success("Đã lưu bài vào playlist");
     } catch (err) { toast.error(getErrorMessage(err, "Không thể thêm bài vào playlist.")); }

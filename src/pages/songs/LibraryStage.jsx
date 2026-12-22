@@ -96,14 +96,14 @@ export function Universe({ source, children }) {
   </main>;
 }
 
-export function Playback({ tracks, song = tracks[0], label = false }) {
+export function Playback({ source, tracks, song = tracks[0], label = false }) {
   const player = useMusicPlayer();
   if (!song) return null;
   const active = player.song?._id === song._id && player.playing;
   const Icon = active ? Pause : Play;
   return <button className="su-play" disabled={!song.audioFile}
     aria-label={(active ? "Tạm dừng " : "Phát ") + song.title}
-    onClick={() => active ? player.toggle() : player.playCollection(tracks, song._id)}>
+    onClick={() => active ? player.toggle() : player.playCollection(tracks, song._id, source)}>
     <Icon size={18} fill="currentColor"/>{label && (active ? "Tạm dừng" : "Phát ngay")}
   </button>;
 }
@@ -116,7 +116,7 @@ export function Movement({ row }) {
   </span>;
 }
 
-export function Spotlight({ tracks, chart, period }) {
+export function Spotlight({ source, tracks, chart, period }) {
   const first = tracks[0];
   const row = chart?.[0];
   if (!first) return null;
@@ -128,7 +128,7 @@ export function Spotlight({ tracks, chart, period }) {
         <p>{first.artist}</p>
         {row && <div className="su-stats"><b>#{row.rank}</b><Movement row={row}/>
           <Headphones size={16}/>{row.plays.toLocaleString("vi-VN")} lượt nghe · {period}</div>}
-        <div className="su-actions"><Playback tracks={tracks} label/><FavoriteSongButton song={first}/>
+        <div className="su-actions"><Playback source={source} tracks={tracks} label/><FavoriteSongButton song={first}/>
           <Link aria-label="Chi tiết bài hát" to={"/songs/" + first._id}><ArrowUpRight/></Link></div>
       </div>
       <div className="su-art su-tilt">
@@ -139,7 +139,7 @@ export function Spotlight({ tracks, chart, period }) {
     {chart && <CardCarousel className="su-highlights" label="Bài hát dẫn đầu" progress>
       {chart.slice(0,3).map((entry,i) => <article className="su-tilt" key={entry.song._id}
         style={{ "--i":i }} data-preview={entry.song.coverImage}>
-        <div><AlbumCover coverImage={entry.song.coverImage}/><Playback tracks={tracks} song={entry.song}/></div>
+        <div><AlbumCover coverImage={entry.song.coverImage}/><Playback source={source} tracks={tracks} song={entry.song}/></div>
         <footer><strong>{String(entry.rank).padStart(2,"0")}</strong>
           <Link className="lh-title" to={"/songs/" + entry.song._id}>{entry.song.title}<small>{entry.song.artist}</small></Link>
           <Movement row={entry}/></footer>

@@ -8,6 +8,7 @@ import useAuth from "../../contexts/useAuth";
 import { useMusicPlayer } from "../../contexts/musicPlayerContext";
 import AlbumCover from "../../components/AlbumCover";
 import SongArtist from "../../components/SongArtist";
+import { playbackApi } from "../../services/playbackApi";
 import albumApi from "../../services/albumApi";
 import songApi from "../../services/songApi";
 import { getMediaUrl } from "../../utils/mediaUrl";
@@ -46,6 +47,7 @@ function durationSeconds(track) {
 }
 
 function albumStats(tracks) {
+  tracks.sort((a,b) => (a.discNumber ?? 0)-(b.discNumber ?? 0) || (a.trackNumber ?? 0)-(b.trackNumber ?? 0) || a._id.localeCompare(b._id));
   const lengths = tracks.map(durationSeconds);
   return {
     tracks,
@@ -135,6 +137,40 @@ function AlbumRecord({ album, info, playing, highlight, open }) {
   </li>;
 }
 
+function TrackOrder({ album, tracks, reload }) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!tracks.length || tracks.length > 500) return null;
+  if (!editing) return <button className="artist-secondary" onClick={() => setEditing(true)}>Đánh số đĩa và bài</button>;
+  async function submit(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const order = tracks.map(({_id}) => ({
+      songId: _id, discNumber: Number(fields.get("disc-"+_id)), trackNumber: Number(fields.get("track-"+_id))
+    }));
+    if (new Set(order.map(t => t.discNumber+"-"+t.trackNumber)).size !== tracks.length) {
+      toast.error("Số bài trong cùng đĩa không được trùng.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await playbackApi.order(album._id, order);
+      toast.success("Đã lưu thứ tự album");
+    } catch (error) { toast.error(getErrorMessage(error,"Không thể lưu thứ tự album.")); }
+    finally { setBusy(false); setEditing(false); reload(); }
+  }
+  return <form className="album-order" onSubmit={submit}>
+    <div><b>Bài hát</b><b>Đĩa</b><b>Số bài</b></div>
+    {tracks.map((t,i) => <div key={t._id}>
+      <span>{t.title}</span>
+      <input type="number" min="1" max={Number.MAX_SAFE_INTEGER} required aria-label={"Đĩa "+t.title} name={"disc-"+t._id} defaultValue={t.discNumber ?? 1}/>
+      <input type="number" min="1" max={Number.MAX_SAFE_INTEGER} required aria-label={"Số bài "+t.title} name={"track-"+t._id} defaultValue={t.trackNumber ?? i+1}/>
+    </div>)}
+    <button disabled={busy} className="artist-primary">Lưu thứ tự</button>
+    <button type="button" disabled={busy} className="artist-secondary" onClick={() => setEditing(false)}>Hủy</button>
+  </form>;
+}
+
 function AlbumDetails({ album, info, shared, onSwitch, finish, relations }) {
   const art = useRef(null);
   const tracklist = useRef(null);
@@ -159,6 +195,7 @@ function AlbumDetails({ album, info, shared, onSwitch, finish, relations }) {
     </div>
     <section className="album-management-tracks" aria-label="Danh sách bài hát">
       <h3>Danh sách bài hát</h3>
+      {info && <TrackOrder album={album} tracks={info.tracks} reload={relations.retry}/> }
       {!info ? <p role="status">{relations.status === "loading" ? "Đang tải bài hát…" : "Chưa tải được bài hát."} {relations.status === "error" && <button type="button" onClick={relations.retry}>Thử lại</button>}</p>
         : !info.tracks.length ? <p>Album này chưa có bài hát liên kết.</p>
           : <ol ref={tracklist}>{info.tracks.map((track, index) => {
@@ -167,7 +204,7 @@ function AlbumDetails({ album, info, shared, onSwitch, finish, relations }) {
               <div><Link to={`/songs/${encodeURIComponent(track._id)}`}>{track.title}</Link><SongArtist song={track} /></div>
               <span>{track.duration || (durationSeconds(track) !== null ? time(durationSeconds(track)) : "")}</span>
               <button type="button" disabled={!track.audioFile} aria-label={`${active ? "Tạm dừng" : "Phát"} ${track.title}`}
-                onClick={() => active ? player.toggle() : player.playCollection(info.tracks, track._id)}>{active ? <Pause size={17} /> : <Play size={17} />}</button></li>;
+                onClick={() => active ? player.toggle() : player.playCollection(info.tracks, track._id, { type: "ALBUM", id: album._id, name: album.name })}>{active ? <Pause size={17} /> : <Play size={17} />}</button></li>;
           })}</ol>}
     </section>
     <footer className="artist-dialog-footer">

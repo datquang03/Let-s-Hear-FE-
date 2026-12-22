@@ -83,3 +83,6 @@
   .album-record, .album-vinyl .artist-portrait, .album-vinyl-disc { transition: none; }
   .album-vinyl-disc i, .album-vinyl-disc::after { animation: none; }
 }
+
+.album-order > div { display:grid; grid-template-columns:minmax(0,1fr) 60px 60px; gap:8px; align-items:center; margin-block:8px; overflow-wrap:anywhere; }
+.album-order input { min-width:0; border:1px solid var(--manage-line); border-radius:8px; padding:8px 4px; }

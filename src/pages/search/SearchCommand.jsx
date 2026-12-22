@@ -75,7 +75,7 @@ export default function SearchCommand({ inputRef, value, onChange, submit, sugge
       <Search className="find-command__icon" size={23} aria-hidden="true" />
       <input ref={inputRef} type="text" role="combobox" aria-autocomplete="list" aria-expanded={open}
         aria-controls={open ? panelId : undefined} aria-activedescendant={open && activeIndex >= 0 ? `${panelId}-${activeIndex}` : undefined}
-        aria-label="Từ khóa tìm nhạc" autoComplete="off" maxLength={100} value={value}
+        aria-label="Từ khóa tìm nhạc" autoComplete="off" maxLength={80} value={value}
         placeholder="Tìm bài hát, nghệ sĩ, album hoặc thể loại..."
         onFocus={() => { setFocused(true); setDismissed(false); }}
         onChange={(event) => { setFocused(true); setDismissed(false); setSelected(null); onChange(event.target.value, event.nativeEvent.isComposing); }}

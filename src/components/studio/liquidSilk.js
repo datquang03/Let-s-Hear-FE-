@@ -29,10 +29,11 @@ export function createLiquidSilk(ctx) {
   let ink, previous, color, cachedWidth, fade = 1;
 
   function draw(current, width, height, dt, signal) {
-    const target = current.playing ? energyOf(signal) : 0;
+    const profile = current.settings;
+    const target = current.playing ? Math.min(1, energyOf(signal) * profile.sensitivity / 100) * profile.intensity / 100 : 0;
     energy += (target - energy) * (1 - Math.exp(-dt / (target > energy ? .22 : .65)));
     speed += ((current.playing ? 1 : .14) - speed) * (1 - Math.exp(-dt / .65));
-    phase += dt * speed * TAU / 16;
+    phase += dt * speed * TAU / 16 * profile.speed / 100;
     touch *= Math.exp(-dt / .55);
 
     if (width !== cachedWidth || color !== current.color) {
@@ -46,8 +47,9 @@ export function createLiquidSilk(ctx) {
     if (fade === 1) previous = null;
 
     const small = width < 520;
-    const count = small ? 5 : 6;
-    const steps = small ? 24 : 40;
+    const light = small || current.quality === "eco";
+    const count = light ? 5 : 6;
+    const steps = light ? 24 : 40;
     const scale = Math.min(1, width / 620, height / 300);
     const center = height * (small ? .68 : .55);
     const step = width / steps;
@@ -57,7 +59,7 @@ export function createLiquidSilk(ctx) {
     for (let i = 0; i < count; i++) {
       const offset = i - (count - 1) / 2;
       const base = center + offset * 7 * scale;
-      const amplitude = scale * (17 + offset + 2 * energy);
+      const amplitude = scale * Math.min(21.6, 17 + offset + 2 * energy);
       const alpha = .29 - Math.abs(offset) * .05 + .035 * energy + touch;
       let py = 0;
       ctx.beginPath();

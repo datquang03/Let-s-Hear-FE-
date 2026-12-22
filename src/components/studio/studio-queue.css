@@ -1,0 +1,33 @@
+.pq { padding-bottom: 26px; font-size: 14px; overflow-wrap: anywhere; }
+.pq h3,.pq button,.pq-now,.pq-row,.pq-main { display:flex; align-items:center; }
+.pq h3 { margin: 22px 0 8px; justify-content:space-between; color:var(--studio-gold); font-size:11px; text-transform:uppercase; letter-spacing:.15em; }
+.pq button { min-width:34px; min-height:42px; justify-content:center; cursor:pointer; border-radius:12px; gap:7px; color:inherit; }
+.pq button:hover,.pq button[aria-pressed=true] { background:#ffffff16; }
+.pq h3 button { padding:0 12px; font-size:13px; letter-spacing:normal; color:white; }
+.pq-now { gap:12px; padding:12px; background:#ffffff0c; border:1px solid #ffffff14; border-radius:18px; }
+.pq-row { height:60px; border-bottom:1px solid #ffffff0c; }
+.pq-row:active { background:#292333; }
+.pq .pq-main,.pq-now a,.pq-main span { flex:1; min-width:0; text-align:left; }
+.pq b,.pq small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pq small { font-size:12px; opacity:.72; }
+.pq img { width:42px; height:42px; object-fit:cover; border-radius:9px; }
+.pq-now img { width:60px; height:60px; }
+.pq .pq-grip { cursor:grab; touch-action:none; opacity:.6; }
+.pq-save button { padding-inline:10px; font-size:13px; color:var(--studio-gold); }
+.pq-scroll { max-height:360px; overflow:auto; }
+.pq-eq { display:flex; gap:3px; }
+.pq-eq i { height:16px; width:3px; background:var(--studio-gold); }
+.pq-loader { height:52px; border-radius:12px; background:linear-gradient(95deg,#ffffff08,#ffffff22,#ffffff08); }
+@media (prefers-reduced-motion:no-preference) {
+  .pq-loader { animation:pq-breathe .8s ease-in-out infinite alternate; }
+  .pq-eq i { transform-origin:bottom; animation:pq-level .55s ease-in-out infinite alternate; }
+  @keyframes pq-level { to { transform:scaleY(.25); } }
+  .pq-eq i:nth-child(2) { animation-delay:-.5s; }
+  .pq-eq i:nth-child(3) { animation-delay:-.25s; }
+
+  @keyframes pq-breathe { to { opacity:.42; } }
+
+}
+@media (max-width:680px) {
+  .pq button { min-height:44px; min-width:38px; }
+}

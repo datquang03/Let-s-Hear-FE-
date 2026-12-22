@@ -39,7 +39,8 @@ function ListeningTrack({ song, playSong, timestamp = undefined }) {
 }
 
 function RecentTracks({ onNavigate, showTime }) {
-  const { playSong, listenStats } = useMusicPlayer();
+  const player = useMusicPlayer();
+  const { listenStats } = player;
   const [request, setRequest] = useState(0);
   const [result, setResult] = useState(null);
 
@@ -63,6 +64,7 @@ function RecentTracks({ onNavigate, showTime }) {
   );
 
   const tracks = result.entries.filter(({ song }) => song?._id);
+  const playSong = song => player.song?._id === song._id ? player.toggle() : player.playCollection(tracks.map(row => row.song), song._id, { type: "RECENTLY_PLAYED", name: "Nghe gần đây" });
   if (!tracks.length) return <p>Bạn chưa có bài hát nào trong lịch sử. <Link to="/songs" onClick={onNavigate}>Khám phá bài hát</Link></p>;
 
   if (showTime) {

@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useDiscovery } from "./useDiscovery";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Grid2X2, History, List, SearchX, X } from "lucide-react";
 import gsap from "gsap";
@@ -114,7 +115,7 @@ export default function SearchPage() {
   const pendingFlip = useRef(null);
   const activeFlip = useRef(null);
   const typed = useRef(false);
-  const [recent, setRecent] = useState(readRecent);
+  const [localRecent, setRecent] = useState(readRecent);
   const [pulse, setPulse] = useState(0);
   const [draft, setDraft] = useState(null);
   const criteria = searchCriteria(params);
@@ -124,6 +125,8 @@ export default function SearchPage() {
   const active = criteria.size > 0;
   const criteriaKey = criteria.toString();
   const value = draft?.source === criteriaKey ? draft.text : query;
+  const discovery = useDiscovery(value);
+  const recent = discovery.account ? [] : localRecent;
   const view = params.get("view") === "list" ? "list" : "grid";
   const order = params.get("sort") ?? "default";
   const requestedPage = Number(params.get("page"));
@@ -134,7 +137,11 @@ export default function SearchPage() {
     activeFlip.current?.progress(1);
     pendingFlip.current = Flip.getState(root.current.querySelectorAll("[data-flip-id]"));
   }, []);
-  const result = useSearchResults(criteriaKey, page, capture);
+  const catalogResult = useSearchResults(criteriaKey, page, capture);
+  const fullSongs = discovery.matches?.songs?.filter(song => song.audioFile);
+  const useGlobal = fullSongs?.length && page === 1 && criteria.size === 1 && criteria.get("q") === value.trim() &&
+    !catalogResult.response?.data?.length && catalogResult.status !== "loading";
+  const result = useGlobal ? { ...catalogResult, status: "ready", response: { data: fullSongs, pagination: { total: fullSongs.length, pages: 1 } } } : catalogResult;
   const catalog = useSongRequest(loadCatalog);
   const artistRequest = useSongRequest(loadArtists);
   const featuredArtists = artistRequest.response?.data?.filter(artist => artist.artist).slice(0, 5) ?? [];
@@ -157,8 +164,8 @@ export default function SearchPage() {
       : rows;
 
   useEffect(() => {
-    try { localStorage.setItem(RECENT_KEY, JSON.stringify(recent)); } catch { /* Storage is optional. */ }
-  }, [recent]);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(localRecent)); } catch { /* Storage is optional. */ }
+  }, [localRecent]);
   useLayoutEffect(() => { pendingParams.current = params; }, [params]);
   const urlKey = params.toString();
   useEffect(() => () => window.clearTimeout(timer.current), [urlKey]);
@@ -201,7 +208,7 @@ export default function SearchPage() {
   }
 
   function remember(term) {
-    if (term) setRecent(items => [term, ...items.filter(item => mood(item) !== mood(term))].slice(0, 8));
+    if (!discovery.account && term) setRecent(items => [term, ...items.filter(item => mood(item) !== mood(term))].slice(0, 8));
   }
 
   function applyQuery(text, { automatic = false } = {}) {
@@ -215,6 +222,7 @@ export default function SearchPage() {
     next.delete("page");
     setDraft(null);
     if (!automatic) {
+      discovery.submit(term);
       setPulse(count => count + 1);
       remember(term);
     }
@@ -224,6 +232,7 @@ export default function SearchPage() {
   }
 
   function changeInput(text, composing) {
+    discovery.typing();
     window.clearTimeout(timer.current);
     setDraft({ source: criteriaKey, text });
     if (!composing && text.trim() !== query) timer.current = window.setTimeout(() => applyQuery(text, { automatic: true }), 300);
@@ -292,7 +301,7 @@ export default function SearchPage() {
   }
 
   const normalizedInput = mood(value.trim());
-  const matching = normalizedInput && normalizedInput === mood(query) && result.status === "ready" ? rows.slice(0, 5) : [];
+  const matching = discovery.matches?.songs ?? (normalizedInput && normalizedInput === mood(query) && result.status === "ready" ? rows.slice(0, 5) : []);
   const suggestions = [];
   function group(label, options) { if (options.length) suggestions.push({ label, options }); }
   const matchingArtists = new Map();
@@ -313,8 +322,15 @@ export default function SearchPage() {
     id: `song-${song._id}`, kind: "track", title: song.title, image: song.coverImage, meta: songArtist(song),
     action: () => { remember(value.trim()); navigate(songUrl(song._id)); },
   })));
-  group("Nghệ sĩ", [...matchingArtists.values()].slice(0, 2));
-  group("Album", [...matchingAlbums.values()].slice(0, 2));
+  if (!discovery.matches) group("Nghệ sĩ", [...matchingArtists.values()].slice(0, 2));
+  if (!discovery.matches) group("Album", [...matchingAlbums.values()].slice(0, 2));
+  const categories = [["artists", "Nghệ sĩ"], ["albums", "Album"], ["playlists", "Playlist"]];
+  for (const [key, label] of categories) {
+    group(label, (discovery.matches?.[key] ?? []).map(item => ({
+      id: key + item._id, title: item.name, image: item.avatar ?? item.coverImage,
+      action: () => navigate("/" + key + "/" + item._id)
+    })));
+  }
   group("Thể loại", genres.filter(item => normalizedInput && mood(item.name).includes(normalizedInput)).slice(0, 3).map(item => ({
     id: `genre-${item.name}`, title: item.name, action: () => selectGenre(item.name),
   })));
@@ -343,6 +359,18 @@ export default function SearchPage() {
       </header>
       <div className="find-command-wrap">
         <SearchCommand inputRef={input} value={value} onChange={changeInput} submit={applyQuery} suggestions={suggestions} loading={busy} />
+        {discovery.account && <div className="search-cloud">
+          <label><input type="checkbox" checked={discovery.enabled} onChange={discovery.toggle} /> Lưu tìm kiếm vào tài khoản</label>
+          {!active && discovery.history.length > 0 && <div>Lịch sử tài khoản
+            {discovery.history.map(entry => <span key={entry._id}><button onClick={() => applyQuery(entry.text)}>{entry.text}</button>
+              <button aria-label={"Xóa " + entry.text} onClick={() => discovery.remove(entry._id)}>×</button></span>)}
+            <button onClick={() => discovery.remove()}>Xóa tất cả</button></div>}
+          {!active && discovery.trending.length > 0 && <div>Xu hướng {discovery.trending.map(term =>
+            <button key={term} onClick={() => applyQuery(term)}>{term}</button>)}</div>}
+          {active && query === value.trim() && categories.map(([key, label]) => discovery.matches?.[key]?.length > 0 &&
+            <div key={key}>{label}{discovery.matches[key].map(item =>
+              <Link key={item._id} to={"/" + key + "/" + item._id}>{item.name}</Link>)}</div>)}
+        </div>}
         {pulse > 0 && <i key={pulse} className="find-command-pulse" aria-hidden="true" />}
       </div>
       <div className="find-toolbar" data-flip-id="find-toolbar">

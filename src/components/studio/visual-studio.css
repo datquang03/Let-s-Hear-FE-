@@ -1,0 +1,49 @@
+.studio-drawer[data-studio=true] {
+  --vs-accent:color-mix(in srgb,var(--studio-ink) 50%,#fff7e8);
+  display:flex; flex-direction:column; padding:0; width:min(436px,100%);
+  overflow:hidden; background:linear-gradient(160deg,color-mix(in srgb,var(--studio-ink) 22%,#101115),#131418 58%);
+  color:#faf9f7; border-left:1px solid #ffffff22;
+}
+.studio-drawer[data-studio=true]>header { padding:max(20px,env(safe-area-inset-top)) 22px 16px; }
+.studio-drawer[data-studio=true] header small,.vs-scroll h3 { font-size:10px; letter-spacing:.15em; text-transform:uppercase; color:var(--vs-accent); font-weight:650; }
+.studio-drawer[data-studio=true] h2 { margin-top:3px; font-size:25px; }
+.studio-drawer[data-studio=true] .studio-icon { background:#ffffff12; border-radius:50%; width:42px; height:42px; }
+.vs-scroll { padding:16px 20px max(22px,env(safe-area-inset-bottom)); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#ffffff2e transparent; }
+.vs-preview { height:clamp(126px,21svh,200px); container-type:size; position:relative; isolation:isolate; display:grid; place-items:center; overflow:hidden; background:#0b0d12; border-radius:20px; box-shadow:inset 0 0 0 1px #ffffff16; margin-bottom:14px; }
+.vs-preview img { width:52cqh; aspect-ratio:1; object-fit:cover; border-radius:9px; box-shadow:0 10px 30px #0008; }
+.vs-preview b { position:absolute; left:13px; bottom:11px; font-size:11px; color:#fff9; font-weight:500; }
+.vs-preview canvas { position:absolute; width:200cqh; max-width:none; height:100%; z-index:-1; }
+.vs-preview .celestial { visibility:visible; opacity:1; }
+.vs-preview::before,.studio-stage:not([data-mode=orbit])::before {
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:-2;
+  background:radial-gradient(ellipse closest-side,var(--studio-ink),transparent);
+  opacity:calc(.29 * var(--vs-glow,1));
+}
+.vs-scroll p,.vs-scroll footer small { color:#eeeef5a8; font-size:12px; line-height:1.55; }
+.vs-scroll .vs-status { margin:10px 0; text-align:center; }
+.vs-scroll section { border-top:1px solid #ffffff17; padding:16px 0; }
+.vs-scroll h3 { margin-bottom:13px; }
+.vs-slider { display:grid; grid-template-columns:1fr auto; align-items:center; font-size:13px; }
+.vs-slider output { font-size:12px; font-variant-numeric:tabular-nums; color:var(--vs-accent); }
+.vs-slider input { grid-column:1/-1; height:31px; width:100%; accent-color:var(--vs-accent); cursor:pointer; }
+.vs-colors,.vs-quality,.vs-scroll footer { display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap; }
+.vs-scroll button,.vs-colors label { cursor:pointer; min-height:40px; border-radius:12px; }
+.vs-colors :is(button,label) { display:grid; place-items:center; position:relative; min-width:34px; font-size:12px; }
+.vs-colors button:first-child { padding:0 10px; background:#ffffff10; }
+.vs-colors button:first-child[aria-pressed=true] { color:var(--vs-accent); box-shadow:inset 0 0 0 1px; }
+.vs-colors button:not(:first-child)::before,.vs-colors label::before { content:""; width:26px; height:26px; border-radius:50%; background:var(--swatch); }
+.vs-colors button[aria-pressed=true]::before,.vs-colors label:focus-within::before { outline:2px solid white; outline-offset:3px; }
+.vs-colors label svg { position:absolute; color:white; filter:drop-shadow(0 1px 2px #000); }
+.vs-colors input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+.vs-quality { background:#0003; padding:4px; border-radius:15px; margin-bottom:10px; }
+.vs-quality button { flex:1; font-size:12px; color:#ffffffac; }
+.vs-quality [aria-pressed=true] { color:white; background:#ffffff18; }
+.vs-scroll footer button { display:flex; align-items:center; gap:7px; color:var(--vs-accent); font-size:13px; }
+.vs-scroll :focus-visible { outline:2px solid var(--vs-accent); outline-offset:1px; }
+@media(max-width:650px) {
+  .studio-drawer[data-studio=true] { width:100%; height:91dvh; max-height:91dvh; border-radius:22px 22px 0 0; }
+  .vs-scroll { padding-inline:14px; }
+  .vs-colors { gap:1px; }
+  .vs-colors :is(button,label) { min-width:30px; }
+  .vs-quality button { font-size:11px; }
+}

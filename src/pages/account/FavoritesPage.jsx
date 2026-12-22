@@ -124,7 +124,7 @@ function Favorites() {
   const play = useCallback((tracks, id) => {
     const current = latest.current;
     if (id && current.song?._id === id && current.playing) current.toggle();
-    else current.playCollection(tracks, id);
+    else current.playCollection(tracks, id, { type: "FAVORITES", name: "Bài hát yêu thích" });
   }, []);
 
   const favorite = useCallback(async track => {
@@ -150,8 +150,10 @@ function Favorites() {
   </section>;
 
   const activeId = (response.has(song?._id) || additions.has(song?._id)) && favoriteChanges.get(song._id) !== false ? song._id : null;
-  return <Library songs={songs} activeId={activeId} playing={!!activeId && playing}
-    play={play} favorite={favorite} listens={listenStats} />;
+  return <>{songs.length > 0 && <button className="liked-button" aria-pressed={!!player.smart && player.playbackContext?.type === "FAVORITES"}
+    onClick={() => player.smartShuffle(songs, { type: "FAVORITES", name: "Bài hát yêu thích" })}>Smart Shuffle{player.smart && player.playbackContext?.type === "FAVORITES" ? " · Bật" : ""}</button>}
+    <Library songs={songs} activeId={activeId} playing={!!activeId && playing}
+    play={play} favorite={favorite} listens={listenStats} /></>;
 }
 
 export default function FavoritesPage() {
