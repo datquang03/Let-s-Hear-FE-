@@ -99,7 +99,12 @@
 .studio-lyrics__cues button { text-align: start; font: inherit; min-height: 44px; padding: 0; color: inherit; cursor: pointer; }
 .studio-lyrics__cues button:disabled { cursor: default; }
 .studio-lyrics__cues button:hover:not(:disabled) { color: #fff9ff; }
-.studio-lyrics__cues button span { display: block; }
+/* Slice one continuous gradient across the inline fragments of a wrapped cue. */
+.studio-lyrics__cues button span {
+  display: inline;
+  -webkit-box-decoration-break: slice;
+  box-decoration-break: slice;
+}
 .studio-lyrics__cues span[data-fill="true"] {
   background: linear-gradient(to right, #fff9ff 0%, #fff9ff var(--lyric-progress, 0%), #d6bdbe var(--lyric-progress, 0%), #d6bdbe 100%);
   background-clip: text;

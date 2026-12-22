@@ -46,22 +46,7 @@ function useLyricsAutoScroll(viewport, active, { index, jump, running, follow, r
 
 function LyricsCue({ cue, index, activeIndex, rowRef, seek, duration, fill }) {
   const line = index === activeIndex;
-  const [wrapped, setWrapped] = useState(false);
-  const content = useRef(null);
-  useLayoutEffect(() => {
-    if (!line || !fill || !content.current) return;
-    const node = content.current;
-    function measure() {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      setWrapped(new Set([...range.getClientRects()].map(rect => Math.round(rect.top))).size > 1);
-    }
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [line, fill]);
-  const text = <span ref={line ? content : null} dir="auto" data-fill={line && fill && !wrapped}>{cue.lines.join("\n")}</span>;
+  const text = <span dir="auto" data-fill={line && fill}>{cue.lines.join("\n")}</span>;
   return <li ref={line ? rowRef : null} data-distance={Math.min(4, Math.abs(index - activeIndex))}
     data-before={index < activeIndex} aria-current={line ? "true" : undefined}>
     {line && cue.lines.length > 0 && <span className="studio-lyrics__sparks" aria-hidden="true">{sparks.map(([x, y]) => <i key={x} data-x={x} data-y={y} />)}</span>}
