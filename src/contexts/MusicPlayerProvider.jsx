@@ -57,6 +57,7 @@ export default function MusicPlayerProvider({ children }) {
   const activeSlot = useRef(0);
   const firstSlot = useCallback(node => { if (!activeSlot.current) audio.current = node; else secondaryAudio.current = node; }, []);
   const secondSlot = useCallback(node => { if (activeSlot.current) audio.current = node; else secondaryAudio.current = node; }, []);
+  const [mixer] = useState(createMixer);
   const targetVolume = useRef(.65);
   const crossfadeTimer = useRef(null);
   const crossfadeMix = useRef(null);
@@ -85,15 +86,15 @@ export default function MusicPlayerProvider({ children }) {
     clearInterval(crossfadeTimer.current);
     crossfadeTimer.current = null;
     if (crossfadeMix.current) {
-      crossfadeMix.current.player.volume = targetVolume.current;
-      crossfadeMix.current.next.volume = targetVolume.current;
+      mixer.setVolume(crossfadeMix.current.player, targetVolume.current);
+      mixer.setVolume(crossfadeMix.current.next, targetVolume.current);
     }
     crossfadeMix.current = null;
     transitionPending.current = false;
     finishTransition.current = null;
     transitionVersion.current += 1;
     if (secondaryAudio.current !== audio.current) secondaryAudio.current?.pause();
-  }, []);
+  }, [mixer]);
   const getAudioElement = useCallback(() => audio.current, []);
   useEffect(() => registerAudioSource("music", () => { audio.current?.pause(); secondaryAudio.current?.pause(); }), []);
   const [localState, setState] = useState(initial);
@@ -347,7 +348,6 @@ export default function MusicPlayerProvider({ children }) {
   const personal = useRef(null);
   const roomItem = room?.queue[0]?._id;
   const activeRoom = room?._id;
-  const [mixer] = useState(createMixer);
   useEffect(() => () => mixer.dispose(), [mixer]);
 
   function synchronizeRoom() {
@@ -389,7 +389,7 @@ export default function MusicPlayerProvider({ children }) {
     } else if (song) beginListen(song);
     else listen.current = null;
     if (song) {
-      player.volume = targetVolume.current;
+      mixer.setVolume(player, targetVolume.current);
       setTrackSource(player, getMediaUrl(activeSource?.audioFile ?? song.audioFile));
       player.load();
     }
@@ -462,7 +462,7 @@ export default function MusicPlayerProvider({ children }) {
       preloadedNext.current = { id: track._id, source };
     }
     next.currentTime = 0;
-    next.volume = durationMs ? 0 : targetVolume.current;
+    mixer.setVolume(next, durationMs ? 0 : targetVolume.current);
     let finished = false;
     const finish = () => {
       if (finished || transitionVersion.current !== transition) return;
@@ -477,7 +477,7 @@ export default function MusicPlayerProvider({ children }) {
       audio.current = next; secondaryAudio.current = player;
       activeSlot.current = activeSlot.current === 0 ? 1 : 0;
       preloadedNext.current = null;
-      next.volume = targetVolume.current;
+      mixer.setVolume(next, targetVolume.current);
       requestAudioFocus("music");
       beginListen(track);
       listen.current.started = true;
@@ -501,7 +501,7 @@ export default function MusicPlayerProvider({ children }) {
       const startAt = player.currentTime;
       const fadeSeconds = durationMs / 1000;
       crossfadeMix.current = { player, next, outgoing: 1, incoming: 0 };
-      if (player.ended) { next.volume = targetVolume.current; finish(); return; }
+      if (player.ended) { mixer.setVolume(next, targetVolume.current); finish(); return; }
       crossfadeTimer.current = setInterval(() => {
         if (player.ended) return finish();
         if (player.paused) return;
@@ -510,9 +510,9 @@ export default function MusicPlayerProvider({ children }) {
         const outgoing = Math.cos(t * Math.PI / 2) * headroom;
         const incoming = Math.sin(t * Math.PI / 2) * headroom;
         crossfadeMix.current = { player, next, outgoing, incoming };
-        player.volume = targetVolume.current * outgoing;
-        next.volume = targetVolume.current * incoming;
-        if (t >= 1) { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; next.volume = targetVolume.current; finish(); }
+        mixer.setVolume(player, targetVolume.current * outgoing);
+        mixer.setVolume(next, targetVolume.current * incoming);
+        if (t >= 1) { clearInterval(crossfadeTimer.current); crossfadeTimer.current = null; mixer.setVolume(next, targetVolume.current); finish(); }
       }, 16);
     }).catch((reason) => {
       if (transitionVersion.current !== transition) return;
@@ -520,7 +520,7 @@ export default function MusicPlayerProvider({ children }) {
       finishTransition.current = null;
       crossfadeMix.current = null;
       next.pause();
-      next.volume = targetVolume.current;
+      mixer.setVolume(next, targetVolume.current);
       if (reason?.name === "AbortError") { next.currentTime = 0; return; }
       next.removeAttribute("src"); preloadedNext.current = null;
       if (!player.ended) return;
@@ -536,7 +536,7 @@ export default function MusicPlayerProvider({ children }) {
     const source = getMediaUrl(preparedSource?.audioFile ?? track.audioFile);
     if (!source) return;
     const prepared = secondaryAudio.current;
-    const ready = prepared.src === source && prepared.readyState >= 1 && !prepared.error;
+    const ready = !document.hidden && prepared.src === source && prepared.readyState >= 1 && !prepared.error;
     if (ready) {
       player.pause();
       player.removeAttribute("src");
@@ -554,7 +554,7 @@ export default function MusicPlayerProvider({ children }) {
     setPlaying(false);
     restoreTime.current = null;
     setBuffering(true);
-    player.volume = targetVolume.current;
+    mixer.setVolume(player, targetVolume.current);
     if (!ready) setTrackSource(player, source);
     void resume();
   }
@@ -769,10 +769,10 @@ export default function MusicPlayerProvider({ children }) {
     inactive.currentTime = 0;
     setTrackSource(inactive, source);
     inactive.preload = overlap > 0 || playbackSettings.gapless ? "auto" : "metadata";
-    inactive.volume = targetVolume.current;
+    mixer.setVolume(inactive, targetVolume.current);
     inactive.load();
     preloadedNext.current = { id: upcoming._id, source };
-  }, [queueId, preparedSong, playbackSettings, nextSource, overlap]);
+  }, [queueId, preparedSong, playbackSettings, nextSource, overlap, mixer]);
 
   function maybeStartAutomaticCrossfade(player) {
     const settings = crossfade.current;
@@ -811,11 +811,11 @@ export default function MusicPlayerProvider({ children }) {
     targetVolume.current = nextVolume;
     const mix = crossfadeMix.current;
     if (mix && crossfadeTimer.current) {
-      mix.player.volume = targetVolume.current * mix.outgoing;
-      mix.next.volume = targetVolume.current * mix.incoming;
+      mixer.setVolume(mix.player, targetVolume.current * mix.outgoing);
+      mixer.setVolume(mix.next, targetVolume.current * mix.incoming);
     } else {
-      if (audio.current) audio.current.volume = targetVolume.current;
-      if (secondaryAudio.current && secondaryAudio.current !== audio.current) secondaryAudio.current.volume = targetVolume.current;
+      if (audio.current) mixer.setVolume(audio.current, targetVolume.current);
+      if (secondaryAudio.current && secondaryAudio.current !== audio.current) mixer.setVolume(secondaryAudio.current, targetVolume.current);
     }
     setVolume(nextVolume);
     setMuted(false);
