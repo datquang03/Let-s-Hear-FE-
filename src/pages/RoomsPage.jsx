@@ -1,3 +1,4 @@
+import {RecentRecaps} from "./PartyRecap";
 import {useState} from "react";
 import {Link} from "react-router-dom";
 import {useSelector} from "react-redux";
@@ -100,6 +101,7 @@ function Lobby({account,listening,initialized}){
           <JoinRoomCard {...state} join={(...args)=>{setSource("join");void enter(...args);}}
             issue={source==="join"&&issue} reset={()=>setSource("edited")}/>
         </div>
+        <RecentRecaps account={account}/>
         {rooms?.length===0 && <section className="ll-empty"><Disc3 size={36}/><div>
           <strong>Chưa có phòng nghe nào.</strong><p>Tạo phòng hoặc tham gia cùng bạn bè để bắt đầu.</p>
         </div></section>}

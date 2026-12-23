@@ -1,3 +1,5 @@
+import {RecapSignals} from "../pages/PartyRecap";
+import RoomSocialProvider from "./RoomSocialProvider";
 import useRoom from "./useRoom";
 import { roomPosition } from "./roomClock";
 import { useSource, useOverlap } from "./useAudioPlan";
@@ -1103,7 +1105,10 @@ export default function MusicPlayerProvider({ children }) {
       },
       ...roomControls
     }}>
-      {children}
+      <RoomSocialProvider room={room} events={listening.events} state={!room || !track ? "connected" : muted || volume===0 ? "muted" : !room.playing ? "paused" : playing && !buffering ? "playing" : buffering ? "connected" : "muted"}>
+        <RecapSignals account={accountId}/>
+        {children}
+      </RoomSocialProvider>
       <audio {...events} preload="metadata" ref={firstSlot} />
       <audio {...events} preload="metadata" ref={secondSlot} aria-hidden="true" />
     </MusicPlayerContext.Provider>

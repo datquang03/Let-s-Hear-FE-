@@ -161,6 +161,12 @@ export default function NotificationBell() {
     const disconnected = () => signalRoomConnection(false);
     socket.on("disconnect", disconnected);
     const chat = payload => forwardChat("chat",accountId,payload);
+    const poll=payload=>forwardChat("poll",accountId,payload);
+    const recap=payload=>forwardChat("recap",accountId,payload);
+    socket.on("room:poll",poll);
+    socket.on("room:recap",recap);
+    const presence = payload => forwardChat("presence",accountId,payload);
+    socket.on("room:presence",presence);
     const typing = payload => forwardChat("typing",accountId,payload);
     socket.on("room:chat",chat);
     socket.on("room:typing",typing);
@@ -184,6 +190,9 @@ export default function NotificationBell() {
       socket.off("notifications:changed", syncNotifications);
       controller.abort();
       socket.off("room:chat",chat);
+      socket.off("room:poll",poll);
+      socket.off("room:recap",recap);
+      socket.off("room:presence",presence);
       socket.off("room:typing",typing);
       socket.off("room:changed", notifyRoom);
       socket.off("connect", reconnectRoom);

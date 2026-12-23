@@ -1,0 +1,33 @@
+.rooms .lr-members button.lr-profile {background:none;padding:0;text-align:left;border:0;overflow:visible;justify-content:flex-start;font-weight:400}
+.rooms .lr-profile .pv-state {display:inline;width:auto;height:auto;background:none}
+.pv-state[data-state=playing] {color:#9ee7b6}
+.pv-state[data-state=playing]:before {content:"♫ ";color:#a1e7ba}
+.pv-nav,.pv-person,.pv-banner {display:flex;align-items:center;justify-content:center;gap:10px}
+.pv-nav {padding:14px 0;flex-wrap:wrap}
+.rooms .pv-nav button {color:var(--gold);font-size:13px}
+.pv-banner {position:fixed;z-index:9;top:18%;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;padding:12px 22px;border-radius:22px;border:1px solid #efd19c40;background:#221f25ed;color:var(--gold);box-shadow:0 12px 36px #0004;pointer-events:none}
+.pv-person {flex-direction:column;text-align:center;gap:16px}
+.pv-person img {width:88px;height:88px;border-radius:50%;object-fit:cover}
+.pv-person strong {font-size:40px;color:var(--gold);letter-spacing:-.04em}
+.pv-totals {display:grid;width:100%;grid-template-columns:repeat(3,1fr);gap:6px}
+.pv-totals>div {display:grid;background:#ffffff09;padding:12px 4px;border-radius:16px}
+.pv-totals b {font-size:24px}
+.pv-lines {height:48dvh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;white-space:pre-wrap;line-height:1.6;padding:16px 5px}
+.pv-lines:has(p) {padding-block:21dvh}
+.pv-lines p {font-size:22px;font-weight:650;opacity:.56;line-height:1.35}
+.pv-lines p[aria-current=true] {opacity:1;color:var(--gold)}
+.rc-panel .pv-moment {display:flex;gap:9px;align-items:center;color:var(--accent);background:#0002;border-radius:10px;padding:8px;margin-bottom:6px;text-decoration:none}
+.pv-moment img {width:36px;height:36px;border-radius:7px;object-fit:cover}
+.pv-moment span,.pv-poll button {min-width:0;overflow-wrap:anywhere}
+.rc-panel .pv-poll,.rc-panel .pv-create {display:grid;gap:8px}
+.rc-panel form.pv-create {top:10px;bottom:auto;width:calc(100% - 20px);padding:16px;max-height:95%;overflow:auto}
+.rc-panel .pv-create label {display:flex;gap:8px;align-items:center}
+.rc-panel .pv-create input {min-width:0;width:100%;padding:10px;background:#19171e;border-radius:12px;border:1px solid var(--line);font-size:16px;color:white}
+.rc-panel .pv-create button,.rc-panel .pv-poll button {font-size:14px;background:var(--glass)}
+.rc-panel .pv-poll button {justify-content:start;text-align:left;padding:10px}
+.pv-poll button b {margin-left:auto;color:var(--accent)}
+@media(prefers-reduced-motion:no-preference){
+  .pv-banner {animation:pv-show 3s ease both}
+  @keyframes pv-show {0%,100% {opacity:0;translate:0 10px} 12%,86% {opacity:1;translate:0}}
+  .pv-lines p {transition:color .25s,opacity .25s}
+}

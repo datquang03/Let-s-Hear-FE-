@@ -1,3 +1,6 @@
+import {Link} from "react-router-dom";
+import {readPoll} from "../contexts/roomSocial";
+import {formatPlaybackTime} from "../utils/formatPlaybackTime";
 import {Fragment,memo,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {ArrowDown,MessageCircle,Music2} from "lucide-react";
 import {getMediaUrl} from "../utils/mediaUrl";
@@ -14,7 +17,8 @@ function dayLabel(date) {
   return date.toDateString()===today.toDateString()?"Hôm qua":date.toLocaleDateString("vi-VN");
 }
 
-const MessageRow=memo(function MessageRow({message:m,original,mine,account,grouped}) {
+const MessageRow=memo(function MessageRow({message:m,original,mine,account,grouped,options}) {
+  const poll=readPoll(m.text,options);
   const counts=new Map();
   for(const {emoji} of m.reactions) counts.set(emoji,(counts.get(emoji)||0)+1);
   return <article data-id={m._id} data-self={mine} data-grouped={grouped}>
@@ -27,9 +31,13 @@ const MessageRow=memo(function MessageRow({message:m,original,mine,account,group
           {m.replyTo && <button className="rc-quote" data-jump={m.replyTo} disabled={!!original?.deletedAt}>
             <blockquote>{preview(original)}</blockquote>
           </button>}
-          <p>{m.text}</p>
+          {m.moment && <Link className="pv-moment" to={"/songs/"+m.moment.songId}>
+            {m.moment.coverImage && <img loading="lazy" alt="" src={getMediaUrl(m.moment.coverImage)}/>}
+            <span><b>{m.moment.title}</b><small>{m.moment.artist} · {formatPlaybackTime(m.moment.positionMs/1000)}</small></span></Link>}
+          {poll?<div className="pv-poll"><b>{poll.title}</b>{poll.choices.map(({emoji,label})=>
+            <button key={emoji} data-emoji={emoji} aria-pressed={m.reactions.some(r=>r.user===account&&r.emoji===emoji)}>{emoji} {label}<b>{counts.get(emoji)||0}</b></button>)}<small>Chọn một cảm xúc để bỏ phiếu</small></div>:<p>{m.text}</p>}
         </div>
-        {!!counts.size && <footer>{[...counts].map(([emoji,count])=>
+        {!poll && !!counts.size && <footer>{[...counts].map(([emoji,count])=>
           <button key={emoji+count} data-emoji={emoji} aria-pressed={m.reactions.some(r=>r.emoji===emoji && r.user===account)}>
             {emoji} {count}
           </button>)}</footer>}
@@ -149,7 +157,7 @@ export default function ChatTimeline({c,account,events,roomId,names,open,actions
           !updates.some(u=>u.after===prev.sequence);
         return <Fragment key={m._id}>
           {newDay && <div className="rc-date">{dayLabel(date)}</div>}
-          <MessageRow message={m} original={byId.get(m.replyTo)} mine={m.sender._id===account} account={account} grouped={grouped}/>
+          <MessageRow options={c.emojis} message={m} original={byId.get(m.replyTo)} mine={m.sender._id===account} account={account} grouped={grouped}/>
           {system(m.sequence)}
         </Fragment>;
       })}

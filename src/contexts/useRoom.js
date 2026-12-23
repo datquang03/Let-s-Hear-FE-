@@ -1,3 +1,5 @@
+import {reactionWindow} from "./roomSocial";
+import {token} from "./playbackContract";
 import { roomChanges, reactionBudget, remoteReaction } from "./partyEvents";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +16,7 @@ export default function useRoom(account) {
   const [failedSong, setFailedSong] = useState("");
   const [retry, setRetry] = useState(0);
   const [events] = useState(() => new EventTarget());
+  const localTaps=useRef(new Set());
   const session = useRef(null);
   const room = snapshot?.account === account ? snapshot : null;
   const id = room?._id;
@@ -100,6 +103,7 @@ export default function useRoom(account) {
   });
   useEffect(() => {
     if (!id) return;
+    const accept=reactionWindow();
     let timer;
     const refresh = () => {
       clearTimeout(timer);
@@ -116,7 +120,16 @@ export default function useRoom(account) {
       if (detail.action === "SEEK") session.current.seekVersion = detail.version;
       if (detail.action === "CLOSE") return disconnect();
       if (detail.action === "REACTION") {
-        if (remoteReaction(detail.reaction,account)) publish(id,detail.reaction);
+        const r=detail.reaction;
+        const current=session.current.current;
+        if(!current) return;
+        if(r?.eventId){
+          const combo=accept(r,current.queue[0]?._id??null,Date.now()+current.offset);
+          if(combo===null) return;
+          events.dispatchEvent(new CustomEvent("confirmed",{detail:{roomId:id,confirmed:true,combo,emoji:r.emoji}}));
+          if(r.user===account && !localTaps.current.has(r.clientReactionId)) publish(id,r);
+        }
+        if (remoteReaction(r,account)) publish(id,r);
         return;
       }
       if (detail.version > session.current.current?.version || ["KICK", "LEAVE"].includes(detail.action)) refresh();
@@ -130,7 +143,7 @@ export default function useRoom(account) {
       window.removeEventListener("listening-room", changed);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [id, disconnect, account, publish]);
+  }, [id, disconnect, account, publish,events]);
 
   useEffect(() => {
     if (!songId) return;
@@ -151,8 +164,11 @@ export default function useRoom(account) {
     react(emoji) {
       const scope = session.current;
       if (!id || scope.current?._id !== id) return;
+      const clientReactionId=token();
+      localTaps.current.add(clientReactionId);
+      if(localTaps.current.size>120) localTaps.current.delete(localTaps.current.values().next().value);
       publish(id,{ user:account, emoji });
-      if (scope.allowReaction(Date.now())) void request(id,"/reactions",{emoji});
+      if (scope.allowReaction(Date.now())) void request(id,"/reactions",{emoji,clientReactionId});
       else if (Date.now() - (scope.lastNotice ?? 0) > 5000) {
         scope.lastNotice = Date.now();
         toast.info("Đã đạt hạn mức cảm xúc. Hiệu ứng tạm thời chỉ hiện trên máy bạn.", {id:"party-limit"});

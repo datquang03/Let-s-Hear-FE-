@@ -1,3 +1,4 @@
+import RecapPage from "./pages/PartyRecap";
 import RoomsPage from "./pages/RoomsPage";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Login from "./pages/Authentication/login";
@@ -46,6 +47,7 @@ const App = () => {
               <Route path="/library" element={<Suspense fallback={<p>Đang tải…</p>}><LibraryPage /></Suspense>} />
               <Route path="/playlists/:pid" element={<Suspense fallback={<p>Đang tải…</p>}><LibraryPage /></Suspense>} />
               <Route path="/songs" element={<SongCatalogPage />} />
+              <Route path="/rooms/:roomId/recap" element={<RecapPage/>}/>
               <Route path="/rooms" element={<RoomsPage />} />
               <Route path="/search" element={<SearchPage />} />
               <Route path="/songs/:songId" element={<SongDetailsPage />} />

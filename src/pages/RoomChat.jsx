@@ -1,3 +1,9 @@
+import LivePoll from "./LivePoll";
+import {useContext} from "react";
+import {RoomSocial} from "../contexts/roomSocial";
+import {roomPosition} from "../contexts/roomClock";
+import {formatPlaybackTime} from "../utils/formatPlaybackTime";
+import QuickPoll from "./QuickPoll";
 import {useEffectEvent,useEffect,useLayoutEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {Link} from "react-router-dom";
@@ -58,10 +64,13 @@ function useViewport(panel,open,songId) {
   },[panel,open,songId]);
 }
 
-export default function RoomChat({roomId,account,host,names,disconnect,room,events,synced,song,playing,cover}) {
+export default function RoomChat({duration,roomId,account,host,names,disconnect,room,events,synced,song,playing,cover}) {
+  const length=song?.durationSeconds||duration;
+  const {features}=useContext(RoomSocial);
   const panel=useRef(null);
   const input=useRef(null);
   const trigger=useRef(null);
+  const [pollOpen,setPollOpen]=useState(false);
   const [open,setOpen]=useState(false);
   const [menu,setMenu]=useState("");
   const [muted,mute]=useState(false);
@@ -110,7 +119,7 @@ export default function RoomChat({roomId,account,host,names,disconnect,room,even
   const writers=c.writers.map(id=>names[id]?.username||"Thành viên");
   return <>
     <button ref={trigger} className="rc-trigger" aria-expanded={open} aria-label="Trò chuyện trong phòng" title="Trò chuyện trong phòng" onClick={open?close:show}>
-      <MessageCircle size={19}/>{!!c.unseen.length && <b key={c.unseen.length}>{c.unseen.length}</b>}
+      <MessageCircle size={19}/>{pollOpen && <i className="pv-dot" title="Đang có bình chọn" aria-label="Đang có bình chọn"/>}{!!c.unseen.length && <b key={c.unseen.length}>{c.unseen.length}</b>}
     </button>
     {createPortal(<>
       {!muted && <aside className="rc-bubbles" aria-live="polite">
@@ -126,9 +135,12 @@ export default function RoomChat({roomId,account,host,names,disconnect,room,even
           <div><strong>Trò chuyện</strong><small data-live={synced}>{room.members.length} thành viên · {synced?"Trực tiếp":"Kết nối lại…"}</small></div>
           <button className="rc-toggle" aria-label="Tùy chọn trò chuyện" aria-expanded={menu==="options"} onClick={()=>setMenu(menu==="options"?"":"options")}><Ellipsis size={19}/></button>
           <button aria-label="Đóng trò chuyện" onClick={close}><X size={19}/></button>
-          {menu==="options" && <div className="rc-menu"><button onClick={()=>{mute(!muted);setMenu("");}}>{muted?"Hiện":"Ẩn"} bong bóng khi đóng chat</button></div>}
+          {menu==="options" && <div className="rc-menu"><button onClick={()=>{mute(!muted);setMenu("");}}>{muted?"Hiện":"Ẩn"} bong bóng khi đóng chat</button>
+            {host && (features?.polls ? !pollOpen : c.emojis.length>=2) && <button disabled={!features?.polls && (c.sending||!!c.draft||!!c.moment||!!c.reply)} onClick={()=>setMenu("poll")}>Tạo bình chọn</button>}</div>}
         </header>
+        {!features?.polls && menu==="poll" && <QuickPoll emojis={c.emojis} close={()=>setMenu("")} send={c.send}/>}
         <NowPlaying {...{song,playing,cover}}/>
+        {features?.polls && <LivePoll report={setPollOpen} {...{account,roomId,host}} creating={menu==="poll"} close={()=>setMenu("")}/>}
         <ChatTimeline {...{c,account,events,roomId,names,open,choose}} actions={{...actions,suggest}}/>
         {selected && !selected.deletedAt && <ChatActions key={selected._id}
           {...{actions,account,host,c,choose}} message={selected} reply={id=>{
@@ -145,7 +157,12 @@ export default function RoomChat({roomId,account,host,names,disconnect,room,even
               suggest(c.draft.slice(0,a)+emoji+c.draft.slice(b));
               setMenu("");
             }}>{emoji}</button>)}</div>}
+          {c.moment && <div className="rc-preview"><blockquote>♫ {formatPlaybackTime(c.moment.positionMs/1000)} · {room.queue[0]?._id===c.moment.queueItemId?song?.title:"Bài đã đổi"}</blockquote><button type="button" disabled={c.sending} onClick={()=>c.attach(null)}>Bỏ mốc</button></div>}
           <div className="rc-compose">
+            {features?.momentToleranceMs && song && length>0 && room.queue[0] && <button type="button" disabled={c.sending} aria-label="Gắn mốc nhạc" title="Gắn mốc nhạc hiện tại" onClick={()=>{
+              c.attach({queueItemId:room.queue[0]._id,positionMs:Math.floor(roomPosition(room,length)*1000)});
+              input.current.focus();
+            }}><Music2 size={18}/></button>}
             <button type="button" className="rc-toggle" aria-label="Chọn emoji" aria-expanded={menu==="emoji"} onClick={()=>setMenu(menu==="emoji"?"":"emoji")}><Smile size={21}/></button>
             <textarea ref={input} aria-label="Tin nhắn" rows={1} readOnly={c.sending} maxLength={500}
               placeholder="Nhắn gì đó cho cả phòng..." value={c.draft} onChange={e=>c.edit(e.target.value)}

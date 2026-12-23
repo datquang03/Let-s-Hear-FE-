@@ -13,6 +13,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
   const [history,setHistory] = useState({loading:true});
   const [error,setError] = useState("");
   const [draft,setDraft] = useState("");
+  const [moment,setMoment]=useState(null);
   const [reply,setReply] = useState(null);
   const [blocked,setBlocked] = useState(false);
   const [sending,setSending] = useState(false);
@@ -27,6 +28,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
       setSending(false);
       setDraft("");
       setReply(null);
+      setMoment(null);
       setError("");
     }
     dispatch({messages,live,oldestSequence,now:Date.now(),account,open:dialog.current?.open});
@@ -137,10 +139,11 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     setReply(id);
     setError("");
   }
-  async function send() {
-    const text=draft.trim();
+  async function send(poll) {
+    const text=poll||draft.trim();
+    if(poll && text!==draft) {pending.current=null;setDraft(text);setReply(null);setMoment(null);}
     if(!text || sending || pending.current?.attempts>=3) return;
-    const request=pending.current ?? {body:{text,clientId:token(),...(reply?{replyTo:reply}:{})},attempts:0};
+    const request=pending.current ?? {body:{text,clientId:token(),...(!poll&&moment?{moment}:{}),...(!poll&&reply?{replyTo:reply}:{})},attempts:0};
     pending.current=request;
     request.attempts++;
     setSending(true);
@@ -152,6 +155,11 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     } catch(err) {
       if(signal.aborted || pending.current!==request) return;
       setSending(false);
+      if(err.response?.data?.code?.startsWith("MOMENT_")){
+        setError(explain(err)+" · Bỏ mốc để gửi văn bản hoặc chọn lại mốc.");
+        setBlocked(true);
+        return;
+      }
       setBlocked(request.attempts>=3);
       setError(request.attempts>=3 ? "Đã thử 3 lần. Kiểm tra lịch sử trước khi sửa và gửi lại." : explain(err));
     }
@@ -168,5 +176,6 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
   }
   const load=useCallback(older=>scope.current.load(older),[]);
   return {...chat,writers:Object.keys(writers),history,emojis,error,draft,reply,sending,blocked,
+    moment,attach:value=>{pending.current=null;setBlocked(false);setError("");setMoment(value);},
     edit,quote,send,change,read:()=>dispatch({type:"open"}),load};
 }

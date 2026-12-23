@@ -1,3 +1,4 @@
+import RoomSocialPanel,{PartyBanner,Presence} from "./RoomSocialPanel";
 import RoomChat from "./RoomChat";
 import ReactionDock, { Activity, MemberBubble } from "./LiveReactionLayer";
 import { useEffect, useState } from "react";
@@ -31,11 +32,11 @@ function Members({ room, host, names, open, account, events }) {
         const name = member?.username || "Thành viên · "+id.slice(-6);
         return <motion.div key={id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.24}} className="lr-row">
           {member===undefined ? <div className="lr-skeleton"/> : <>
-            <Link className="lr-profile" to={id===account?"/profile":"/profile/"+id}>
+            <button className="lr-profile" onClick={()=>open({type:"profile",userId:id})}>
               <div className="lr-face">{member?.avatar ? <img alt="" loading="lazy" src={getMediaUrl(member.avatar)}/> : <span>{Array.from(name)[0]}</span>}<MemberBubble events={events} roomId={room._id} user={id}/></div>
               <div><b>{name}{account===id?" · Bạn":""}</b>
-                <small>{owner?"Chủ phòng":"Thành viên"}{member?.isOnline===true?" · Online":""}</small></div>
-            </Link>
+                <small><Presence id={id}/></small></div>
+            </button>
             {owner ? <Crown size={16}/> : host && <details><summary aria-label={"Quản lý "+name}>•••</summary>
               <button onClick={()=>open({type:"TRANSFER",userId:id})}>Trao quyền</button>
               <button className="lr-danger" onClick={()=>open({type:"KICK",userId:id})}>Mời ra</button>
@@ -169,10 +170,11 @@ export default function RoomStudio({player,account}) {
       <button disabled={listening.busy} title="Về nghe riêng, vẫn giữ tư cách thành viên" aria-label="Về nghe riêng" onClick={disconnect}><ArrowLeft size={18}/></button>
       <div><h1>Phòng · {room._id.slice(-6)}</h1>
         <small role="status" data-live={synced}>{synced?"● Trực tiếp · Đã đồng bộ":"Đang kết nối lại…"} · {room.members.length}/20</small></div>
-      <RoomChat key={account} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} {...{account,host,names,disconnect}}/>
+      <RoomChat duration={player.duration} key={account} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} {...{account,host,names,disconnect}}/>
       {host && <button aria-label="Mời bạn bè" className="lr-primary" onClick={()=>open({type:"invite"})}><UserPlus size={17}/>Mời bạn bè</button>}
       <button aria-label="Cài đặt phòng" onClick={()=>open({type:"settings"})}><Settings2 size={18}/></button>
     </header>
+    <PartyBanner room={room} events={listening.events} names={names}/>
     <nav className="lr-tabs">{["Đang phát","Hàng đợi","Thành viên"].map((label,i)=>
       <button key={label} aria-pressed={tab===i} onClick={()=>select(i)}>{label}</button>)}</nav>
     <div className="lr-grid" data-tab={tab}>
@@ -180,6 +182,7 @@ export default function RoomStudio({player,account}) {
       <Stage {...{player,names,picker,cover}}/>
       <Queue {...{listening,account,names,picker}}/>
     </div>
-    {modal && <RoomDialogs key={modal.type} {...{modal,open,listening,names}}/>}
+    <div className="pv-nav"><button disabled={!player.song} onClick={()=>open({type:"lyrics"})}>♫ Lời bài hát</button><button onClick={()=>open({type:"recap"})}>Tổng kết phiên</button></div>
+    {["lyrics","profile","recap"].includes(modal?.type)?<RoomSocialPanel song={player.song} {...{modal,open,room,names,account}}/>:modal && <RoomDialogs key={modal.type} {...{modal,open,listening,names}}/>}
   </div>;
 }
