@@ -135,3 +135,21 @@
   .ls-studio .lr-header h1 {font-size:14px}
   .ls-studio .lr-grid {padding-top:8px}
 }
+
+.ray-talk {min-width:0;overflow-wrap:anywhere}
+.ray-consent {
+  position:fixed;inset:0;margin:auto;width:min(440px,92vw);max-height:90dvh;
+  overflow:auto;overscroll-behavior:contain;background:#201c29;color:#f6f2ed;
+  border:1px solid #ffffff26;border-radius:22px;padding:22px;line-height:1.5;
+}
+.ray-consent::backdrop {background:#090610bc}
+.ray-consent h2 {font-size:19px}
+.ray-consent blockquote {
+  margin:16px 0;padding:12px;background:#ffffff09;border-left:2px solid #eac697;
+  white-space:pre-wrap;overflow-wrap:anywhere;max-height:24dvh;overflow:auto;
+}
+.ray-consent p {font-size:14px;color:#d7d1de}
+.ray-consent footer {display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.ray-consent button {flex:auto;border-radius:20px;background:#ffffff10;color:inherit;padding:10px;font-size:14px}
+.ray-consent button:first-child {background:#f4d6a7;color:#211a18;font-weight:700}
+.ray-consent button:focus-visible {outline:2px solid #eed3ac;outline-offset:2px}

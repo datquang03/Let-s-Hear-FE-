@@ -1,3 +1,6 @@
+import {useDispatch} from "react-redux";
+import {clearCurrentUser} from "../features/auth/authSlice";
+import {isRayQuestion,validRay} from "./rayEngine";
 import {useCallback,useEffect,useReducer,useRef,useState} from "react";
 import {chatEvents,forwardChat,roomChatApi} from "../services/roomChatApi";
 import {roomConnected} from "../services/roomsApi";
@@ -17,6 +20,10 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
   const [reply,setReply] = useState(null);
   const [blocked,setBlocked] = useState(false);
   const [sending,setSending] = useState(false);
+  const dispatchAuth=useDispatch();
+  const [asking,setAsking]=useState(0);
+  const [rayError,setRayError]=useState("");
+  const saving=useRef(false);
   const scope = useRef(null);
   const pending = useRef(null);
   const lastTyping = useRef(0);
@@ -25,7 +32,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     if(messages.some(m=>matchesSend(m,account,pending.current?.body))) {
       pending.current=null;
       setBlocked(false);
-      setSending(false);
+
       setDraft("");
       setReply(null);
       setMoment(null);
@@ -129,6 +136,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     pending.current=null;
     setBlocked(false);
     setError("");
+    setRayError("");
     setDraft(text);
     if(text.trim() && Date.now()-lastTyping.current>=3000) {
       lastTyping.current=Date.now();
@@ -141,13 +149,38 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     setReply(id);
     setError("");
   }
-  async function send(poll,consent=false) {
+  async function askRay({api,signal},messageId) {
+    setAsking(n=>n+1);
+    setRayError("");
+    try {
+      const result=await api.askRay(messageId);
+      if(signal.aborted) return;
+      if(result?.roomId!==roomId || !validRay(result)) throw new Error("Invalid RAY response");
+      forwardChat("mascot",account,result);
+    } catch(err) {
+      if(signal.aborted) return;
+      const status=err.response?.status;
+      if(status===401) return dispatchAuth(clearCurrentUser());
+      if(status===404) window.dispatchEvent(new CustomEvent("listening-room"));
+      setRayError(({
+        403:"RAY không thể trả lời câu này.",
+        404:"Tin nhắn hoặc phòng không còn khả dụng.",
+        429:"Câu hỏi đã gửi hoặc đã đạt giới hạn. Hãy chờ một chút."
+      })[status] || "RAY tạm thời chưa trả lời được.");
+    } finally {
+      if(!signal.aborted) setAsking(n=>n-1);
+    }
+  }
+
+  async function send(poll,approvedDraft) {
+    if(saving.current || scope.current?.signal.aborted) return;
     const text=poll||draft.trim();
     if(poll && text!==draft) {pending.current=null;setDraft(text);setReply(null);setMoment(null);}
     if(!text || sending || pending.current?.attempts>=3) return;
     const request=pending.current ?? {body:{text,clientId:token(),...(!poll&&moment?{moment}:{}),...(!poll&&reply?{replyTo:reply}:{})},attempts:0};
     pending.current=request;
     request.attempts++;
+    saving.current=true;
     setSending(true);
     setError("");
     const {api,signal}=scope.current;
@@ -155,11 +188,17 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
       const {data}=await api.send(request.body);
       if(!signal.aborted) {
         receive([data],true);
-        if(/^@ray(\s|$)/i.test(data.text)) forwardChat("ray-sent",account,{roomId,message:data,action:"SEND",consent});
+        if(!poll && isRayQuestion(text)) {
+          if(approvedDraft===draft && request.body.text===text && data?._id) {
+            void askRay(scope.current,data._id);
+          } else if(approvedDraft===undefined) {
+            forwardChat("ray-sent",account,{roomId,message:data,action:"SEND"});
+          }
+        }
       }
     } catch(err) {
       if(signal.aborted || pending.current!==request) return;
-      setSending(false);
+
       if(err.response?.data?.code?.startsWith("MOMENT_")){
         setError(explain(err)+" · Bỏ mốc để gửi văn bản hoặc chọn lại mốc.");
         setBlocked(true);
@@ -167,6 +206,9 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
       }
       setBlocked(request.attempts>=3);
       setError(request.attempts>=3 ? "Đã thử 3 lần. Kiểm tra lịch sử trước khi sửa và gửi lại." : explain(err));
+    } finally {
+      saving.current=false;
+      if(!signal.aborted) setSending(false);
     }
   }
   async function change(id,emoji) {
@@ -180,7 +222,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     }
   }
   const load=useCallback(older=>scope.current.load(older),[]);
-  return {...chat,writers:Object.keys(writers),history,emojis,error,draft,reply,sending,blocked,
+  return {...chat,asking,rayError,writers:Object.keys(writers),history,emojis,error,draft,reply,sending,blocked,
     moment,attach:value=>{pending.current=null;setBlocked(false);setError("");setMoment(value);},
     edit,quote,send,change,read:()=>dispatch({type:"open"}),load};
 }

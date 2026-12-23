@@ -14,6 +14,11 @@ export function roomChatApi(roomId, signal) {
   };
   return {
     history: before => call("get","",undefined,{limit:30,before}),
+    askRay: async messageId => {
+      const {data}=await api.post("/rooms/"+encodeURIComponent(roomId)+"/mascot/ask",
+        {messageId,consent:true},{signal,timeout:10000});
+      return data?.data;
+    },
     send: body => call("post","",body),
     typing: () => call("post","/typing",{}),
     react: (id,emoji) => call(emoji ? "put" : "delete","/"+encodeURIComponent(id)+"/reaction",emoji ? {emoji} : undefined),

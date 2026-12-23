@@ -48,9 +48,40 @@ export function rayController(emit){
 
 const moods=new Set(["IDLE","VIBING","HAPPY","EXCITED","SURPRISED","THINKING","TALKING","ANNOYED","SLEEPY","CELEBRATING"]);
 export function validRay(data){
-  return typeof data?.eventId==="string" && data.eventId.length>0 && data.eventId.length<=100 &&
+  return typeof data?.eventId==="string" && !!data.eventId.trim() && data.eventId.length<=100 &&
     typeof data.message==="string" && !!data.message.trim() && data.message.length<=350 &&
     moods.has(data.emotion) && ["talk","wave","nod","celebrate"].includes(data.animation) &&
     [null,"❤️","🔥","👏","🎵","😂","👍"].includes(data.reaction) &&
     Number.isInteger(data.displayDurationMs) && data.displayDurationMs>=1500 && data.displayDurationMs<=10000;
+}
+
+export const isRayQuestion = text => /^@RAY\s+\S/i.test(text.trim());
+
+export function rayInbox(roomId, show, signal) {
+  const seen = new Map();
+  const queue = [];
+  let timer;
+  function next() {
+    const item = queue.shift();
+    timer = undefined;
+    if (!item || signal.aborted) return;
+    show(item);
+    timer = setTimeout(next, item.displayDurationMs);
+  }
+  signal.addEventListener("abort", () => {
+    clearTimeout(timer);
+    queue.length = 0;
+    seen.clear();
+  }, {once:true});
+  return item => {
+    if (signal.aborted || item?.roomId !== roomId || !validRay(item)) return false;
+    const now = Date.now();
+    for (const [id, until] of seen) if (until <= now) seen.delete(id);
+    if (!seen.has(item.eventId)) {
+      seen.set(item.eventId, now + 300000);
+      queue.push(item);
+      if (timer === undefined) next();
+    }
+    return true;
+  };
 }

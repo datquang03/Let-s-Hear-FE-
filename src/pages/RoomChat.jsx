@@ -1,3 +1,4 @@
+import {isRayQuestion} from "./rayEngine";
 import LivePoll from "./LivePoll";
 import {useContext} from "react";
 import {RoomSocial} from "../contexts/roomSocial";
@@ -97,6 +98,16 @@ export default function RoomChat({dock,chatSlot,duration,roomId,account,host,nam
   const [menu,setMenu]=useState("");
   const [muted,mute]=useState(false);
   const c=useRoomChat(roomId,account,disconnect,panel);
+  const [approval,setApproval]=useState(null);
+  const consentDialog=useRef(null);
+  const ai=features?.mascotAI===true;
+  function decide(choice){
+    const draft=approval;
+    setApproval(null);
+    consentDialog.current.close();
+    if(choice==="cancel" || draft!==c.draft || !ai || !open) return;
+    c.send(undefined,choice==="ask"?draft:null);
+  }
   const actions=useMessageActions(panel);
   const byId=new Map(c.messages.map(m=>[m._id,m]));
   const selected=byId.get(actions.active?.id);
@@ -169,6 +180,17 @@ export default function RoomChat({dock,chatSlot,duration,roomId,account,host,nam
         })}
       </aside>}
     </>,document.body)}
+    <dialog ref={consentDialog} className="ray-consent" aria-labelledby="ray-question"
+      onCancel={()=>setApproval(null)}>
+      <h2 id="ray-question">Gửi câu hỏi này cho RAY?</h2>
+      <blockquote>{approval}</blockquote>
+      <p>Tin nhắn và câu trả lời của RAY hiển thị cho cả phòng. AI sẽ nhận câu hỏi đã lọc và có thể nhận tên bài, nghệ sĩ, thể loại, trạng thái phát cùng thông tin tối đa 5 bài gợi ý. Đừng nhập thông tin riêng tư.</p>
+      <footer>
+        <button type="button" onClick={()=>decide("ask")}>Gửi và hỏi RAY</button>
+        <button type="button" onClick={()=>decide("chat")}>Chỉ gửi chat</button>
+        <button type="button" autoFocus onClick={()=>decide("cancel")}>Hủy</button>
+      </footer>
+    </dialog>
     {createPortal(<dialog data-lenis-prevent className="rc-panel" ref={panel} open={open} aria-label="Trò chuyện trong phòng"
         onPointerDown={e=>{if(!e.target.closest(".rc-menu,.rc-toggle")) setMenu("");}}>
         <header>
@@ -189,10 +211,13 @@ export default function RoomChat({dock,chatSlot,duration,roomId,account,host,nam
           }}/>}
         {answer && <div className="ray-answer" role="status"><b>RAY · {answer.bot}</b> {answer.text}<button onClick={()=>suggest("@RAY "+c.draft)} disabled={c.sending||c.draft.length>495}>Trả lời</button></div>}
         <form onSubmit={e=>{e.preventDefault();
-          const consent=features?.mascotAI===true && /^@ray(\s|$)/i.test(c.draft.trim());
-          if(consent && !window.confirm("Gửi công khai trong phòng và cho phép máy chủ chuyển riêng câu hỏi này tới dịch vụ AI? Phản hồi AI sẽ hiện cho cả phòng. Không gửi lịch sử hoặc nội dung trích dẫn.")) return;
-          c.send(undefined,consent);}}>
-          <div className="rc-status">{/^@ray(\s|$)/i.test(c.draft)&&!c.error?<small>{features?.mascotAI?"RAY · AI · Cần đồng ý trước khi gửi":"Gửi công khai trong phòng · RAY trả lời tại thiết bị"}</small>:c.error?<small role="alert">{c.error}</small>:!!writers.length &&
+          if(c.sending || c.blocked || approval!==null) return;
+          if(ai && isRayQuestion(c.draft)){
+            setApproval(c.draft);
+            consentDialog.current.showModal();
+            consentDialog.current.querySelector("button:last-child").focus();
+          } else c.send();}}>
+          <div className="rc-status">{c.asking>0?<small role="status">Đang chờ RAY…</small>:c.rayError?<small role="alert">{c.rayError}</small>:isRayQuestion(c.draft)&&!c.error?<small>{ai?"RAY · AI · Cần đồng ý trước khi gửi":"Gửi công khai trong phòng · RAY trả lời tại thiết bị"}</small>:c.error?<small role="alert">{c.error}</small>:!!writers.length &&
             <small role="status">{writers.join(", ")} đang nhập<i/><i/><i/></small>}</div>
           {c.reply && <div className="rc-preview"><blockquote>{preview(byId.get(c.reply))}</blockquote>
             <button type="button" disabled={c.sending} aria-label="Hủy trả lời" onClick={()=>c.quote(null)}><X size={16}/></button></div>}

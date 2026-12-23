@@ -1,8 +1,7 @@
-import api from "../services/api";
 import {RoomSocial} from "../contexts/roomSocial";
 import {useContext,useEffect,useRef,useState} from "react";
 import {Radio,Settings2} from "lucide-react";
-import {opinion,rayController,validRay} from "./rayEngine";
+import {opinion,rayController,isRayQuestion,rayInbox} from "./rayEngine";
 import {chatEvents} from "../services/roomChatApi";
 
 function RayModel({mood,touch,lite}){
@@ -35,7 +34,7 @@ function RayModel({mood,touch,lite}){
   </div>;
 }
 
-export default function RadioMascot({room,song,account,events,playing}){
+export default function RadioMascot({room,chatOpen,song,account,events,playing}){
   const {features}=useContext(RoomSocial);
   const ai=features?.mascotAI===true;
   const [pose,set]=useState(null);
@@ -49,6 +48,8 @@ export default function RadioMascot({room,song,account,events,playing}){
   const [auto,toggle]=useState(false);
   const [sleep,rest]=useState(false);
   const controller=useRef(null);
+  const enabled=useRef(ai);
+  useEffect(()=>{enabled.current=ai;},[ai]);
   const songRef=useRef(song);
   const id=room._id;
   const peak=Math.max(0,...room.queue.map(item=>item.votes.length));
@@ -72,48 +73,33 @@ export default function RadioMascot({room,song,account,events,playing}){
       else if(d.emoji) engine.respond("HAPPY","",1,1400);
     }
     const seen=new Set();
-    let lastEvent;
+
     const controllerAbort=new AbortController();
     const {signal}=controllerAbort;
-    let lastAsk=-Infinity;
+
     function answer(text,bot="Bot cục bộ",duration=6000){
       events.dispatchEvent(new CustomEvent("ray-answer",{detail:{id,text,bot,duration}}));
     }
-    function broadcast(data){
-      if(signal.aborted || data?.roomId!==id || !validRay(data) || seen.has(data.eventId)) return;
-      seen.add(data.eventId);
-      if(seen.size>200) seen.delete(seen.values().next().value);
-      lastEvent=data.eventId;
+    const broadcast=rayInbox(id,data=>{
       const text=(data.reaction||"")+" "+data.message;
-      engine.respond(data.animation==="talk"?"TALKING":data.emotion,text,4,data.displayDurationMs);
+      engine.respond(data.animation==="talk"?"TALKING":data.emotion,text,5,data.displayDurationMs);
       answer(text,"AI",data.displayDurationMs);
-    }
-    function chat({type,detail:{account:user,payload}}){
-      if(account!==user || payload?.roomId!==id || payload.action!=="SEND") return;
-      if(ai && type!=="ray-sent") return;
+    },signal);
+    function chat({detail:{account:user,payload}}){
+      if(enabled.current || account!==user || payload?.roomId!==id || payload.action!=="SEND") return;
       const m=payload.message;
-      if(!/^@ray(?:\s|$)/i.test(m.text)||seen.has(m._id)) return;
+      if(!m?._id || typeof m.text!=="string" || !isRayQuestion(m.text) || seen.has(m._id)) return;
       seen.add(m._id);
       if(seen.size>200) seen.delete(seen.values().next().value);
-      const fallback=()=>{
-        if(signal.aborted) return;
-        const text=opinion(songRef.current,m.text);
-        engine.ask(text);
-        answer(text);
-      };
-      if(!ai || !payload.consent || performance.now()-lastAsk<10000 || m.sender?._id!==account) return fallback();
-      const previous=lastEvent;
-      lastAsk=performance.now();
-      engine.respond("THINKING","Để tui nghĩ…",4,8000);
-      api.post("/rooms/"+id+"/mascot/ask",{messageId:m._id,consent:true},{signal,timeout:8000})
-        .then(({data:{data}})=>{if(validRay(data)&&data.roomId===id) broadcast(data);else fallback();})
-        .catch(()=>{if(lastEvent===previous) fallback();});
+      const text=opinion(songRef.current,m.text);
+      engine.ask(text);
+      answer(text);
     }
     events.addEventListener("activity",react);
     events.addEventListener("confirmed",react);
     chatEvents.addEventListener("chat",chat,{signal});
     chatEvents.addEventListener("ray-sent",chat,{signal});
-    if(ai) chatEvents.addEventListener("mascot",({detail})=>{
+    chatEvents.addEventListener("mascot",({detail})=>{
       if(detail.account===account) broadcast(detail.payload);
     },{signal});
     return ()=>{
@@ -122,7 +108,7 @@ export default function RadioMascot({room,song,account,events,playing}){
       events.removeEventListener("confirmed",react);
       controllerAbort.abort();
     };
-  },[account,id,events,ai]);
+  },[account,id,events]);
   useEffect(()=>{
     if(peak>=3 && peak>lastPeak.current) controller.current.respond("CELEBRATING",peak+" phiếu cho một bài rồi!",3);
     lastPeak.current=peak;
@@ -135,7 +121,7 @@ export default function RadioMascot({room,song,account,events,playing}){
     {mode!=="off" && <RayModel key={mode} mood={mood} touch={part=>controller.current.touch(part)} lite={mode==="lite"}/>}
     <div className="ray-talk">
       <strong><Radio size={14}/> RAY · {ai?"AI":"Bot cục bộ"}</strong>
-      {mode!=="off" && <div aria-live="polite">{pose?.message||"Gọi @RAY trong chat hoặc hỏi về bài này."}</div>}
+      {mode!=="off" && <div aria-live="polite">{(!chatOpen && pose?.message)||"Gọi @RAY trong chat hoặc hỏi về bài này."}</div>}
       <div className="ray-actions">
         {mode!=="off" && <button onClick={()=>controller.current.ask(opinion(song))}>Hỏi RAY</button>}
         <details><summary aria-label="Tùy chỉnh RAY"><Settings2 size={16}/></summary>

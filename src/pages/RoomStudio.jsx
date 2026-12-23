@@ -207,7 +207,7 @@ export default function RoomStudio({player,account}) {
       <Members events={listening.events} {...{room,host,names,open:openModal,account}}/>
       <div className="ls-center">
         <Stage {...{player,names,picker,cover}} accent={colors?.["--art-accent"]}/>
-        <RadioMascot {...{room,account}} events={listening.events} song={player.song} playing={player.playing}/>
+        <RadioMascot key={account} {...{room,account,chatOpen}} events={listening.events} song={player.song} playing={player.playing}/>
       </div>
       <section ref={placeChat} className="ls-interactions" data-chat={chatOpen}>
         <div className="ls-switch"><button aria-pressed={!chatOpen} onClick={()=>changeChat(false)}>Hàng đợi · {room.queue.length}</button><div ref={setDock}/></div>
