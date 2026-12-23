@@ -59,9 +59,9 @@ function Queue({ listening, account, names, picker }) {
   const next = nextItem(room.queue);
   return <aside className="lr-panel lr-queue">
     <header><h2>Hàng đợi <small>{room.queue.length}</small></h2>
-      <button aria-label="Thêm bài hát" onClick={picker}><Plus size={19}/></button></header>
+      <button aria-label="Thêm bài hát hoặc album" onClick={picker}><Plus size={19}/></button></header>
     {!rows.length ? <div className="lr-blank"><ListMusic size={34}/><p>Chưa có bài hát trong hàng đợi.</p>
-      <button onClick={picker}>Thêm bài hát</button></div> : <>
+      <button onClick={picker}>Thêm bài hát hoặc album</button></div> : <>
       <p>Bài nhiều phiếu nhất sẽ phát tiếp.</p>
       <div className="lr-list" data-lenis-prevent>
         <AnimatePresence initial={false}>{rows.map((item,index)=>{
@@ -131,8 +131,8 @@ function Stage({ player, names, picker, cover }) {
     </> : <>
       <div className="lr-record"><Disc3/></div>
       <h2>Mọi phiên nghe đều bắt đầu bằng một giai điệu.</h2>
-      <p>Thêm bài hát đầu tiên để bắt đầu nghe cùng nhau.</p>
-      <button className="lr-primary" onClick={picker}><Plus size={17}/>Chọn bài hát</button>
+      <p>Thêm bài hát hoặc album đầu tiên để bắt đầu nghe cùng nhau.</p>
+      <button className="lr-primary" onClick={picker}><Plus size={17}/>Chọn bài hát hoặc album</button>
       <ReactionDock listening={l}/>
     </>}
   </section>;

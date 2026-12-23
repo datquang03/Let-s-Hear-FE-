@@ -1,5 +1,4 @@
 import { mentionCount, resolvedTags, tag } from "../../utils/mentions";
-import { toast } from "sonner";
 import MentionInput from "./MentionInput";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -62,7 +61,7 @@ function CommentText({ item }) {
   return <p className="comments-text">{parts}{item.content.slice(cursor)}</p>;
 }
 
-function Comment({ item, icons, songId, onAdded, nested, refresh }) {
+function Comment({ item, icons, songId, onAdded, nested, refresh, replyPage, focus }) {
   const [action, setAction] = useState("");
   const [text, setText] = useState("");
   const [reported, setReported] = useState(false);
@@ -70,7 +69,20 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
   const [reaction, setReaction] = useState(item);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(Boolean(replyPage));
+  useEffect(() => {
+    if (focus !== item._id) return;
+    const row = document.getElementById("comment-" + item._id);
+    if (!row) return;
+    const frame = requestAnimationFrame(() => row.scrollIntoView({ block:"center" }));
+    row.dataset.mentioned = "true";
+    const timer = setTimeout(() => { delete row.dataset.mentioned; }, 2500);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      delete row.dataset.mentioned;
+    };
+  }, [focus, item._id]);
   const [replyOpen, setReplyOpen] = useState(false);
   const [picker, setPicker] = useState(null);
   const pickerRef = useRef(null);
@@ -189,23 +201,25 @@ function Comment({ item, icons, songId, onAdded, nested, refresh }) {
         </button>
       </div>
     </form>}
-    {expanded && <Thread songId={songId} parent={item._id} replyCount={count} showComposer={replyOpen} replyTo={!own && authorId ? item.author.username : null}
+    {expanded && <Thread songId={songId} parent={item._id} initialPage={replyPage ?? 1} focus={replyPage ? focus : undefined} replyCount={count} showComposer={replyOpen} replyTo={!own && authorId ? item.author.username : null}
       onAdded={(delta = 1) => { setCount(n => n + delta); onAdded(delta); }} />}
   </article>;
 }
 
-function CommentPage({ songId, parent, page, onPage, onAdded, sort }) {
-  const request = useCallback(signal => songApi.getComments(songId, parent, page, limit, signal, sort),
-    [songId, parent, page, sort]);
-  const location = useLocation();
-  const target = new URLSearchParams(location.search).get("commentId");
-  const { status, response, message, retry } = useSongRequest(request, !parent && target ? location.key : undefined);
+function CommentPage({ songId, parent, page: requestedPage, onPage, onAdded, sort, focus }) {
+  const request = useCallback(signal => songApi.getComments(songId, parent, requestedPage, limit, signal, sort, focus),
+    [songId, parent, requestedPage, sort, focus]);
+  const { status, response, message, retry } = useSongRequest(request);
   if (status === "loading") return <div className="inside-skeleton" role="status" aria-label="Đang tải bình luận" />;
   if (status !== "ready") return <p role="alert">{message} <button onClick={retry}>Thử lại</button></p>;
+  const page = response.pagination.page;
   const pages = Math.ceil(response.pagination.total / limit);
   return <>
+    {focus && response.focus === null && <p role="status">Bình luận này không còn tồn tại.</p>}
     {!parent && !pages && <p>Chưa có bình luận nào.</p>}
     {response.data.map(item => <Comment key={item._id} item={item} icons={response.icons}
+      focus={focus}
+      replyPage={response.focus?.rootId === item._id ? response.focus.replyPage : undefined}
       songId={songId} nested={Boolean(parent)} onAdded={onAdded}
       refresh={deleted => deleted && page > 1 && response.data.length === 1 ? onPage(page - 1) : retry()} />)}
     {pages > 1 && <div className="comments-actions">
@@ -216,13 +230,15 @@ function CommentPage({ songId, parent, page, onPage, onAdded, sort }) {
   </>;
 }
 
-function Thread({ songId, parent = undefined, onAdded, replyCount = 0, showComposer = false, replyTo }) {
+function Thread({ songId, focus, initialPage = 1, parent = undefined, onAdded, replyCount = 0, showComposer = false, replyTo }) {
   const { currentUser } = useAuth();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initialPage);
+  const [activeFocus, setFocus] = useState(focus);
   const [sort, setSort] = useState("newest");
   const [revision, setRevision] = useState(0);
   function posted() {
     onAdded();
+    setFocus(undefined);
     setPage(parent ? Math.ceil((replyCount + 1) / limit) : 1);
     setRevision(n => n + 1);
   }
@@ -231,50 +247,20 @@ function Thread({ songId, parent = undefined, onAdded, replyCount = 0, showCompo
     {!parent && (composer || <p><Link to="/login">Đăng nhập</Link> để bình luận và thả cảm xúc.</p>)}
     {!parent && <div className="comments-actions">
       {["newest", "popular"].map(value => <button key={value} aria-pressed={value === sort}
-        onClick={() => { setPage(1); setSort(value); }}>{value === "popular" ? "Nổi bật" : "Mới nhất"}</button>)}
+        onClick={() => { setFocus(undefined); setPage(1); setSort(value); }}>{value === "popular" ? "Nổi bật" : "Mới nhất"}</button>)}
     </div>}
-    <CommentPage sort={sort} key={page + "-" + revision} songId={songId} parent={parent}
-      page={page} onPage={setPage} onAdded={onAdded} />
+    <CommentPage sort={sort} key={[page, revision, sort, activeFocus].join(":")} songId={songId} parent={parent}
+      page={page} focus={activeFocus} onPage={next => { setFocus(undefined); setPage(next); }} onAdded={onAdded} />
     {parent && composer}
   </div>;
 }
 
 export default function SongComments({ song }) {
   const { hash, search, key } = useLocation();
+  const focus = hash === "#song-comments" ? new URLSearchParams(search).get("commentId")?.toLowerCase() : undefined;
   useEffect(() => {
-    if (hash !== "#song-comments") return;
-    const section = document.getElementById("song-comments");
-    const target = new URLSearchParams(search).get("commentId");
-    let marked, timer, observer;
-    const find = () => {
-      const row = document.getElementById("comment-" + target);
-      if (!row || !section.contains(row)) return false;
-      marked = row;
-      marked.scrollIntoView({ block:"center" });
-      marked.dataset.mentioned = "true";
-      clearTimeout(timer);
-      observer?.disconnect();
-      timer = setTimeout(() => { delete marked.dataset.mentioned; },2500);
-      return true;
-    };
-    const frame = requestAnimationFrame(() => {
-      if (target && find()) return;
-      section.scrollIntoView();
-      if (!target) return;
-      observer = new MutationObserver(find);
-      observer.observe(section,{ childList:true, subtree:true });
-      timer = setTimeout(() => {
-        observer.disconnect();
-        if (!section.querySelector(".inside-skeleton")) toast.info("Chưa tìm thấy bình luận trên trang này. Có thể đó là phản hồi hoặc bình luận đã bị xóa.");
-      },3500);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-      clearTimeout(timer);
-      if (marked) delete marked.dataset.mentioned;
-    };
-  }, [hash, search, key, song._id]);
+    if (hash === "#song-comments") document.getElementById("song-comments")?.scrollIntoView();
+  }, [hash, key, song._id]);
   const { currentUser } = useAuth();
   const [count, setCount] = useState(song.commentCount);
   return <section id="song-comments" className="inside-card song-comments" aria-labelledby="comments-heading" style={{ "--comment-art": `url(${getMediaUrl(song.coverImage)})` }}>
@@ -285,7 +271,7 @@ export default function SongComments({ song }) {
         <p className="comments-subtitle">Mỗi bài hát, một cảm xúc. Chia sẻ câu chuyện của bạn.</p>
       </div>
     </header>
-    <Thread key={currentUser?._id ?? currentUser?.id ?? "guest"} songId={song._id}
+    <Thread key={[song._id, currentUser?._id ?? currentUser?.id ?? "guest", focus && key].join(":")} focus={focus} songId={song._id}
       onAdded={(delta = 1) => setCount(n => Math.max(0, n + delta))} />
   </section>;
 }

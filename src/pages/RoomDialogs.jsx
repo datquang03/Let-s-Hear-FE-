@@ -1,46 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Plus, RefreshCw, Search, X } from "lucide-react";
-import { toast } from "sonner";
-import { searchApi, validTerm } from "../services/searchApi";
-import { getMediaUrl } from "../utils/mediaUrl";
-
-function Picker({ listening }) {
-  const [text,set] = useState("");
-  const [result,show] = useState(null);
-  const [added,mark] = useState([]);
-  const q = text.trim();
-  useEffect(() => {
-    if (!validTerm(q)) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const { data } = await searchApi.find(q,false,controller.signal);
-        if (!controller.signal.aborted) show({ q, songs:data.songs });
-      } catch { if (!controller.signal.aborted) show({q,error:true}); }
-    },300);
-    return () => { controller.abort(); clearTimeout(timer); };
-  },[q]);
-  async function add(songId) {
-    if (await listening.command("ADD",{songId})) {
-      mark(ids=>[...ids,songId]);
-      toast.success("Đã thêm bài vào phòng");
-    }
-  }
-  return <>
-    <label className="lr-search"><Search size={18}/><input type="search" autoFocus aria-label="Tìm bài" placeholder="Tìm bài hát, nghệ sĩ hoặc album…" value={text} maxLength={80} onChange={e=>set(e.target.value)}/></label>
-    {!validTerm(q) ? <p>Chọn một bài để mọi người cùng nghe.</p> :
-      result?.q!==q ? <div role="status" aria-label="Đang tìm bài" className="lr-skeleton"/> :
-      result.error ? <p role="alert">Không thể tìm bài. Hãy thử lại.</p> :
-      !result.songs.length ? <p>Không tìm thấy bài hát.</p> : result.songs.map(t=>{
-        const done = added.includes(t._id);
-        return <div className="lr-row" key={t._id}>
-          {t.coverImage && <img alt="" loading="lazy" src={getMediaUrl(t.coverImage)}/>}
-          <div><b>{t.title}</b><small>{t.artist}</small></div>
-          <button disabled={done || listening.busy} onClick={()=>add(t._id)}>{done?<><Check size={15}/>Đã thêm</>:<><Plus size={15}/>Thêm</>}</button>
-        </div>;
-      })}
-  </>;
-}
+import Picker from "./RoomPicker";
+import {Copy,RefreshCw,X} from "lucide-react";
+import {toast} from "sonner";
 
 const prompts = {
   CLOSE:["Đóng phòng","Tất cả thành viên sẽ ngừng nghe và lời mời sẽ hết hiệu lực."],
@@ -48,7 +9,7 @@ const prompts = {
   ROTATE_INVITE:["Đổi mã mời","Mọi lời mời trước đây sẽ hết hiệu lực."],
   KICK:["Mời ra khỏi phòng","Thành viên sẽ mất quyền truy cập và mã mời sẽ thay đổi."],
   TRANSFER:["Trao quyền chủ phòng","Bạn sẽ trở thành thành viên và mã mời sẽ thay đổi."],
-  settings:["Cài đặt phòng"],invite:["Mời bạn bè"],picker:["Thêm bài hát"]
+  settings:["Cài đặt phòng"],invite:["Mời bạn bè"],picker:["Thêm vào hàng đợi"]
 };
 
 export default function RoomDialogs({ modal,open,listening,names }) {
@@ -71,7 +32,7 @@ export default function RoomDialogs({ modal,open,listening,names }) {
   async function confirm() {
     if (await command(type,userId ? { userId } : {})) open(type==="ROTATE_INVITE"?{type:"invite"}:null);
   }
-  return <dialog ref={ref} className="lr-dialog" data-lenis-prevent aria-label={title}
+  return <dialog ref={ref} className="lr-dialog" data-picker={type==="picker"} data-lenis-prevent aria-label={title}
     onCancel={e=>{e.preventDefault();open(null);}} onClick={e=>{if(e.target===ref.current)open(null);}}>
     <div><header><h2>{title}</h2><button onClick={()=>open(null)} aria-label="Đóng"><X size={19}/></button></header>
     {type==="picker" ? <Picker listening={listening}/> : type==="settings" ? <div className="lr-menu">

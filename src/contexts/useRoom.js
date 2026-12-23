@@ -90,7 +90,8 @@ export default function useRoom(account) {
         disconnect();
         toast.info("Phòng đã đóng hoặc bạn đã rời phòng.");
       } else if (write) {
-        toast.error(status === 409 ? "Phòng vừa thay đổi. Đang đồng bộ lại." : "Không thể hoàn tất yêu cầu phòng nghe.");
+        const albumError = body?.action === "ADD_ALBUM" && [400,404,409].includes(status) && error.response?.data?.message;
+        toast.error(albumError || (status === 409 ? "Phòng vừa thay đổi. Đang đồng bộ lại." : "Không thể hoàn tất yêu cầu phòng nghe."));
         if (path === "/commands") void request(key, "", null);
       }
     } finally {

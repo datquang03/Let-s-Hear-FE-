@@ -93,6 +93,10 @@
 .lr-menu {display:grid;gap:10px}
 .lr-menu button {border-radius:12px;justify-content:flex-start}
 .lr-search {padding-left:14px}
+.lr-picker-modes {display:flex;gap:6px;margin-bottom:14px;background:#0003;padding:4px;border-radius:14px}
+.lr-picker-modes button {flex:1;border:0;border-radius:11px;background:transparent;color:var(--dim)}
+.lr-picker-modes button[aria-pressed=true] {background:var(--gold);color:#191715}
+.lr-dialog .lr-row button {flex:none;white-space:nowrap}
 .lr-skeleton {height:56px;width:100%;border-radius:12px;background:linear-gradient(100deg,#fff1,#fff2,#fff1)}
 .lr-tabs {display:none}
 @keyframes lr-fade {from{opacity:0}}

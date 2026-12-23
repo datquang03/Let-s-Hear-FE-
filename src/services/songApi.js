@@ -8,8 +8,8 @@ const commentsPath = (id, parent) => `${songPath(id)}/comments` +
   (parent ? `/${encodeURIComponent(parent)}/replies` : "");
 
 const songApi = {
-  getComments: async (id, parent, page, limit, signal, sort = "newest") =>
-    (await api.get(commentsPath(id, parent), { params: { page, limit, sort }, signal })).data,
+  getComments: async (id, parent, page, limit, signal, sort = "newest", focus) =>
+    (await api.get(commentsPath(id, parent), { params: { page, limit, sort, focus }, signal })).data,
   postComment: async (id, parent, content) =>
     (await api.post(commentsPath(id, parent), { content })).data.data,
   reactToComment: async (id, commentId, icon) => {
