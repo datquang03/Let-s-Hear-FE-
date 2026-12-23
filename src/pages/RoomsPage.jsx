@@ -111,6 +111,18 @@ function Lobby({account,listening,initialized}){
   </div>;
 }
 
+function LiveStudioSkeleton(){
+  return <div className="lr-studio ls-studio ls-loading" role="status" aria-label="Đang vào phòng nghe">
+    <div className="lr-header"><i className="lr-skeleton"/></div>
+    <div className="lr-grid" data-tab="0">
+      <aside className="lr-panel lr-members">{[1,2,3,4].map(i=><div className="lr-row" key={i}><span className="lr-skeleton"/><i className="lr-skeleton"/></div>)}</aside>
+      <div className="ls-center"><div className="lr-stage"><div className="lr-orbit"><div className="lr-cover lr-skeleton"/></div>
+        <i className="lr-skeleton"/><i className="lr-skeleton"/></div></div>
+      <aside className="ls-interactions">{[1,2,3,4,5].map(i=><i className="lr-skeleton" key={i}/>)}</aside>
+    </div>
+  </div>;
+}
+
 export default function RoomsPage(){
   const player=useMusicPlayer();
   const account=useSelector(s=>s.auth.currentUser?._id ?? s.auth.currentUser?.id);
@@ -118,6 +130,9 @@ export default function RoomsPage(){
   const room=player.listening.room;
   return <MotionConfig reducedMotion="user"><main className="rooms">
     {room?<RoomStudio key={room._id} player={player} account={account}/>:
-      <Lobby key={account} {...{account,initialized}} listening={player.listening}/>}
+      <>
+        {player.listening.enteringMode && <LiveStudioSkeleton/>}
+        <div hidden={!!player.listening.enteringMode}><Lobby key={account} {...{account,initialized}} listening={player.listening}/></div>
+      </>}
   </main></MotionConfig>;
 }

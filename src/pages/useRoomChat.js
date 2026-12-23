@@ -1,8 +1,8 @@
 import {useCallback,useEffect,useReducer,useRef,useState} from "react";
-import {chatEvents,roomChatApi} from "../services/roomChatApi";
+import {chatEvents,forwardChat,roomChatApi} from "../services/roomChatApi";
 import {roomConnected} from "../services/roomsApi";
 import {token} from "../contexts/playbackContract";
-import {chatReducer,initialChat,matchesSend} from "../contexts/chatMessages";
+import {chatReducer,initialChat,matchesSend,shouldNotifyRoomMessage} from "../contexts/chatMessages";
 
 const explain = err => err.response?.data?.message || "Không thể kết nối. Vui lòng thử lại.";
 
@@ -63,6 +63,8 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
         const {message,action}=payload;
         if(action==="SEND") clearWriter(message.sender._id);
         receive([message],action==="SEND");
+        if(action==="SEND" && shouldNotifyRoomMessage(message,account,dialog.current?.open))
+          forwardChat("message-notification",account,{roomId,messageId:message._id});
       } else {
         const {userId,until}=payload;
         const remaining=until-Date.now();
@@ -121,7 +123,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
       clearInterval(poll);
       timers.forEach(clearTimeout);
     };
-  },[roomId,account,disconnect,receive]);
+  },[roomId,account,disconnect,receive,dialog]);
 
   function edit(text) {
     pending.current=null;
@@ -139,7 +141,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     setReply(id);
     setError("");
   }
-  async function send(poll) {
+  async function send(poll,consent=false) {
     const text=poll||draft.trim();
     if(poll && text!==draft) {pending.current=null;setDraft(text);setReply(null);setMoment(null);}
     if(!text || sending || pending.current?.attempts>=3) return;
@@ -151,7 +153,10 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     const {api,signal}=scope.current;
     try {
       const {data}=await api.send(request.body);
-      if(!signal.aborted) receive([data],true);
+      if(!signal.aborted) {
+        receive([data],true);
+        if(/^@ray(\s|$)/i.test(data.text)) forwardChat("ray-sent",account,{roomId,message:data,action:"SEND",consent});
+      }
     } catch(err) {
       if(signal.aborted || pending.current!==request) return;
       setSending(false);

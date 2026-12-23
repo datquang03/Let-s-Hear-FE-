@@ -4,6 +4,11 @@ export function matchesSend(message, account, pending) {
   return !!pending && message.sender?._id === account && message.clientId === pending.clientId;
 }
 
+export function shouldNotifyRoomMessage(message, account, open) {
+  return !!message?._id && !message.deletedAt && !!message.sender?._id &&
+    message.sender._id !== account && !open;
+}
+
 export function mergeChat(state, {messages, oldestSequence, live = false, now, account, open}) {
   const floor = Math.max(state.floor,oldestSequence ?? 0);
   const byId = new Map(state.messages.map(m=>[m._id,m]));

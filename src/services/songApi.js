@@ -1,3 +1,4 @@
+import { uploadMedia } from "./mediaUpload";
 import api from "./api";
 
 /** @type {{signal?: AbortSignal}} */
@@ -22,8 +23,8 @@ const songApi = {
   labels: signal => get("/songs/labels", {}, signal),
   listeners: (id, params, signal) => get(songPath(id) + "/listeners", params, signal),
   getUploadMode: async () => (await api.get(songsPath + "/upload-mode")).data,
-  createUploadToken: async (kind, extension) =>
-    (await api.post(songsPath + "/upload-token", { kind, extension })).data,
+  createUploadToken: async (kind, extension, size) =>
+    (await api.post(songsPath + "/upload-token", { kind, extension, size })).data,
   getAllSongs: async (params, { signal } = defaultOptions) =>
     (await api.get(songsPath, { params, signal })).data,
   getAllArtists: async ({ signal } = defaultOptions) =>
@@ -122,13 +123,9 @@ export const playlistApi = {
       throw new Error("Ảnh bìa không đúng định dạng hoặc vượt quá 5 MiB.");
     }
     setProgress(0);
-    const { data: { pathname, token, contentType } } = await send("post", "/playlists/cover-upload-token", { extension });
-    const { put } = await import("@vercel/blob/client");
-    const { url } = await put(pathname, file, {
-      token, contentType, access: "public",
-      onUploadProgress: ({ percentage }) => setProgress(Math.round(percentage)),
-    });
-    return { blobCoverUrl: url };
+    const { data } = await send("post", "/playlists/cover-upload-token", { extension, size:file.size });
+    const blobCoverUrl = await uploadMedia(file, data, ({ percentage }) => setProgress(Math.round(percentage)));
+    return { blobCoverUrl };
   },
   mine: (params, signal) => get("/playlists", params, signal),
   saved: (params, signal) => get("/playlists/saved", params, signal),

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {chatReducer,initialChat,matchesSend,mergeChat} from "./chatMessages.js";
+import {chatReducer,initialChat,matchesSend,mergeChat,shouldNotifyRoomMessage} from "./chatMessages.js";
 
 function message(sequence) {
   return {_id:String(sequence),sequence,revision:sequence,sender:{_id:"listener"},clientId:"client-"+sequence};
@@ -26,6 +26,14 @@ test("bounded live bubbles expire and self sends do not count as unread",()=>{
   assert.equal(mergeChat(initialChat,{...live,messages,open:true}).bubbles.length,0);
   assert.equal(matchesSend(messages[0],"listener",{clientId:"client-1"}),true);
   assert.equal(matchesSend(messages[0],"host",{clientId:"client-1"}),false);
+});
+test("room message notifications only sound for incoming messages while chat is closed",()=>{
+  const incoming=message(5);
+  assert.equal(shouldNotifyRoomMessage(incoming,"host",false),true);
+  assert.equal(shouldNotifyRoomMessage(incoming,"listener",false),false);
+  assert.equal(shouldNotifyRoomMessage(incoming,"host",true),false);
+  assert.equal(shouldNotifyRoomMessage({...incoming,deletedAt:"now"},"host",false),false);
+  assert.equal(shouldNotifyRoomMessage({...incoming,sender:null},"host",false),false);
 });
 test("retention floor rejects late pages, even with nonconsecutive sequences",()=>{
   const messages=Array.from({length:220},(_,i)=>message(i*3));

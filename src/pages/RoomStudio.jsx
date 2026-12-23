@@ -1,3 +1,6 @@
+import RadioMascot from "./RadioMascot";
+import RoomWaves from "./RoomWaves";
+import "./liveStudio.css";
 import RoomSocialPanel,{PartyBanner,Presence} from "./RoomSocialPanel";
 import RoomChat from "./RoomChat";
 import ReactionDock, { Activity, MemberBubble } from "./LiveReactionLayer";
@@ -51,6 +54,11 @@ function Members({ room, host, names, open, account, events }) {
   </aside>;
 }
 
+function QueueCover({url}){
+  const [failed,fail]=useState(false);
+  return url&&!failed?<img alt="" loading="lazy" src={getMediaUrl(url)} onError={()=>fail(true)}/>:<Disc3 size={32}/>;
+}
+
 function Queue({ listening, account, names, picker }) {
   const { room, track, host, busy, command } = listening;
   const [limit,more] = useState(10);
@@ -70,7 +78,7 @@ function Queue({ listening, account, names, picker }) {
           return <motion.div className="lr-row" key={item._id} layout="position" data-current={!index}
             initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{layout:{type:"spring",stiffness:360,damping:38}}}>
             {song===undefined ? <div className="lr-skeleton"/> : <>
-              {song?.coverImage ? <img alt="" loading="lazy" src={getMediaUrl(song.coverImage)}/> : <Disc3/>}
+              <QueueCover key={song?.coverImage} url={song?.coverImage}/>
               <div>{!index ? <em>{room.playing?"Đang phát":"Đang chọn"}</em> : next?._id===item._id && <em>Tiếp theo</em>}
                 {song?<Names track={song}/>:<small>Bài không khả dụng</small>}
                 {item.addedBy && <small>+ {names[item.addedBy]?.username || item.addedBy.slice(-6)}</small>}
@@ -101,14 +109,28 @@ function Progress({ player }) {
   </div>;
 }
 
-function Stage({ player, names, picker, cover }) {
+function PlaybackControls({player}) {
+  const {song,listening:l}=player;
+  return <>
+      <div className="lr-transport">
+        {(l.host || player.canJoinAudio) && <button disabled={!song || l.busy} className="lr-primary" aria-label={player.playing?"Tạm dừng":player.canJoinAudio?"Tham gia nghe":"Phát"} onClick={player.toggle}>
+          {player.playing?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}{player.canJoinAudio && "Tham gia nghe"}</button>}
+        {l.host ? <button disabled={l.busy} aria-label="Bài tiếp" onClick={()=>l.command("NEXT")}><SkipForward fill="currentColor"/></button> :
+          <small>{l.room.playing?"Đang phát":"Tạm dừng"} · Chủ phòng điều khiển</small>}
+      </div>
+      <div className="lr-volume"><button aria-label={player.muted?"Bật tiếng":"Tắt tiếng"} onClick={player.toggleMute}>{player.muted?<VolumeX size={17}/>:<Volume2 size={17}/>}</button>
+        <input type="range" min={0} max={1} step={.01} aria-label="Âm lượng cá nhân" value={player.muted?0:player.volume} onChange={e=>player.changeVolume(e.target.valueAsNumber)}/></div>
+  </>;
+}
+
+function Stage({ player, names, picker, cover,accent }) {
   const { song, listening:l } = player;
   const reduced = useReducedMotion();
   const item = l.room.queue[0];
   return <section className="lr-stage">
     <small className="lr-kicker">NOW LISTENING TOGETHER</small>
     {item ? <>
-      <div className="lr-orbit"><div className="lr-cover">
+      <div className="lr-orbit"><RoomWaves playing={player.playing} studioRef={player.studioRef} accent={accent}/><div className="lr-cover">
         <Disc3 size={78}/>
         <AnimatePresence>{cover && <motion.img key={cover} src={cover} alt="" exit={{opacity:0}} transition={{duration:reduced?0:.85}}/>}</AnimatePresence>
         {!song && !cover && !l.failed && <div className="lr-skeleton"/>}
@@ -120,14 +142,7 @@ function Stage({ player, names, picker, cover }) {
         <Progress key={item._id} player={player}/>
         {player.error && <small role="alert">{player.error}</small>}
       </> : l.failed ? <button onClick={l.retry}>Không tải được bài · Thử lại</button> : <div className="lr-skeleton"/>}
-      <div className="lr-transport">
-        {(l.host || player.canJoinAudio) && <button disabled={!song || l.busy} className="lr-primary" aria-label={player.playing?"Tạm dừng":player.canJoinAudio?"Tham gia nghe":"Phát"} onClick={player.toggle}>
-          {player.playing?<Pause fill="currentColor"/>:<Play fill="currentColor"/>}{player.canJoinAudio && "Tham gia nghe"}</button>}
-        {l.host ? <button disabled={l.busy} aria-label="Bài tiếp" onClick={()=>l.command("NEXT")}><SkipForward fill="currentColor"/></button> :
-          <small>{l.room.playing?"Đang phát":"Tạm dừng"} · Chủ phòng điều khiển</small>}
-      </div>
-      <div className="lr-volume"><button aria-label={player.muted?"Bật tiếng":"Tắt tiếng"} onClick={player.toggleMute}>{player.muted?<VolumeX size={17}/>:<Volume2 size={17}/>}</button>
-        <input type="range" min={0} max={1} step={.01} aria-label="Âm lượng cá nhân" value={player.muted?0:player.volume} onChange={e=>player.changeVolume(e.target.valueAsNumber)}/></div>
+      <PlaybackControls player={player}/>
     </> : <>
       <div className="lr-record"><Disc3/></div>
       <h2>Mọi phiên nghe đều bắt đầu bằng một giai điệu.</h2>
@@ -157,6 +172,8 @@ export default function RoomStudio({player,account}) {
   const { room,host,synced,disconnect } = listening;
   const [modal,setModal] = useState(null);
   const [chatOpen,setChatOpen] = useState(false);
+  const [dock,setDock]=useState(null);
+  const [chatSlot,placeChat]=useState(null);
   const [tab,select] = useState(0);
   const names = useDetails("member",room.members);
   const cover = useCover(player.song,!room.queue.length || listening.failed);
@@ -171,15 +188,15 @@ export default function RoomStudio({player,account}) {
     setChatOpen(next);
   }
   const picker = ()=>openModal({type:"picker"});
-  return <div className="lr-studio" style={colors}>
+  return <div className="lr-studio ls-studio" style={colors}>
     <div className="lr-backdrop" aria-hidden="true">
-      <AnimatePresence>{cover && <motion.img key={cover} src={cover} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:.85}}/>}</AnimatePresence>
+      <AnimatePresence>{cover && <motion.img key={cover} src={cover} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:1}}/>}</AnimatePresence>
     </div>
     <header className="lr-header">
       <button disabled={listening.busy} title="Về nghe riêng, vẫn giữ tư cách thành viên" aria-label="Về nghe riêng" onClick={disconnect}><ArrowLeft size={18}/></button>
       <div><h1>Phòng · {room._id.slice(-6)}</h1>
         <small role="status" data-live={synced}>{synced?"● Trực tiếp · Đã đồng bộ":"Đang kết nối lại…"} · {room.members.length}/20</small></div>
-      <RoomChat duration={player.duration} key={account} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} open={chatOpen} onOpenChange={changeChat} {...{account,host,names,disconnect}}/>
+      <RoomChat dock={dock} chatSlot={chatSlot} duration={player.duration} key={account} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} open={chatOpen} onOpenChange={changeChat} {...{account,host,names,disconnect}}/>
       {host && <button aria-label="Mời bạn bè" className="lr-primary" onClick={()=>openModal({type:"invite"})}><UserPlus size={17}/>Mời bạn bè</button>}
       <button aria-label="Cài đặt phòng" onClick={()=>openModal({type:"settings"})}><Settings2 size={18}/></button>
     </header>
@@ -188,8 +205,14 @@ export default function RoomStudio({player,account}) {
       <button key={label} aria-pressed={tab===i} onClick={()=>select(i)}>{label}</button>)}</nav>
     <div className="lr-grid" data-tab={tab}>
       <Members events={listening.events} {...{room,host,names,open:openModal,account}}/>
-      <Stage {...{player,names,picker,cover}}/>
-      <Queue listening={listening} account={account} names={names} picker={()=>openModal({type:"picker"})}/>
+      <div className="ls-center">
+        <Stage {...{player,names,picker,cover}} accent={colors?.["--art-accent"]}/>
+        <RadioMascot {...{room,account}} events={listening.events} song={player.song} playing={player.playing}/>
+      </div>
+      <section ref={placeChat} className="ls-interactions" data-chat={chatOpen}>
+        <div className="ls-switch"><button aria-pressed={!chatOpen} onClick={()=>changeChat(false)}>Hàng đợi · {room.queue.length}</button><div ref={setDock}/></div>
+        <Queue {...{listening,account,names,picker}}/>
+      </section>
     </div>
     <div className="pv-nav"><button disabled={!player.song} onClick={()=>openModal({type:"lyrics"})}>♫ Lời bài hát</button><button onClick={()=>openModal({type:"recap"})}>Tổng kết phiên</button></div>
     {["lyrics","profile","recap"].includes(modal?.type)?<RoomSocialPanel song={player.song} modal={modal} open={openModal} {...{room,names,account}}/>:modal && <RoomDialogs key={modal.type} modal={modal} open={openModal} {...{listening,names}}/>}

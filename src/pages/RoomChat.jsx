@@ -40,31 +40,54 @@ function useViewport(panel,open,songId) {
     const el=panel.current;
     const view=window.visualViewport;
     const mini=document.querySelector(".music-mini");
+    const mobile=matchMedia("(max-width:640px), (pointer:coarse) and (max-height:540px)");
+    let frame,settle;
     function fit(){
       const top=view?.offsetTop||0;
-      const end=top+(view?.height||innerHeight);
+      const height=view?.height||innerHeight;
+      const end=top+height;
       const bar=mini?.getBoundingClientRect();
-      const bottom=bar?.height && bar.top>top ? Math.min(end,bar.top) : end;
+      // Safari pans the visual viewport independently of the page during focus.
+      const editing=mobile.matches && el.matches(":has(textarea:focus, input:focus)");
+      const keyboard=editing && (height<480 || height<innerHeight-80 || top>0);
+      const bottom=!keyboard && bar?.height && bar.top>top ? Math.min(end,bar.top) : end;
+      el.style.setProperty("--chat-top",(view?.pageTop ?? scrollY+top)+"px");
+      el.toggleAttribute("data-editing",keyboard);
       el.toggleAttribute("data-compact",bottom-top<460);
       el.style.setProperty("--height",Math.max(0,bottom-top)+"px");
       el.style.setProperty("--bottom",innerHeight-bottom+"px");
     }
+    function schedule(){
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(fit);
+    }
+    function focusChanged(){
+      schedule();
+      // The keyboard animation can finish after the last resize event on iOS.
+      clearTimeout(settle);
+      settle=setTimeout(schedule,400);
+    }
     fit();
-    const observer=new ResizeObserver(fit);
+    const observer=new ResizeObserver(schedule);
     if(mini) observer.observe(mini);
-    view?.addEventListener("resize",fit);
-    view?.addEventListener("scroll",fit);
-    window.addEventListener("resize",fit);
+    const controller=new AbortController();
+    const options={signal:controller.signal,passive:true};
+    view?.addEventListener("resize",schedule,options);
+    view?.addEventListener("scroll",schedule,options);
+    window.addEventListener("resize",schedule,options);
+    window.addEventListener("scroll",schedule,options);
+    el.addEventListener("focusin",focusChanged,options);
+    el.addEventListener("focusout",focusChanged,options);
     return ()=>{
       observer.disconnect();
-      view?.removeEventListener("resize",fit);
-      view?.removeEventListener("scroll",fit);
-      window.removeEventListener("resize",fit);
+      controller.abort();
+      cancelAnimationFrame(frame);
+      clearTimeout(settle);
     };
   },[panel,open,songId]);
 }
 
-export default function RoomChat({duration,roomId,account,host,names,disconnect,room,events,synced,song,playing,cover,open,onOpenChange}) {
+export default function RoomChat({dock,chatSlot,duration,roomId,account,host,names,disconnect,room,events,synced,song,playing,cover,open,onOpenChange}) {
   const length=song?.durationSeconds||duration;
   const {features}=useContext(RoomSocial);
   const panel=useRef(null);
@@ -77,7 +100,24 @@ export default function RoomChat({duration,roomId,account,host,names,disconnect,
   const actions=useMessageActions(panel);
   const byId=new Map(c.messages.map(m=>[m._id,m]));
   const selected=byId.get(actions.active?.id);
-  useViewport(panel,open,song?._id);
+  const [wide,setWide]=useState(()=>matchMedia("(min-width:761px)").matches);
+  const [answer,replyRay]=useState("");
+  useEffect(()=>{
+    const mq=matchMedia("(min-width:761px)");
+    const change=()=>setWide(mq.matches);
+    mq.addEventListener("change",change);
+    let timer;
+    function reply({detail}){
+      if(detail.id!==roomId) return;
+      clearTimeout(timer);
+      replyRay(detail);
+      timer=setTimeout(()=>replyRay(""),detail.duration);
+    }
+    events.addEventListener("ray-answer",reply);
+    return ()=>{clearTimeout(timer);events.removeEventListener("ray-answer",reply);mq.removeEventListener("change",change);};
+  },[events,roomId]);
+  const embedded=wide && dock && chatSlot;
+  useViewport(panel,open&&!embedded,song?._id);
   function show() {
     c.read();
     onOpenChange(true);
@@ -111,15 +151,16 @@ export default function RoomChat({duration,roomId,account,host,names,disconnect,
   });
   useEffect(()=>{
     if(!open) return;
-    panel.current.querySelector('button[aria-label="Đóng trò chuyện"]')?.focus({preventScroll:true});
+    panel.current?.querySelector('button[aria-label="Đóng trò chuyện"]')?.focus({preventScroll:true});
     window.addEventListener("keydown",escape);
     return ()=>window.removeEventListener("keydown",escape);
   },[open]);
   const writers=c.writers.map(id=>names[id]?.username||"Thành viên");
+  const triggerButton=<button ref={trigger} className="rc-trigger" aria-expanded={open} aria-label="Trò chuyện trong phòng" title="Trò chuyện trong phòng" onClick={open&&!embedded?close:show} aria-pressed={open}>
+      <MessageCircle size={17}/>{embedded?"Trò chuyện":""}{pollOpen && <i className="pv-dot" title="Đang có bình chọn" aria-label="Đang có bình chọn"/>}{!!c.unseen.length && <b key={c.unseen.length}>{c.unseen.length}</b>}
+    </button>;
   return <>
-    <button ref={trigger} className="rc-trigger" aria-expanded={open} aria-label="Trò chuyện trong phòng" title="Trò chuyện trong phòng" onClick={open?close:show}>
-      <MessageCircle size={19}/>{pollOpen && <i className="pv-dot" title="Đang có bình chọn" aria-label="Đang có bình chọn"/>}{!!c.unseen.length && <b key={c.unseen.length}>{c.unseen.length}</b>}
-    </button>
+    {embedded?createPortal(triggerButton,dock):triggerButton}
     {createPortal(<>
       {!muted && <aside className="rc-bubbles" aria-live="polite">
         {c.bubbles.map(({id})=>{
@@ -127,7 +168,8 @@ export default function RoomChat({duration,roomId,account,host,names,disconnect,
           return <button key={id} onClick={show}><strong>{nameOf(m)}</strong> {m.text} {m.reactions.map(r=>r.emoji).join("")}</button>;
         })}
       </aside>}
-      <dialog className="rc-panel" ref={panel} open={open} aria-label="Trò chuyện trong phòng"
+    </>,document.body)}
+    {createPortal(<dialog data-lenis-prevent className="rc-panel" ref={panel} open={open} aria-label="Trò chuyện trong phòng"
         onPointerDown={e=>{if(!e.target.closest(".rc-menu,.rc-toggle")) setMenu("");}}>
         <header>
           <span><MessageCircle size={20}/></span>
@@ -145,8 +187,12 @@ export default function RoomChat({duration,roomId,account,host,names,disconnect,
           {...{actions,account,host,c,choose}} message={selected} reply={id=>{
             actions.dismiss();c.quote(id);input.current.focus();
           }}/>}
-        <form onSubmit={e=>{e.preventDefault();c.send();}}>
-          <div className="rc-status">{c.error?<small role="alert">{c.error}</small>:!!writers.length &&
+        {answer && <div className="ray-answer" role="status"><b>RAY · {answer.bot}</b> {answer.text}<button onClick={()=>suggest("@RAY "+c.draft)} disabled={c.sending||c.draft.length>495}>Trả lời</button></div>}
+        <form onSubmit={e=>{e.preventDefault();
+          const consent=features?.mascotAI===true && /^@ray(\s|$)/i.test(c.draft.trim());
+          if(consent && !window.confirm("Gửi công khai trong phòng và cho phép máy chủ chuyển riêng câu hỏi này tới dịch vụ AI? Phản hồi AI sẽ hiện cho cả phòng. Không gửi lịch sử hoặc nội dung trích dẫn.")) return;
+          c.send(undefined,consent);}}>
+          <div className="rc-status">{/^@ray(\s|$)/i.test(c.draft)&&!c.error?<small>{features?.mascotAI?"RAY · AI · Cần đồng ý trước khi gửi":"Gửi công khai trong phòng · RAY trả lời tại thiết bị"}</small>:c.error?<small role="alert">{c.error}</small>:!!writers.length &&
             <small role="status">{writers.join(", ")} đang nhập<i/><i/><i/></small>}</div>
           {c.reply && <div className="rc-preview"><blockquote>{preview(byId.get(c.reply))}</blockquote>
             <button type="button" disabled={c.sending} aria-label="Hủy trả lời" onClick={()=>c.quote(null)}><X size={16}/></button></div>}
@@ -174,7 +220,6 @@ export default function RoomChat({duration,roomId,account,host,names,disconnect,
             <button className="rc-send" aria-label="Gửi tin" disabled={c.sending||c.blocked||!c.draft.trim()}>{c.sending?"…":<Send size={18}/>}</button>
           </div>
         </form>
-      </dialog>
-    </>,document.body)}
+      </dialog>,embedded?chatSlot:document.body)}
   </>;
 }

@@ -17,7 +17,8 @@ function LiveReactionLayer({ events, roomId }) {
       node.dataset.event = detail.id;
       node.dataset.effect = name;
       node.textContent = emoji;
-      node.style.left = (24 + Math.random()*52)+"%";
+      const button=root.parentElement.querySelectorAll("button")[reactions.indexOf(spec)];
+      node.style.left = detail.origin!=null ? detail.origin+"px" : (button.offsetLeft+button.offsetWidth/2)+"px";
       const drift = Math.random()*86-43;
       const height = name==="Fire" ? 186 : 125 + Math.random()*48;
       const vars = {
@@ -95,6 +96,9 @@ export default function ReactionDock({ listening }) {
     {reactions.map(([emoji,name,color])=><motion.button key={name} aria-label={name} data-label={name}
       style={{"--rx-color":color}} whileHover={reduced ? undefined : {scale:1.1,y:-3}}
       whileTap={reduced ? undefined : {scale:.88,y:0}} transition={{type:"spring", stiffness:420, damping:22}}
-      onClick={()=>listening.react(emoji)}>{emoji}</motion.button>)}
+      onClick={e=>{
+        const rect=e.currentTarget.parentElement.getBoundingClientRect();
+        listening.react(emoji,e.detail?e.clientX-rect.left:undefined);
+      }}>{emoji}</motion.button>)}
   </div>;
 }

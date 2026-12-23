@@ -34,7 +34,7 @@ function supportsAnonymousCapture(source) {
   try {
     const url = new URL(source);
     return url.pathname.startsWith("/uploads/songs/") || url.protocol === "https:" &&
-      url.hostname.endsWith(".public.blob.vercel-storage.com") &&
+      (url.hostname.endsWith(".public.blob.vercel-storage.com") || url.origin === import.meta.env.VITE_R2_PUBLIC_ORIGIN) &&
       url.pathname.startsWith("/songs/");
   } catch {
     return false;

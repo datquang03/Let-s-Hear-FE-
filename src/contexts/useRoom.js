@@ -23,7 +23,7 @@ export default function useRoom(account) {
   const songId = room?.queue[0]?.song;
   const host = Boolean(room && room.host === account);
   useEffect(() => {
-    const scope = { controller: new AbortController(), current: null, allowReaction: reactionBudget() };
+    const scope = { controller: new AbortController(), current: null, cooldowns:new Map(), allowReaction: reactionBudget() };
     session.current = scope;
     queueMicrotask(() => { set(null); setBusy(false); setEntering(""); setIssue(""); setSynced(false); setLoaded(null); });
     return () => scope.controller.abort();
@@ -162,13 +162,17 @@ export default function useRoom(account) {
     enter: (key, invite) => request(key, invite ? "/join" : "", invite ? { invite } : key ? null : {}),
     command: (action, fields = {}) => request(id, "/commands", { action, version: room.version, ...fields }),
     events,
-    react(emoji) {
+    react(emoji,origin) {
       const scope = session.current;
       if (!id || scope.current?._id !== id) return;
+      const key=id+emoji;
+      const now=performance.now();
+      if(now<(scope.cooldowns.get(key)||0)) return;
+      scope.cooldowns.set(key,now+2000);
       const clientReactionId=token();
       localTaps.current.add(clientReactionId);
       if(localTaps.current.size>120) localTaps.current.delete(localTaps.current.values().next().value);
-      publish(id,{ user:account, emoji });
+      publish(id,{ user:account, emoji,origin });
       if (scope.allowReaction(Date.now())) void request(id,"/reactions",{emoji,clientReactionId});
       else if (Date.now() - (scope.lastNotice ?? 0) > 5000) {
         scope.lastNotice = Date.now();

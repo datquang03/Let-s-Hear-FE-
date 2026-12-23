@@ -404,6 +404,40 @@ function SongEditor({ song, onCancel, onSaved, onBusy }) {
 
 const initialFilters = { q: "", artist: "", album: "", genre: "", date: "" };
 
+function StoragePanel() {
+  const [state,setState] = useState(null);
+  async function load() {
+    setState({loading:true});
+    try {
+      const {data} = await api.get("/admin/storage");
+      setState(data.data);
+    } catch {
+      setState({error:true});
+    }
+  }
+  const mb = n => (n/1000000).toLocaleString("vi-VN",{maximumFractionDigits:2})+" MB";
+  const modes = {vercel:"Vercel Blob",r2:"Cloudflare R2",auto:"Tự động"};
+  return <details className="manage-storage" onToggle={event=>{
+    if (event.currentTarget.open && !state) void load();
+  }}>
+    <summary>Dung lượng kho nhạc</summary>
+    {state?.loading && <p role="status">Đang kiểm tra dung lượng…</p>}
+    {state?.error && <p role="alert">Không tải được thông tin kho.</p>}
+    {state?.stores && <>
+      <p>Chế độ tải lên · {modes[state.mode] ?? "Kiểm tra cấu hình"}</p>
+      {state.stores.map(store=><div key={store.provider}>
+        <strong>{modes[store.provider]}</strong>
+        {!store.configured ? "Chưa cấu hình" : !store.readable ? "Không đọc được dung lượng" :
+          <span>{store.objects} tệp · {mb(store.bytes)} · Nhạc {mb(store.audioBytes)}</span>}
+        {store.provider==="vercel" && state.mode==="auto" && store.readable && state.switchBytes>0 &&
+          <small>Ngưỡng chuyển sang R2 · {mb(state.switchBytes)}{store.bytes>=state.switchBytes && " · Đã đạt ngưỡng"}</small>}
+      </div>)}
+    </>}
+    <button type="button" disabled={state?.loading} onClick={load}>Kiểm tra lại</button>
+    <small> Số liệu có thể trễ 60 giây.</small>
+  </details>;
+}
+
 function AdminSongs({ initialQuery }) {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(PAGE_SIZE);
@@ -483,6 +517,7 @@ function AdminSongs({ initialQuery }) {
         <div key={label}><dt><Icon size={17} /> {label}</dt><dd>{Number.isFinite(value) ? formatNumber.format(value) : "—"}</dd></div>)}
     </dl>
     {["error","missing"].includes(stats.status) && <p className="manage-muted">Chưa tải được thống kê. <button type="button" onClick={stats.retry}>Thử lại</button></p>}
+    <StoragePanel/>
     <div className="manage-table-panel">
       <div className="manage-toolbar">
         <label className="manage-search"><Search size={17} /><input type="search" aria-label="Tìm bài hát, nghệ sĩ, album hoặc thể loại" placeholder="Tìm trong thư viện…" maxLength={100} value={draft} onChange={event => setDraft(event.target.value)} /></label>

@@ -1,4 +1,4 @@
-import { forwardChat } from "../services/roomChatApi";
+import { chatEvents, forwardChat } from "../services/roomChatApi";
 import { signalRoomConnection } from "../services/roomsApi";
 import useNotificationSound from "./useNotificationSound";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -153,7 +153,12 @@ export default function NotificationBell() {
     });
     const syncNotifications = () => refresh();
     const onNew = event => { if (!controller.signal.aborted) ring(event?.id); };
+    const onRoomMessage = ({detail}) => {
+      if(detail?.account===accountId && detail.payload?.roomId && detail.payload?.messageId)
+        ring("room-chat:"+detail.payload.roomId+":"+detail.payload.messageId);
+    };
     socket.on("notifications:new", onNew);
+    chatEvents.addEventListener("message-notification",onRoomMessage,{signal:controller.signal});
     socket.on("connect", syncNotifications);
     socket.on("notifications:changed", syncNotifications);
     const notifyRoom = detail => window.dispatchEvent(new CustomEvent("listening-room", { detail }));
@@ -165,6 +170,8 @@ export default function NotificationBell() {
     const recap=payload=>forwardChat("recap",accountId,payload);
     socket.on("room:poll",poll);
     socket.on("room:recap",recap);
+    const mascot=payload=>forwardChat("mascot",accountId,payload);
+    socket.on("room:mascot:message",mascot);
     const presence = payload => forwardChat("presence",accountId,payload);
     socket.on("room:presence",presence);
     const typing = payload => forwardChat("typing",accountId,payload);
@@ -186,12 +193,14 @@ export default function NotificationBell() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       socket.off("notifications:new", onNew);
+      chatEvents.removeEventListener("message-notification",onRoomMessage);
       socket.off("connect", syncNotifications);
       socket.off("notifications:changed", syncNotifications);
       controller.abort();
       socket.off("room:chat",chat);
       socket.off("room:poll",poll);
       socket.off("room:recap",recap);
+      socket.off("room:mascot:message",mascot);
       socket.off("room:presence",presence);
       socket.off("room:typing",typing);
       socket.off("room:changed", notifyRoom);

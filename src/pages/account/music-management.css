@@ -111,3 +111,9 @@
   .manage-track .album-cover { width: 30px; }
   .studio-topbar nav span { display: none; }
 }
+
+.manage-storage {padding:12px 15px;border:1px solid var(--manage-line);border-radius:9px;background:var(--manage-surface);font-size:.88rem}
+.manage-storage summary {cursor:pointer;font-weight:700}
+.manage-storage div {display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;border-top:1px solid var(--manage-line);padding:12px 0}
+.manage-storage div small {flex-basis:100%;color:var(--manage-gold)}
+.manage-storage p,.manage-storage span,.manage-storage small {color:var(--manage-muted)}

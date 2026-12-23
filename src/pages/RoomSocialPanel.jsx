@@ -12,7 +12,7 @@ import "./roomSocial.css";
 const labels={playing:"Đang phát",paused:"Tạm dừng",connected:"Đã kết nối",muted:"Chưa bật âm thanh"};
 export function Presence({id}){
   const {members}=useContext(RoomSocial);
-  return <span className="pv-state" data-state={members[id]}>{labels[members[id]]||"Chưa rõ trạng thái"}</span>;
+  return <span className="pv-state" data-state={members[id]}>{members[id]==="playing" && <i className="ls-eq" aria-hidden="true"><i/><i/><i/></i>}{labels[members[id]]||"Chưa rõ trạng thái"}</span>;
 }
 
 export function PartyBanner({room,events,names}){
