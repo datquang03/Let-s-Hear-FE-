@@ -101,6 +101,14 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
   const outgoing=rayOpen && !/^@ray(?:\s|$)/i.test(c.draft.trim()) ? "@RAY "+c.draft : c.draft;
   const invalid=rayOpen && (!isRayQuestion(outgoing) || outgoing.trim().length>500);
   const [answers,setAnswers]=useState([]);
+  const [dismissedTag,dismissTag]=useState(false);
+  const showTag=!rayOpen && !dismissedTag && !menu && !c.sending && /^\s*@(?:r(?:ay?)?)?$/i.test(c.draft);
+  const taggedDraft="@RAY "+c.draft.trimStart().replace(/^@(?:r(?:ay?)?)?(?:\s+|$)/i,"");
+  function tagRay(){
+    if(c.sending || taggedDraft.length>500) return;
+    setMenu("");
+    suggest(taggedDraft);
+  }
   const [approval,setApproval]=useState(null);
   const consentDialog=useRef(null);
   const ai=features?.mascotAI===true;
@@ -159,7 +167,8 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
   },[c.draft,open,rayOpen]);
   const escape=useEffectEvent(e=>{
     if(e.key!=="Escape" || e.isComposing || e.defaultPrevented || document.querySelector("dialog:modal")) return;
-    if(actions.active) actions.dismiss();
+    if(showTag) dismissTag(true);
+    else if(actions.active) actions.dismiss();
     else if(menu) setMenu("");
     else close();
   });
@@ -210,7 +219,7 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
         {!features?.polls && menu==="poll" && <QuickPoll emojis={c.emojis} close={()=>setMenu("")} send={c.send}/>}
         <NowPlaying {...{song,playing,cover}}/>
         {features?.polls && <LivePoll report={setPollOpen} {...{account,roomId,host}} creating={menu==="poll"} close={()=>setMenu("")}/>}
-        <ChatTimeline openRay={()=>onOpenChange(true,true)} {...{answers,c,account,events,roomId,names,open,choose}} actions={{...actions,suggest}}/>
+        <ChatTimeline tagRay={tagRay} tagDisabled={c.sending||taggedDraft.length>500} {...{answers,c,account,events,roomId,names,open,choose}} actions={{...actions,suggest}}/>
         {selected && !selected.deletedAt && <ChatActions key={selected._id}
           {...{actions,account,host,c,choose}} message={selected} reply={id=>{
             actions.dismiss();c.quote(id);input.current.focus();
@@ -234,6 +243,11 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
               setMenu("");
             }}>{emoji}</button>)}</div>}
           {c.moment && <div className="rc-preview"><blockquote>♫ {formatPlaybackTime(c.moment.positionMs/1000)} · {room.queue[0]?._id===c.moment.queueItemId?song?.title:"Bài đã đổi"}</blockquote><button type="button" disabled={c.sending} onClick={()=>c.attach(null)}>Bỏ mốc</button></div>}
+          {showTag && <div className="rc-menu ray-mention">
+            <button type="button" onMouseDown={e=>e.preventDefault()} onClick={tagRay}>
+              <Radio size={20}/><strong>@RAY</strong><span>{ai?"Trợ lý AI":"Bot cục bộ"} · Hỏi trong phòng</span>
+            </button>
+          </div>}
           <div className="rc-compose">
             {!rayOpen && features?.momentToleranceMs && song && length>0 && room.queue[0] && <button type="button" disabled={c.sending} aria-label="Gắn mốc nhạc" title="Gắn mốc nhạc hiện tại" onClick={()=>{
               c.attach({queueItemId:room.queue[0]._id,positionMs:Math.floor(roomPosition(room,length)*1000)});
@@ -241,8 +255,14 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
             }}><Music2 size={18}/></button>}
             <button type="button" className="rc-toggle" aria-label="Chọn emoji" aria-expanded={menu==="emoji"} onClick={()=>setMenu(menu==="emoji"?"":"emoji")}><Smile size={21}/></button>
             <textarea ref={input} aria-label="Tin nhắn" rows={1} readOnly={c.sending} maxLength={500}
-              placeholder={rayOpen?"Hỏi RAY về âm nhạc…":"Nhắn gì đó cho cả phòng..."} value={c.draft} onChange={e=>c.edit(e.target.value)}
+              placeholder={rayOpen?"Hỏi RAY về âm nhạc…":"Nhắn tin hoặc gõ @ để hỏi RAY"} value={c.draft} onChange={e=>{dismissTag(false);c.edit(e.target.value);}}
               onKeyDown={e=>{
+                if(showTag && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode!==229 &&
+                    (e.key==="Tab" || (e.key==="Enter" && !/ray$/i.test(c.draft)))){
+                  e.preventDefault();
+                  tagRay();
+                  return;
+                }
                 if(e.key==="Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode!==229) {
                   e.preventDefault();
                   if(!e.repeat && !c.blocked && !c.sending && c.draft.trim()) e.currentTarget.form.requestSubmit();

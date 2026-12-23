@@ -137,3 +137,8 @@ header .rc-menu {top:90%}
 .rc-panel[data-compact] form {padding-bottom:5px}
 .rc-panel[data-compact] .rc-status:empty {min-height:6px}
 @media(max-width:640px){.rc-panel .rc-quote {min-height:44px}.rooms .lr-header .rc-trigger {min-height:44px;min-width:44px}}
+
+.rc-panel .ray-mention {right:10px;background:#282331}
+.rc-panel .ray-mention button {width:100%;justify-content:flex-start;min-height:44px;color:var(--accent);font-size:14px}
+.ray-mention span {font-size:12px;color:var(--muted);text-align:left}
+.rc-message .ray-tag {color:#ffdc9f;background:#ebbe741a;border-radius:5px;padding:1px 3px}
