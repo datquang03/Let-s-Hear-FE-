@@ -9,13 +9,16 @@ import {chatReducer,initialChat,matchesSend,shouldNotifyRoomMessage} from "../co
 
 const explain = err => err.response?.data?.message || "Không thể kết nối. Vui lòng thử lại.";
 
-export function useRoomChat(roomId,account,disconnect,dialog) {
+export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
   const [chat,dispatch] = useReducer(chatReducer,initialChat);
   const [writers,setWriters] = useState({});
   const [emojis,setEmojis] = useState([]);
   const [history,setHistory] = useState({loading:true});
   const [error,setError] = useState("");
-  const [draft,setDraft] = useState("");
+  const [roomDraft,setRoomDraft]=useState("");
+  const [rayDraft,setRayDraft]=useState("");
+  const draft=rayOpen?rayDraft:roomDraft;
+  const setDraft=rayOpen?setRayDraft:setRoomDraft;
   const [moment,setMoment]=useState(null);
   const [reply,setReply] = useState(null);
   const [blocked,setBlocked] = useState(false);
@@ -30,12 +33,14 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
 
   const receive = useCallback((messages,live=false,oldestSequence)=>{
     if(messages.some(m=>matchesSend(m,account,pending.current?.body))) {
+      if(pending.current.rayOpen) setRayDraft("");
+      else {
+        setRoomDraft("");
+        setReply(null);
+        setMoment(null);
+      }
       pending.current=null;
       setBlocked(false);
-
-      setDraft("");
-      setReply(null);
-      setMoment(null);
       setError("");
     }
     dispatch({messages,live,oldestSequence,now:Date.now(),account,open:dialog.current?.open});
@@ -172,12 +177,12 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     }
   }
 
-  async function send(poll,approvedDraft) {
+  async function send(poll,approvedDraft,outgoing=draft) {
     if(saving.current || scope.current?.signal.aborted) return;
-    const text=poll||draft.trim();
+    const text=poll||outgoing.trim();
     if(poll && text!==draft) {pending.current=null;setDraft(text);setReply(null);setMoment(null);}
     if(!text || sending || pending.current?.attempts>=3) return;
-    const request=pending.current ?? {body:{text,clientId:token(),...(!poll&&moment?{moment}:{}),...(!poll&&reply?{replyTo:reply}:{})},attempts:0};
+    const request=pending.current?.rayOpen===rayOpen && pending.current.body.text===text ? pending.current : {rayOpen,body:{text,clientId:token(),...(!rayOpen&&!poll&&moment?{moment}:{}),...(!rayOpen&&!poll&&reply?{replyTo:reply}:{})},attempts:0};
     pending.current=request;
     request.attempts++;
     saving.current=true;
@@ -189,7 +194,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
       if(!signal.aborted) {
         receive([data],true);
         if(!poll && isRayQuestion(text)) {
-          if(approvedDraft===draft && request.body.text===text && data?._id) {
+          if(approvedDraft===outgoing && request.body.text===text && data?._id) {
             void askRay(scope.current,data._id);
           } else if(approvedDraft===undefined) {
             forwardChat("ray-sent",account,{roomId,message:data,action:"SEND"});
@@ -222,7 +227,7 @@ export function useRoomChat(roomId,account,disconnect,dialog) {
     }
   }
   const load=useCallback(older=>scope.current.load(older),[]);
-  return {...chat,asking,rayError,writers:Object.keys(writers),history,emojis,error,draft,reply,sending,blocked,
-    moment,attach:value=>{pending.current=null;setBlocked(false);setError("");setMoment(value);},
+  return {...chat,asking,rayError,writers:Object.keys(writers),history,emojis,error,draft,reply:rayOpen?null:reply,sending,blocked,
+    moment:rayOpen?null:moment,attach:value=>{pending.current=null;setBlocked(false);setError("");setMoment(value);},
     edit,quote,send,change,read:()=>dispatch({type:"open"}),load};
 }

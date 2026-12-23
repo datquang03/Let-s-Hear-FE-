@@ -153,3 +153,25 @@
 .ray-consent button {flex:auto;border-radius:20px;background:#ffffff10;color:inherit;padding:10px;font-size:14px}
 .ray-consent button:first-child {background:#f4d6a7;color:#211a18;font-weight:700}
 .ray-consent button:focus-visible {outline:2px solid #eed3ac;outline-offset:2px}
+
+.rc-panel button.ray-switch,.ray-prompts button {
+  color:#f4d5aa;background:#eaba7712;border:1px solid #ecc99338;
+  padding:6px 10px;font-size:12px;font-weight:600;
+}
+.rc-panel .ray-thread {
+  flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:0 16px 14px;scrollbar-width:thin;overflow-wrap:anywhere;
+  background:radial-gradient(ellipse at top,#c4905614,transparent 65%);
+}
+.ray-intro {text-align:center;padding:20px 6px;color:#f1ce9d}
+.ray-intro strong {display:block;font-size:16px;margin:6px 0}
+.ray-intro p {font-size:12px;line-height:1.5;color:#c4bdce;max-width:32ch;margin:auto}
+.ray-line {margin:10px 0;width:fit-content;max-width:88%;font-size:14px;line-height:1.5}
+.ray-line b {display:block;font-size:11px;color:#ccc4da;margin:0 6px 4px}
+.ray-line>div {border-radius:17px 17px 4px 17px;padding:9px 13px;background:#ffffff10;white-space:pre-wrap}
+.ray-line[data-bot=false] {margin-left:auto}
+.ray-line[data-bot=false] b {text-align:right}
+.ray-line[data-bot=true] b {color:#ebc590}
+.ray-line[data-bot=true]>div {background:#efc58014;border:1px solid #e8bf8021;border-radius:4px 17px 17px}
+.ray-prompts {display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
+.rc-panel .ray-prompts button {color:#f1d4ab;border:1px solid #edca913d;font-size:12px;padding:6px 10px}

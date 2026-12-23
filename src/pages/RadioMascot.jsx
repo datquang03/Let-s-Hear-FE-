@@ -34,7 +34,7 @@ function RayModel({mood,touch,lite}){
   </div>;
 }
 
-export default function RadioMascot({room,chatOpen,song,account,events,playing}){
+export default function RadioMascot({room,openRay,chatOpen,song,account,events,playing}){
   const {features}=useContext(RoomSocial);
   const ai=features?.mascotAI===true;
   const [pose,set]=useState(null);
@@ -123,7 +123,7 @@ export default function RadioMascot({room,chatOpen,song,account,events,playing})
       <strong><Radio size={14}/> RAY · {ai?"AI":"Bot cục bộ"}</strong>
       {mode!=="off" && <div aria-live="polite">{(!chatOpen && pose?.message)||"Gọi @RAY trong chat hoặc hỏi về bài này."}</div>}
       <div className="ray-actions">
-        {mode!=="off" && <button onClick={()=>controller.current.ask(opinion(song))}>Hỏi RAY</button>}
+        <button onClick={openRay}>Chat với RAY</button>
         <details><summary aria-label="Tùy chỉnh RAY"><Settings2 size={16}/></summary>
           <div>{[["full","3D"],["lite","3D nhẹ"],["off","Ẩn RAY"]].map(([v,label])=>
             <button key={v} aria-pressed={mode===v} onClick={e=>{choose(v);
