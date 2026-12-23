@@ -84,7 +84,12 @@ function usePresence(room,state){
     window.addEventListener("pagehide",()=>{suspended=true;leave();},{signal});
     window.addEventListener("pageshow",()=>{suspended=false;void sync();},{signal});
     api.get(base+"/features",{signal,timeout:8000}).then(({data:{data}})=>{
-      if(signal.aborted || data?.version!==4) return;
+      if(signal.aborted) return;
+      if(data?.version!==4) {
+        // RAY is negotiated independently of the presence protocol.
+        setFeatures({id,account,data:{mascotAI:data?.mascotAI===true}});
+        return;
+      }
       setFeatures({id,account,data});
       if(!data.presence) return;
       active=true;

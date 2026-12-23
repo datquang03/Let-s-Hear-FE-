@@ -55,8 +55,6 @@
 .ray[data-mode=lite] .ray-model {width:94px}
 .ray[data-mode=off] {justify-content:center}
 .ray[data-mode=off] .ray-talk {display:flex;justify-content:center;align-items:center}
-.ray-answer {color:#f7ddb0;font-size:13px;padding:6px 14px;background:#dab27510}
-.ray-answer b {display:block;font-size:11px}
 @media(min-width:761px){
   .ls-studio .lr-grid {grid-template-columns:clamp(240px,19vw,280px) minmax(0,1fr) clamp(340px,27vw,400px);gap:clamp(14px,1.6vw,26px)}
   .ls-interactions,.ls-studio .lr-members {height:clamp(415px,calc(100dvh - 295px),820px)}
@@ -102,8 +100,6 @@
   .ls-studio .lr-grid:not([data-tab="1"]) .ls-interactions {display:none}
 }
 
-.ray-answer {max-height:22%;overflow:auto;overflow-wrap:anywhere;overscroll-behavior:contain}
-.rc-panel .ray-answer button {font-size:12px;text-decoration:underline}
 .ray-talk>div[aria-live] {max-height:62px;overflow:auto;scrollbar-width:thin}
 @media(max-height:730px){
   .ls-center {--cover-size:clamp(115px,calc(100dvh - 560px),167px)}
@@ -175,3 +171,6 @@
 .ray-line[data-bot=true]>div {background:#efc58014;border:1px solid #e8bf8021;border-radius:4px 17px 17px}
 .ray-prompts {display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:12px}
 .rc-panel .ray-prompts button {color:#f1d4ab;border:1px solid #edca913d;font-size:12px;padding:6px 10px}
+
+.rc-list .ray-line {overflow-wrap:anywhere;flex:none}
+.rc-panel .ray-line button {display:block;color:#efce99;font-size:12px;padding:0;text-decoration:underline}

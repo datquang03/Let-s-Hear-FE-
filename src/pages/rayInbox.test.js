@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {isRayQuestion,rayInbox} from "./rayEngine.js";
+import {isRayQuestion,rayInbox,opinion} from "./rayEngine.js";
 
 const reply={roomId:"room",eventId:"123",message:"Hello",emotion:"VIBING",
   animation:"nod",reaction:"🎵",displayDurationMs:1500};
@@ -32,4 +32,11 @@ test("RAY validates, deduplicates for five minutes, queues and disposes",t=>{
   t.mock.timers.tick(5000);
   assert.equal(receive(reply),false);
   assert.deepEqual(shown,["123","second","123"]);
+});
+
+test("local RAY answers greetings and mood requests even with an empty queue",()=>{
+  for(const greeting of ["ê mày","hi bro","chào bạn"])
+    assert.match(opinion(null,"@RAY "+greeting),/Chào bạn/);
+  assert.match(opinion(null,"@RAY giờ buồn quá nghe gì giờ"),/piano/);
+  assert.match(opinion({title:"Reality",artist:"Lost Frequencies"},"@ray ai hát bài này?"),/Reality — Lost Frequencies/);
 });

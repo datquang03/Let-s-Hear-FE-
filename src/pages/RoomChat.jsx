@@ -115,22 +115,20 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
   const byId=new Map(c.messages.map(m=>[m._id,m]));
   const selected=byId.get(actions.active?.id);
   const [wide,setWide]=useState(()=>matchMedia("(min-width:761px)").matches);
-  const [answer,replyRay]=useState("");
+  const nextAnswer=useRef(0);
+  const recordAnswer=useEffectEvent(({detail})=>{
+    if(detail.id!==roomId) return;
+    const item={...detail,id:"ray-"+(++nextAnswer.current),at:Date.now(),
+      after:detail.after??c.messages.at(-1)?.sequence};
+    setAnswers(prev=>[...prev.slice(-39),item]);
+  });
   useEffect(()=>{
     const mq=matchMedia("(min-width:761px)");
     const change=()=>setWide(mq.matches);
     mq.addEventListener("change",change);
-    let timer;
-    function reply({detail}){
-      if(detail.id!==roomId) return;
-      clearTimeout(timer);
-      const at=Date.now();
-      setAnswers(prev=>[...prev.slice(-39),{...detail,at}]);
-      replyRay(detail);
-      timer=setTimeout(()=>replyRay(""),detail.duration);
-    }
+    const reply=e=>recordAnswer(e);
     events.addEventListener("ray-answer",reply);
-    return ()=>{clearTimeout(timer);events.removeEventListener("ray-answer",reply);mq.removeEventListener("change",change);};
+    return ()=>{events.removeEventListener("ray-answer",reply);mq.removeEventListener("change",change);};
   },[events,roomId]);
   const embedded=wide && dock && chatSlot;
   useViewport(panel,open&&!embedded,song?._id);
@@ -212,12 +210,11 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
         {!features?.polls && menu==="poll" && <QuickPoll emojis={c.emojis} close={()=>setMenu("")} send={c.send}/>}
         <NowPlaying {...{song,playing,cover}}/>
         {features?.polls && <LivePoll report={setPollOpen} {...{account,roomId,host}} creating={menu==="poll"} close={()=>setMenu("")}/>}
-        <ChatTimeline {...{c,account,events,roomId,names,open,choose}} actions={{...actions,suggest}}/>
+        <ChatTimeline openRay={()=>onOpenChange(true,true)} {...{answers,c,account,events,roomId,names,open,choose}} actions={{...actions,suggest}}/>
         {selected && !selected.deletedAt && <ChatActions key={selected._id}
           {...{actions,account,host,c,choose}} message={selected} reply={id=>{
             actions.dismiss();c.quote(id);input.current.focus();
           }}/>}
-        {answer && <div className="ray-answer" role="status"><b>RAY · {answer.bot}</b> {answer.text}<button onClick={()=>onOpenChange(true,true)} disabled={c.sending}>Trả lời</button></div>}
         </>}
         <form onSubmit={e=>{e.preventDefault();
           if(invalid || c.sending || c.blocked || approval!==null) return;
@@ -276,13 +273,13 @@ function RayThread({answers,messages,account,ai,open,suggest,busy}){
       <p>Cả phòng xem được câu hỏi của bạn. Câu trả lời chỉ lưu trong lần tham gia này.</p>
     </div>
     <div role="log" aria-label="Hội thoại với RAY">
-      {items.map(item=><div className="ray-line" data-bot={!!item.bot} key={item.bot?"ray"+item.at:item.id}>
+      {items.map(item=><div className="ray-line" data-bot={!!item.bot} key={item.id}>
         <b>{item.bot?"RAY · "+item.bot:item.author}</b>
         <div>{item.text}</div>
       </div>)}
     </div>
     {!busy && <div className="ray-prompts">
-      {(ai?["Ai hát bài này?","Gợi ý bài tương tự","Tìm nhạc Pop"]:["Bạn thấy bài này thế nào?","Piano hay Phonk?"]).map(q=>
+      {(ai?["Ai hát bài này?","Gợi ý bài tương tự","Tìm nhạc Pop"]:["Ai hát bài này?","Buồn thì nghe gì?","Piano hay Phonk?"]).map(q=>
         <button type="button" key={q} onClick={()=>suggest(q)}>{q}</button>)}
     </div>}
   </div>;

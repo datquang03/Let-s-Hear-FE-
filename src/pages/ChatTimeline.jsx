@@ -54,7 +54,7 @@ function Skeleton() {
   </div>;
 }
 
-export default function ChatTimeline({c,account,events,roomId,names,open,actions,choose}) {
+export default function ChatTimeline({answers,openRay,c,account,events,roomId,names,open,actions,choose}) {
   const list=useRef(null);
   const anchor=useRef(null);
 
@@ -93,7 +93,7 @@ export default function ChatTimeline({c,account,events,roomId,names,open,actions
     const observer=new ResizeObserver(restore);
     observer.observe(el);
     return ()=>observer.disconnect();
-  },[open,c.messages,history,updates]);
+  },[open,c.messages,history,updates,answers]);
 
   useEffect(()=>{
     if(!target || !open || history.loading) return;
@@ -111,6 +111,13 @@ export default function ChatTimeline({c,account,events,roomId,names,open,actions
     return ()=>clearTimeout(timer);
   },[target,open,history,load]);
 
+  function rayReplies(after) {
+    return answers.filter(a=>a.after===after).map(a=>
+      <div key={a.id} className="ray-line" data-bot="true" role="status">
+        <b>RAY · {a.bot}</b>
+        <div>{a.text}<button disabled={c.sending} onClick={openRay}>Trả lời</button></div>
+      </div>);
+  }
   function system(after) {
     return updates.filter(u=>u.after===after).map(u=>
       <div className="rc-system" key={u.id}>{u.user?(names[u.user]?.username||"Thành viên")+" ":""}{u.action}</div>);
@@ -149,16 +156,18 @@ export default function ChatTimeline({c,account,events,roomId,names,open,actions
             <button key={text} disabled={c.sending} onClick={()=>actions.suggest(text)}>{text}</button>)}
         </div>}
       {system(undefined)}
+      {rayReplies(undefined)}
       {c.messages.map((m,i)=>{
         const prev=c.messages[i-1];
         const date=new Date(m.createdAt);
         const newDay=!prev || date.toDateString()!==new Date(prev.createdAt).toDateString();
         const grouped=!newDay && prev.sender._id===m.sender._id && date-Date.parse(prev.createdAt)<60000 &&
-          !updates.some(u=>u.after===prev.sequence);
+          !updates.some(u=>u.after===prev.sequence) && !answers.some(a=>a.after===prev.sequence);
         return <Fragment key={m._id}>
           {newDay && <div className="rc-date">{dayLabel(date)}</div>}
           <MessageRow options={c.emojis} message={m} original={byId.get(m.replyTo)} mine={m.sender._id===account} account={account} grouped={grouped}/>
           {system(m.sequence)}
+          {rayReplies(m.sequence)}
         </Fragment>;
       })}
     </section>

@@ -1,4 +1,16 @@
 export function opinion(track,question=""){
+  const q=question.replace(/^\s*@ray\s+/i,"").toLowerCase().normalize("NFD")
+    .replace(/\p{M}/gu,"").replaceAll("đ","d").trim();
+  if(/\b(buon|sad|tam trang|co don)\b/.test(q))
+    return "Muốn nghe gì đó dịu một chút thì thử piano hoặc acoustic nhé. Nếu muốn đổi tâm trạng, thử indie pop nhẹ nhàng. Bạn có thể tìm trong mục + ở hàng đợi.";
+  if(/\b(nghe gi|goi y|tuong tu|recommend)\b/.test(q))
+    return "Thử lo-fi để thư giãn, indie pop để đổi gió hoặc funk nếu cả phòng muốn nhún nhảy nhé!";
+  if(/^(hi|hello|hey|yo|xin chao|chao|e|alo)(\b|$)/.test(q))
+    return "Chào bạn 👋 RAY đây! Bạn muốn biết ai hát bài này hay cần gợi ý nhạc theo tâm trạng?";
+  if(/\b(ai hat|cua ai|ca si|nghe si|bai gi|ten bai|who sings)\b/.test(q)){
+    const name=track?.artistDetails?.name || track?.artist?.name || (typeof track?.artist==="string"?track.artist:"");
+    return track?.title ? "Đang nghe "+track.title+(name?" — "+name:"")+"." : "Chưa có bài đang phát. Thêm một bài ở hàng đợi nhé!";
+  }
   const tags=[track?.title,track?.genre,track?.moods,track?.album].join(" ").toLowerCase();
   if(/piano/i.test(question)&&/phonk/i.test(question)) return "Piano để thư giãn, phonk để đổi nhịp. Mở bình chọn nhé?";
   if(!track) return "Chọn bài mở màn bằng dấu + ở hàng đợi nhé!";

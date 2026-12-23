@@ -77,13 +77,13 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
     const controllerAbort=new AbortController();
     const {signal}=controllerAbort;
 
-    function answer(text,bot="Bot cục bộ",duration=6000){
-      events.dispatchEvent(new CustomEvent("ray-answer",{detail:{id,text,bot,duration}}));
+    function answer(text,bot="Bot cục bộ",after){
+      events.dispatchEvent(new CustomEvent("ray-answer",{detail:{id,text,bot,after}}));
     }
     const broadcast=rayInbox(id,data=>{
       const text=(data.reaction||"")+" "+data.message;
       engine.respond(data.animation==="talk"?"TALKING":data.emotion,text,5,data.displayDurationMs);
-      answer(text,"AI",data.displayDurationMs);
+      answer(text,"AI");
     },signal);
     function chat({detail:{account:user,payload}}){
       if(enabled.current || account!==user || payload?.roomId!==id || payload.action!=="SEND") return;
@@ -93,7 +93,7 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
       if(seen.size>200) seen.delete(seen.values().next().value);
       const text=opinion(songRef.current,m.text);
       engine.ask(text);
-      answer(text);
+      answer(text,"Bot cục bộ",m.sequence);
     }
     events.addEventListener("activity",react);
     events.addEventListener("confirmed",react);
