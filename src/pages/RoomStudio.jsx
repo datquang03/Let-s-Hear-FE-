@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import RoomChat from "./RoomChat";
+import ReactionDock, { Activity, MemberBubble } from "./LiveReactionLayer";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, Crown, Disc3, Heart, ListMusic, Pause, Play, Plus, Settings2, SkipForward, UserPlus, Volume2, VolumeX, X } from "lucide-react";
@@ -19,7 +21,7 @@ function Names({ track }) {
   </>;
 }
 
-function Members({ room, host, names, open, account }) {
+function Members({ room, host, names, open, account, events }) {
   return <aside className="lr-panel lr-members">
     <header><h2>Thành viên</h2><small>{room.members.length}/20</small></header>
     <div className="lr-list" data-lenis-prevent>
@@ -30,8 +32,8 @@ function Members({ room, host, names, open, account }) {
         return <motion.div key={id} initial={{opacity:0,y:6}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-6}} transition={{duration:.24}} className="lr-row">
           {member===undefined ? <div className="lr-skeleton"/> : <>
             <Link className="lr-profile" to={id===account?"/profile":"/profile/"+id}>
-              {member?.avatar ? <img alt="" loading="lazy" src={getMediaUrl(member.avatar)}/> : <span>{Array.from(name)[0]}</span>}
-              <div><b>{name}{account===id?" (bạn)":""}</b>
+              <div className="lr-face">{member?.avatar ? <img alt="" loading="lazy" src={getMediaUrl(member.avatar)}/> : <span>{Array.from(name)[0]}</span>}<MemberBubble events={events} roomId={room._id} user={id}/></div>
+              <div><b>{name}{account===id?" · Bạn":""}</b>
                 <small>{owner?"Chủ phòng":"Thành viên"}{member?.isOnline===true?" · Online":""}</small></div>
             </Link>
             {owner ? <Crown size={16}/> : host && <details><summary aria-label={"Quản lý "+name}>•••</summary>
@@ -43,6 +45,7 @@ function Members({ room, host, names, open, account }) {
       })}</AnimatePresence>
     </div>
     {host && <button onClick={()=>open({type:"invite"})}><UserPlus size={17}/>Mời bạn bè</button>}
+    <Activity events={events} roomId={room._id} names={names}/>
     <small>Hết hạn {new Date(room.expires).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"numeric"})}</small>
   </aside>;
 }
@@ -72,8 +75,8 @@ function Queue({ listening, account, names, picker }) {
                 {item.addedBy && <small>+ {names[item.addedBy]?.username || item.addedBy.slice(-6)}</small>}
               </div>
             </>}
-            {index>0 && <button aria-pressed={voted} aria-label={(voted?"Hủy bình chọn ":"Bình chọn ")+(song?.title??"")} disabled={busy}
-              onClick={()=>command(voted?"UNVOTE":"VOTE",{itemId:item._id})}><Heart size={15} fill={voted?"currentColor":"none"}/>{item.votes.length}</button>}
+            {index>0 && <button className="lr-vote" aria-pressed={voted} aria-label={(voted?"Hủy bình chọn ":"Bình chọn ")+(song?.title??"")} disabled={busy}
+              onClick={()=>command(voted?"UNVOTE":"VOTE",{itemId:item._id})}><Heart size={15} fill={voted?"currentColor":"none"}/><b key={item.votes.length}>{item.votes.length}</b></button>}
             {host && <button disabled={busy} title="Gỡ khỏi hàng đợi" aria-label={"Gỡ "+(song?.title??"bài")} onClick={()=>command("REMOVE",{itemId:item._id})}><X size={15}/></button>}
           </motion.div>;
         })}</AnimatePresence>
@@ -97,34 +100,6 @@ function Progress({ player }) {
   </div>;
 }
 
-function Reactions({ listening }) {
-  const dock = useRef(null);
-  const last = useRef(0);
-  const id = listening.room._id;
-  useEffect(()=>{
-    const area = dock.current;
-    function float({detail}) {
-      if (detail.roomId!==id || document.hidden) return;
-      if (area.childElementCount>=6) area.firstChild.remove();
-      const bubble = document.createElement("span");
-      bubble.textContent = detail.emoji;
-      bubble.style.left = 16 + Math.random()*62 + "%";
-      area.appendChild(bubble);
-      bubble.onanimationend = ()=>bubble.remove();
-    }
-    window.addEventListener("lounge-reaction",float);
-    return ()=>window.removeEventListener("lounge-reaction",float);
-  },[id]);
-  return <div className="lr-dock">
-    <div ref={dock} className="lr-bubbles" aria-hidden="true"/>
-    {["❤️","🔥","👏","🎵","😂","👍"].map(emoji=><button key={emoji} disabled={listening.busy} onClick={()=>{
-      if (Date.now()-last.current<1200) return;
-      last.current=Date.now();
-      void listening.react(emoji);
-    }}>{emoji}</button>)}
-  </div>;
-}
-
 function Stage({ player, names, picker, cover }) {
   const { song, listening:l } = player;
   const reduced = useReducedMotion();
@@ -132,12 +107,12 @@ function Stage({ player, names, picker, cover }) {
   return <section className="lr-stage">
     <small className="lr-kicker">NOW LISTENING TOGETHER</small>
     {item ? <>
-      <div className="lr-cover">
+      <div className="lr-orbit"><div className="lr-cover">
         <Disc3 size={78}/>
         <AnimatePresence>{cover && <motion.img key={cover} src={cover} alt="" exit={{opacity:0}} transition={{duration:reduced?0:.85}}/>}</AnimatePresence>
         {!song && !cover && !l.failed && <div className="lr-skeleton"/>}
-      </div>
-      <Reactions listening={l}/>
+      </div></div>
+      <ReactionDock listening={l}/>
       {song ? <>
         <div className="lr-title"><Names track={song}/></div>
         <small>{[song.albumDetails?.name || song.album, item.addedBy && "Thêm bởi "+(names[item.addedBy]?.username || item.addedBy.slice(-6))].filter(Boolean).join(" · ")}</small>
@@ -157,7 +132,7 @@ function Stage({ player, names, picker, cover }) {
       <h2>Mọi phiên nghe đều bắt đầu bằng một giai điệu.</h2>
       <p>Thêm bài hát đầu tiên để bắt đầu nghe cùng nhau.</p>
       <button className="lr-primary" onClick={picker}><Plus size={17}/>Chọn bài hát</button>
-      <Reactions listening={l}/>
+      <ReactionDock listening={l}/>
     </>}
   </section>;
 }
@@ -193,14 +168,15 @@ export default function RoomStudio({player,account}) {
     <header className="lr-header">
       <button disabled={listening.busy} title="Về nghe riêng, vẫn giữ tư cách thành viên" aria-label="Về nghe riêng" onClick={disconnect}><ArrowLeft size={18}/></button>
       <div><h1>Phòng · {room._id.slice(-6)}</h1>
-        <small role="status" data-live={synced}>{synced?"● Trực tiếp":"Đang kết nối lại…"} · {room.members.length}/20</small></div>
-      {host && <button className="lr-primary" onClick={()=>open({type:"invite"})}><UserPlus size={17}/>Mời bạn bè</button>}
+        <small role="status" data-live={synced}>{synced?"● Trực tiếp · Đã đồng bộ":"Đang kết nối lại…"} · {room.members.length}/20</small></div>
+      <RoomChat key={account} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} {...{account,host,names,disconnect}}/>
+      {host && <button aria-label="Mời bạn bè" className="lr-primary" onClick={()=>open({type:"invite"})}><UserPlus size={17}/>Mời bạn bè</button>}
       <button aria-label="Cài đặt phòng" onClick={()=>open({type:"settings"})}><Settings2 size={18}/></button>
     </header>
     <nav className="lr-tabs">{["Đang phát","Hàng đợi","Thành viên"].map((label,i)=>
       <button key={label} aria-pressed={tab===i} onClick={()=>select(i)}>{label}</button>)}</nav>
     <div className="lr-grid" data-tab={tab}>
-      <Members {...{room,host,names,open,account}}/>
+      <Members events={listening.events} {...{room,host,names,open,account}}/>
       <Stage {...{player,names,picker,cover}}/>
       <Queue {...{listening,account,names,picker}}/>
     </div>

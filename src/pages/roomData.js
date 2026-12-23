@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import songApi from "../services/songApi";
 import userApi from "../services/userApi";
-import { roomsApi } from "../services/roomsApi";
 
 const loaders = {
   member: (id,signal) => userApi.get(id,signal),
-  song: (id,signal) => songApi.getSongById(id,{signal}),
-  room: (id,signal) => roomsApi(id,"",null,signal).then(({data}) => ({
-    data:{ playing:data.playing, count:data.members.length, song:data.queue[0]?.song }
-  }))
+  song: (id,signal) => songApi.getSongById(id,{signal})
 };
 
 // Keep metadata local to the mounted room. Voting and polling keep the same keys.

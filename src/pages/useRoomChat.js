@@ -1,0 +1,172 @@
+import {useCallback,useEffect,useReducer,useRef,useState} from "react";
+import {chatEvents,roomChatApi} from "../services/roomChatApi";
+import {roomConnected} from "../services/roomsApi";
+import {token} from "../contexts/playbackContract";
+import {chatReducer,initialChat,matchesSend} from "../contexts/chatMessages";
+
+const explain = err => err.response?.data?.message || "Không thể kết nối. Vui lòng thử lại.";
+
+export function useRoomChat(roomId,account,disconnect,dialog) {
+  const [chat,dispatch] = useReducer(chatReducer,initialChat);
+  const [writers,setWriters] = useState({});
+  const [emojis,setEmojis] = useState([]);
+  const [history,setHistory] = useState({loading:true});
+  const [error,setError] = useState("");
+  const [draft,setDraft] = useState("");
+  const [reply,setReply] = useState(null);
+  const [blocked,setBlocked] = useState(false);
+  const [sending,setSending] = useState(false);
+  const scope = useRef(null);
+  const pending = useRef(null);
+  const lastTyping = useRef(0);
+
+  const receive = useCallback((messages,live=false,oldestSequence)=>{
+    if(messages.some(m=>matchesSend(m,account,pending.current?.body))) {
+      pending.current=null;
+      setBlocked(false);
+      setSending(false);
+      setDraft("");
+      setReply(null);
+      setError("");
+    }
+    dispatch({messages,live,oldestSequence,now:Date.now(),account,open:dialog.current?.open});
+  },[account,dialog]);
+
+  const expiry = chat.bubbles[0]?.expires;
+  useEffect(()=>{
+    if(!expiry) return;
+    const timer=setTimeout(()=>dispatch({type:"expire",now:Date.now()}),Math.max(0,expiry-Date.now()+1));
+    return ()=>clearTimeout(timer);
+  },[expiry]);
+
+  useEffect(()=>{
+    const controller = new AbortController();
+    const {signal}=controller;
+    const api=roomChatApi(roomId,signal);
+    let oldestLoaded, cursor, busy=false, refresh=false;
+    const timers=new Map();
+    function clearWriter(id) {
+      clearTimeout(timers.get(id));
+      if(!timers.delete(id)) return;
+      setWriters(current=>{
+        const next={...current};
+        delete next[id];
+        return next;
+      });
+    }
+    function onEvent({type,detail}) {
+      const {payload}=detail;
+      if(detail.account!==account || payload?.roomId!==roomId) return;
+      if(type==="chat") {
+        const {message,action}=payload;
+        if(action==="SEND") clearWriter(message.sender._id);
+        receive([message],action==="SEND");
+      } else {
+        const {userId,until}=payload;
+        const remaining=until-Date.now();
+        if(userId===account || !(remaining>0)) return;
+        clearTimeout(timers.get(userId));
+        timers.set(userId,setTimeout(()=>clearWriter(userId),remaining));
+        setWriters(current=>({...current,[userId]:true}));
+      }
+    }
+    async function load(older=false) {
+      if(signal.aborted) return;
+      if(busy) { if(!older) refresh=true; return; }
+      busy=true;
+      setHistory(prev=>({...prev,loading:true,error:""}));
+      try {
+        let before=older?cursor:undefined;
+        let first, count=0;
+        do {
+          const {data,pagination,meta}=await api.history(before);
+          if(signal.aborted) return;
+          receive(data,false,meta.oldestSequence);
+          setEmojis(meta.emojis);
+          before=pagination.hasMore ? pagination.nextCursor : null;
+          first=data[0]?.sequence;
+          count++;
+        } while(!older && before && first>oldestLoaded && count<7);
+        oldestLoaded=first;
+        cursor=before;
+        setHistory({loading:false,more:!!cursor});
+        return cursor;
+      } catch(err) {
+        if(signal.aborted) return;
+        if(err.response?.status===404) {
+          controller.abort();
+          disconnect();
+          return;
+        }
+        setHistory(prev=>({...prev,loading:false,error:explain(err),older}));
+      } finally {
+        busy=false;
+        if(refresh) { refresh=false; void load(); }
+      }
+    }
+    scope.current={api,load,signal};
+    chatEvents.addEventListener("chat",onEvent,{signal});
+    chatEvents.addEventListener("typing",onEvent,{signal});
+    window.addEventListener("listening-room",({detail})=>{
+      if(detail?.connection===false) timers.forEach((_,id)=>clearWriter(id));
+      if(typeof detail?.connection==="boolean" && !document.hidden) void load();
+    },{signal});
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden) void load();},{signal});
+    const poll=setInterval(()=>{if(!roomConnected()&&!document.hidden) void load();},20000);
+    queueMicrotask(()=>load());
+    return ()=>{
+      controller.abort();
+      clearInterval(poll);
+      timers.forEach(clearTimeout);
+    };
+  },[roomId,account,disconnect,receive]);
+
+  function edit(text) {
+    pending.current=null;
+    setBlocked(false);
+    setError("");
+    setDraft(text);
+    if(text.trim() && Date.now()-lastTyping.current>=3000) {
+      lastTyping.current=Date.now();
+      scope.current.api.typing().catch(()=>{});
+    }
+  }
+  function quote(id) {
+    pending.current=null;
+    setBlocked(false);
+    setReply(id);
+    setError("");
+  }
+  async function send() {
+    const text=draft.trim();
+    if(!text || sending || pending.current?.attempts>=3) return;
+    const request=pending.current ?? {body:{text,clientId:token(),...(reply?{replyTo:reply}:{})},attempts:0};
+    pending.current=request;
+    request.attempts++;
+    setSending(true);
+    setError("");
+    const {api,signal}=scope.current;
+    try {
+      const {data}=await api.send(request.body);
+      if(!signal.aborted) receive([data],true);
+    } catch(err) {
+      if(signal.aborted || pending.current!==request) return;
+      setSending(false);
+      setBlocked(request.attempts>=3);
+      setError(request.attempts>=3 ? "Đã thử 3 lần. Kiểm tra lịch sử trước khi sửa và gửi lại." : explain(err));
+    }
+  }
+  async function change(id,emoji) {
+    const {api,signal}=scope.current;
+    setError("");
+    try {
+      const {data}=await (emoji===undefined?api.remove(id):api.react(id,emoji));
+      if(!signal.aborted) receive([data]);
+    } catch(err) {
+      if(!signal.aborted) setError(explain(err));
+    }
+  }
+  const load=useCallback(older=>scope.current.load(older),[]);
+  return {...chat,writers:Object.keys(writers),history,emojis,error,draft,reply,sending,blocked,
+    edit,quote,send,change,read:()=>dispatch({type:"open"}),load};
+}

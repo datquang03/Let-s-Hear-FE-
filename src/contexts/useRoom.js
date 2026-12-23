@@ -1,3 +1,4 @@
+import { roomChanges, reactionBudget, remoteReaction } from "./partyEvents";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { roomsApi, roomConnected } from "../services/roomsApi";
@@ -12,13 +13,14 @@ export default function useRoom(account) {
   const [synced, setSynced] = useState(false);
   const [failedSong, setFailedSong] = useState("");
   const [retry, setRetry] = useState(0);
+  const [events] = useState(() => new EventTarget());
   const session = useRef(null);
   const room = snapshot?.account === account ? snapshot : null;
   const id = room?._id;
   const songId = room?.queue[0]?.song;
   const host = Boolean(room && room.host === account);
   useEffect(() => {
-    const scope = { controller: new AbortController(), current: null };
+    const scope = { controller: new AbortController(), current: null, allowReaction: reactionBudget() };
     session.current = scope;
     queueMicrotask(() => { set(null); setBusy(false); setEntering(""); setIssue(""); setSynced(false); setLoaded(null); });
     return () => scope.controller.abort();
@@ -30,6 +32,11 @@ export default function useRoom(account) {
     setSynced(false);
     set(null);
   }, []);
+
+  const publish = useCallback((roomId, event) => {
+    const detail = { ...event, roomId, time:Date.now(), id:crypto.randomUUID?.() ?? performance.now()+"-"+Math.random() };
+    events.dispatchEvent(new CustomEvent("activity", { detail }));
+  }, [events]);
 
   async function request(key, path, body) {
     const scope = session.current;
@@ -48,14 +55,12 @@ export default function useRoom(account) {
     try {
       const result = await roomsApi(key, path, body, signal);
       if (signal.aborted || epoch !== scope.epoch || (!entering && scope.current?._id !== key)) return;
-      if (path === "/reactions") {
-        window.dispatchEvent(new CustomEvent("lounge-reaction",{detail:{roomId:key,emoji:body.emoji}}));
-        return true;
-      }
+      if (path === "/reactions") return true;
       const data = result?.data;
       if (!data) { disconnect(); return true; }
       if (scope.current && (scope.current._id !== data._id || data.version < scope.current.version ||
         (data.version === scope.current.version && data.serverTime < scope.current.serverTime))) return true;
+      for (const change of roomChanges(scope.current,data)) publish(data._id, change);
       const forceSeek = body?.action === "SEEK" || scope.seekVersion === data.version;
       scope.seekVersion = null;
       scope.current = { ...data, account, forceSeek, offset: data.serverTime - (sent + Date.now()) / 2 };
@@ -65,9 +70,15 @@ export default function useRoom(account) {
     } catch (error) {
       if (signal.aborted || epoch !== scope.epoch || (!entering && scope.current?._id !== key)) return;
       const status = error.response?.status;
+      if (path === "/reactions") {
+        toast.error("Chưa gửi được cảm xúc tới phòng.", {id:"party-reaction"});
+        return false;
+      }
       if (entering) {
         setIssue(status === 409 ? (key ? "Phòng đã đầy. Hãy thử một phòng khác." : "Bạn đã có 5 phòng đang mở.") :
-          status === 404 || status === 400 ? "Mã mời không hợp lệ hoặc phòng đã đóng." :
+          status === 403 ? "Bạn không có quyền tham gia phòng này." :
+          status === 401 ? "Hãy đăng nhập lại để nghe chung." :
+          status === 404 || status === 400 ? "Lời mời không hợp lệ hoặc phòng đã đóng hay hết hạn." :
           status === 429 ? "Quá nhiều yêu cầu. Vui lòng thử lại sau." : "Chưa thể kết nối. Hãy kiểm tra mạng và thử lại.");
         return false;
       }
@@ -105,8 +116,7 @@ export default function useRoom(account) {
       if (detail.action === "SEEK") session.current.seekVersion = detail.version;
       if (detail.action === "CLOSE") return disconnect();
       if (detail.action === "REACTION") {
-        if (detail.reaction?.user !== account && detail.reaction?.emoji)
-          window.dispatchEvent(new CustomEvent("lounge-reaction",{detail:{roomId:id,emoji:detail.reaction.emoji}}));
+        if (remoteReaction(detail.reaction,account)) publish(id,detail.reaction);
         return;
       }
       if (detail.version > session.current.current?.version || ["KICK", "LEAVE"].includes(detail.action)) refresh();
@@ -120,7 +130,7 @@ export default function useRoom(account) {
       window.removeEventListener("listening-room", changed);
       document.removeEventListener("visibilitychange", visible);
     };
-  }, [id, disconnect, account]);
+  }, [id, disconnect, account, publish]);
 
   useEffect(() => {
     if (!songId) return;
@@ -137,6 +147,16 @@ export default function useRoom(account) {
     track: loaded?._id === songId ? loaded : null,
     enter: (key, invite) => request(key, invite ? "/join" : "", invite ? { invite } : key ? null : {}),
     command: (action, fields = {}) => request(id, "/commands", { action, version: room.version, ...fields }),
-    react: emoji => request(id, "/reactions", { emoji })
+    events,
+    react(emoji) {
+      const scope = session.current;
+      if (!id || scope.current?._id !== id) return;
+      publish(id,{ user:account, emoji });
+      if (scope.allowReaction(Date.now())) void request(id,"/reactions",{emoji});
+      else if (Date.now() - (scope.lastNotice ?? 0) > 5000) {
+        scope.lastNotice = Date.now();
+        toast.info("Đã đạt hạn mức cảm xúc. Hiệu ứng tạm thời chỉ hiện trên máy bạn.", {id:"party-limit"});
+      }
+    }
   };
 }

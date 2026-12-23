@@ -1,3 +1,4 @@
+import { forwardChat } from "../services/roomChatApi";
 import { signalRoomConnection } from "../services/roomsApi";
 import useNotificationSound from "./useNotificationSound";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -159,6 +160,10 @@ export default function NotificationBell() {
     const reconnectRoom = () => signalRoomConnection(true);
     const disconnected = () => signalRoomConnection(false);
     socket.on("disconnect", disconnected);
+    const chat = payload => forwardChat("chat",accountId,payload);
+    const typing = payload => forwardChat("typing",accountId,payload);
+    socket.on("room:chat",chat);
+    socket.on("room:typing",typing);
     socket.on("room:changed", notifyRoom);
     socket.on("connect", reconnectRoom);
     socket.connect();
@@ -178,6 +183,8 @@ export default function NotificationBell() {
       socket.off("connect", syncNotifications);
       socket.off("notifications:changed", syncNotifications);
       controller.abort();
+      socket.off("room:chat",chat);
+      socket.off("room:typing",typing);
       socket.off("room:changed", notifyRoom);
       socket.off("connect", reconnectRoom);
       socket.off("disconnect", disconnected);
