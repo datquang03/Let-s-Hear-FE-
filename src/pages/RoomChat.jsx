@@ -64,14 +64,13 @@ function useViewport(panel,open,songId) {
   },[panel,open,songId]);
 }
 
-export default function RoomChat({duration,roomId,account,host,names,disconnect,room,events,synced,song,playing,cover}) {
+export default function RoomChat({duration,roomId,account,host,names,disconnect,room,events,synced,song,playing,cover,open,onOpenChange}) {
   const length=song?.durationSeconds||duration;
   const {features}=useContext(RoomSocial);
   const panel=useRef(null);
   const input=useRef(null);
   const trigger=useRef(null);
   const [pollOpen,setPollOpen]=useState(false);
-  const [open,setOpen]=useState(false);
   const [menu,setMenu]=useState("");
   const [muted,mute]=useState(false);
   const c=useRoomChat(roomId,account,disconnect,panel);
@@ -81,12 +80,12 @@ export default function RoomChat({duration,roomId,account,host,names,disconnect,
   useViewport(panel,open,song?._id);
   function show() {
     c.read();
-    setOpen(true);
+    onOpenChange(true);
   }
   function close() {
     actions.dismiss();
     setMenu("");
-    setOpen(false);
+    onOpenChange(false);
     trigger.current?.focus({preventScroll:true});
   }
   function suggest(text) {

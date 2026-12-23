@@ -155,13 +155,22 @@ function useCover(track, empty) {
 export default function RoomStudio({player,account}) {
   const listening = player.listening;
   const { room,host,synced,disconnect } = listening;
-  const [modal,open] = useState(null);
+  const [modal,setModal] = useState(null);
+  const [chatOpen,setChatOpen] = useState(false);
   const [tab,select] = useState(0);
   const names = useDetails("member",room.members);
   const cover = useCover(player.song,!room.queue.length || listening.failed);
   const colors = usePalette(cover);
   const reduced = useReducedMotion();
-  const picker = ()=>open({type:"picker"});
+  function openModal(next) {
+    if(next) setChatOpen(false);
+    setModal(next);
+  }
+  function changeChat(next) {
+    if(next) setModal(null);
+    setChatOpen(next);
+  }
+  const picker = ()=>openModal({type:"picker"});
   return <div className="lr-studio" style={colors}>
     <div className="lr-backdrop" aria-hidden="true">
       <AnimatePresence>{cover && <motion.img key={cover} src={cover} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduced?0:.85}}/>}</AnimatePresence>
@@ -170,19 +179,19 @@ export default function RoomStudio({player,account}) {
       <button disabled={listening.busy} title="Về nghe riêng, vẫn giữ tư cách thành viên" aria-label="Về nghe riêng" onClick={disconnect}><ArrowLeft size={18}/></button>
       <div><h1>Phòng · {room._id.slice(-6)}</h1>
         <small role="status" data-live={synced}>{synced?"● Trực tiếp · Đã đồng bộ":"Đang kết nối lại…"} · {room.members.length}/20</small></div>
-      <RoomChat duration={player.duration} key={account} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} {...{account,host,names,disconnect}}/>
-      {host && <button aria-label="Mời bạn bè" className="lr-primary" onClick={()=>open({type:"invite"})}><UserPlus size={17}/>Mời bạn bè</button>}
-      <button aria-label="Cài đặt phòng" onClick={()=>open({type:"settings"})}><Settings2 size={18}/></button>
+      <RoomChat duration={player.duration} key={account} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} open={chatOpen} onOpenChange={changeChat} {...{account,host,names,disconnect}}/>
+      {host && <button aria-label="Mời bạn bè" className="lr-primary" onClick={()=>openModal({type:"invite"})}><UserPlus size={17}/>Mời bạn bè</button>}
+      <button aria-label="Cài đặt phòng" onClick={()=>openModal({type:"settings"})}><Settings2 size={18}/></button>
     </header>
     <PartyBanner room={room} events={listening.events} names={names}/>
     <nav className="lr-tabs">{["Đang phát","Hàng đợi","Thành viên"].map((label,i)=>
       <button key={label} aria-pressed={tab===i} onClick={()=>select(i)}>{label}</button>)}</nav>
     <div className="lr-grid" data-tab={tab}>
-      <Members events={listening.events} {...{room,host,names,open,account}}/>
+      <Members events={listening.events} {...{room,host,names,open:openModal,account}}/>
       <Stage {...{player,names,picker,cover}}/>
-      <Queue {...{listening,account,names,picker}}/>
+      <Queue listening={listening} account={account} names={names} picker={()=>openModal({type:"picker"})}/>
     </div>
-    <div className="pv-nav"><button disabled={!player.song} onClick={()=>open({type:"lyrics"})}>♫ Lời bài hát</button><button onClick={()=>open({type:"recap"})}>Tổng kết phiên</button></div>
-    {["lyrics","profile","recap"].includes(modal?.type)?<RoomSocialPanel song={player.song} {...{modal,open,room,names,account}}/>:modal && <RoomDialogs key={modal.type} {...{modal,open,listening,names}}/>}
+    <div className="pv-nav"><button disabled={!player.song} onClick={()=>openModal({type:"lyrics"})}>♫ Lời bài hát</button><button onClick={()=>openModal({type:"recap"})}>Tổng kết phiên</button></div>
+    {["lyrics","profile","recap"].includes(modal?.type)?<RoomSocialPanel song={player.song} modal={modal} open={openModal} {...{room,names,account}}/>:modal && <RoomDialogs key={modal.type} modal={modal} open={openModal} {...{listening,names}}/>}
   </div>;
 }

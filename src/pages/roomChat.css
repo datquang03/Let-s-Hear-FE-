@@ -1,12 +1,12 @@
 .rc-trigger {position:relative}
 .rc-trigger b {position:absolute;right:-4px;top:-6px;border-radius:14px;background:#efd39b;color:#261f18;font-size:11px;padding:2px 5px}
 .rc-panel,.rc-bubbles {color:#faf7f2;font:inherit;font-size:14px;overflow-wrap:anywhere}
-.rc-bubbles {position:fixed;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:80;display:grid;justify-items:end;gap:6px;pointer-events:none;width:min(320px,90vw)}
+.rc-bubbles {position:fixed;right:16px;bottom:calc(112px + env(safe-area-inset-bottom));z-index:81;display:grid;justify-items:end;gap:6px;pointer-events:none;width:min(320px,90vw)}
 .rc-bubbles button {pointer-events:auto;text-align:left;background:#221e2df5;border:1px solid #ffffff20;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:100%;padding:8px 14px}
 .rc-bubbles strong {color:#ebce99;margin-right:4px}
 
 .rc-panel {--accent:#f2d3a4;--muted:#c4bdce;--line:#ffffff18;--glass:#ffffff0b;
-  position:fixed;z-index:79;inset:auto 18px calc(var(--bottom,108px) + 12px) auto;
+  position:fixed;z-index:81;inset:auto 18px calc(var(--bottom,108px) + 12px) auto;
   margin:0;padding:0;width:min(408px,100vw - 36px);height:min(730px,var(--height,90dvh) - 36px);
   border:1px solid #ffffff26;border-radius:24px;overflow:hidden;outline:none;
   background:radial-gradient(ellipse at 0 0,#805b5544,transparent 55%),#191721ee;
