@@ -198,7 +198,7 @@ export default function RoomStudio({player,account}) {
       <button disabled={listening.busy} title="Về nghe riêng, vẫn giữ tư cách thành viên" aria-label="Về nghe riêng" onClick={disconnect}><ArrowLeft size={18}/></button>
       <div><h1>Phòng · {room._id.slice(-6)}</h1>
         <small role="status" data-live={synced}>{synced?"● Trực tiếp · Đã đồng bộ":"Đang kết nối lại…"} · {room.members.length}/20</small></div>
-      <RoomChat rayOpen={rayOpen} dock={dock} chatSlot={chatSlot} duration={player.duration} key={account} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} open={chatOpen} onOpenChange={changeChat} {...{account,host,names,disconnect}}/>
+      <RoomChat rayOpen={rayOpen} dock={dock} chatSlot={chatSlot} duration={player.duration} key={account+":"+room._id} song={player.song} playing={player.playing} cover={cover} room={room} events={listening.events} synced={synced} roomId={room._id} open={chatOpen} onOpenChange={changeChat} {...{account,host,names,disconnect}}/>
       {host && <button aria-label="Mời bạn bè" className="lr-primary" onClick={()=>openModal({type:"invite"})}><UserPlus size={17}/>Mời bạn bè</button>}
       <button aria-label="Cài đặt phòng" onClick={()=>openModal({type:"settings"})}><Settings2 size={18}/></button>
     </header>
@@ -209,7 +209,7 @@ export default function RoomStudio({player,account}) {
       <Members events={listening.events} {...{room,host,names,open:openModal,account}}/>
       <div className="ls-center">
         <Stage {...{player,names,picker,cover}} accent={colors?.["--art-accent"]}/>
-        <RadioMascot openRay={()=>changeChat(true,true)} key={account} {...{room,account,chatOpen}} events={listening.events} song={player.song} playing={player.playing}/>
+        <RadioMascot openRay={()=>changeChat(true,true)} key={account+":"+room._id} {...{room,account,chatOpen}} events={listening.events} song={player.song} playing={player.playing}/>
       </div>
       <section ref={placeChat} className="ls-interactions" data-chat={chatOpen}>
         <div className="ls-switch"><button aria-pressed={!chatOpen} onClick={()=>changeChat(false)}>Hàng đợi · {room.queue.length}</button><div ref={setDock}/></div>

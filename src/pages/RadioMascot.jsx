@@ -38,6 +38,7 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
   const {features}=useContext(RoomSocial);
   const ai=features?.mascotAI===true;
   const [pose,set]=useState(null);
+  const [thinking,think]=useState(false);
   const [mode,choose]=useState(()=>{
     try {
       const saved=localStorage.getItem("lh-ray-mode");
@@ -77,13 +78,13 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
     const controllerAbort=new AbortController();
     const {signal}=controllerAbort;
 
-    function answer(text,bot="Bot cục bộ",after){
-      events.dispatchEvent(new CustomEvent("ray-answer",{detail:{id,text,bot,after}}));
+    function answer(text,bot="Bot cục bộ",after,data){
+      events.dispatchEvent(new CustomEvent("ray-answer",{detail:{id,text,bot,after,cards:data?.cards,messageId:data?.messageId}}));
     }
     const broadcast=rayInbox(id,data=>{
       const text=(data.reaction||"")+" "+data.message;
-      engine.respond(data.animation==="talk"?"TALKING":data.emotion,text,5,data.displayDurationMs);
-      answer(text,"AI");
+      engine.respond(data.pose?.emotion==="laughing"?"LAUGHING":data.emotion,text,5,data.displayDurationMs);
+      answer(text,"Local",undefined,data);
     },signal);
     function chat({detail:{account:user,payload}}){
       if(enabled.current || account!==user || payload?.roomId!==id || payload.action!=="SEND") return;
@@ -95,6 +96,7 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
       engine.ask(text);
       answer(text,"Bot cục bộ",m.sequence);
     }
+    events.addEventListener("ray-thinking",({detail})=>{if(detail.roomId===id) think(detail.active);},{signal});
     events.addEventListener("activity",react);
     events.addEventListener("confirmed",react);
     chatEvents.addEventListener("chat",chat,{signal});
@@ -116,11 +118,11 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
   useEffect(()=>{
     if(auto && song) controller.current.comment(opinion(song));
   },[auto,song]);
-  const mood=pose?.emotion||(playing?"VIBING":sleep?"SLEEPY":"IDLE");
+  const mood=thinking?"THINKING":pose?.emotion||(playing?"VIBING":sleep?"SLEEPY":"IDLE");
   return <section className="ray" data-mood={mood} data-mode={mode}>
     {mode!=="off" && <RayModel key={mode} mood={mood} touch={part=>controller.current.touch(part)} lite={mode==="lite"}/>}
     <div className="ray-talk">
-      <strong><Radio size={14}/> RAY · {ai?"AI":"Bot cục bộ"}</strong>
+      <strong><Radio size={14}/> RAY · {ai?"Local 2.0":"Bot cục bộ"}</strong>
       {mode!=="off" && <div aria-live="polite">{(!chatOpen && pose?.message)||"Gọi @RAY trong chat hoặc hỏi về bài này."}</div>}
       <div className="ray-actions">
         <button onClick={openRay}>Chat với RAY</button>

@@ -1,6 +1,6 @@
 import {useDispatch} from "react-redux";
 import {clearCurrentUser} from "../features/auth/authSlice";
-import {isRayQuestion,validRay} from "./rayEngine";
+import {isRayQuestion,rayFailure,validRay} from "./rayEngine";
 import {useCallback,useEffect,useReducer,useRef,useState} from "react";
 import {chatEvents,forwardChat,roomChatApi} from "../services/roomChatApi";
 import {roomConnected} from "../services/roomsApi";
@@ -154,35 +154,47 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
     setReply(id);
     setError("");
   }
-  async function askRay({api,signal},messageId) {
+  const [resetStatus,setResetStatus]=useState("");
+  async function clearRayContext(){
+    const {api,signal}=scope.current;
+    if(signal.aborted || asking || saving.current || resetStatus==="pending") return;
+    setResetStatus("pending");
+    try {
+      await api.clearRayContext();
+      if(!signal.aborted) setResetStatus("done");
+    } catch(err) {
+      if(signal.aborted) return;
+      if(err.response?.status===401) dispatchAuth(clearCurrentUser());
+      setResetStatus("failed");
+    }
+  }
+  async function askRay({api,signal},messageId,options) {
+    setResetStatus("");
     setAsking(n=>n+1);
     setRayError("");
     try {
-      const result=await api.askRay(messageId);
+      const result=await api.askRay(messageId,options);
       if(signal.aborted) return;
-      if(result?.roomId!==roomId || !validRay(result)) throw new Error("Invalid RAY response");
+      if(result?.roomId!==roomId || (result.messageId!=null && result.messageId!==messageId) || !validRay(result)) throw new Error("Invalid RAY response");
       forwardChat("mascot",account,result);
     } catch(err) {
       if(signal.aborted) return;
       const status=err.response?.status;
       if(status===401) return dispatchAuth(clearCurrentUser());
       if(status===404) window.dispatchEvent(new CustomEvent("listening-room"));
-      setRayError(({
-        403:"RAY không thể trả lời câu này.",
-        404:"Tin nhắn hoặc phòng không còn khả dụng.",
-        429:"Câu hỏi đã gửi hoặc đã đạt giới hạn. Hãy chờ một chút."
-      })[status] || "RAY tạm thời chưa trả lời được.");
+      const timeout=!err.response && ["ECONNABORTED","ETIMEDOUT"].includes(err.code);
+      setRayError(timeout?rayFailure(503,"RAY_TIMEOUT"):rayFailure(status,err.response?.data?.code));
     } finally {
       if(!signal.aborted) setAsking(n=>n-1);
     }
   }
 
-  async function send(poll,approvedDraft,outgoing=draft) {
+  async function send(poll,approvedDraft,outgoing=draft,options,mentions) {
     if(saving.current || scope.current?.signal.aborted) return;
     const text=poll||outgoing.trim();
     if(poll && text!==draft) {pending.current=null;setDraft(text);setReply(null);setMoment(null);}
     if(!text || sending || pending.current?.attempts>=3) return;
-    const request=pending.current?.rayOpen===rayOpen && pending.current.body.text===text ? pending.current : {rayOpen,body:{text,clientId:token(),...(!rayOpen&&!poll&&moment?{moment}:{}),...(!rayOpen&&!poll&&reply?{replyTo:reply}:{})},attempts:0};
+    const request=pending.current?.rayOpen===rayOpen && pending.current.body.text===text ? pending.current : {rayOpen,body:{text,clientId:token(),...(mentions?.length?{mentions}:{}),...(!rayOpen&&!poll&&moment?{moment}:{}),...(!rayOpen&&!poll&&reply?{replyTo:reply}:{})},attempts:0};
     pending.current=request;
     request.attempts++;
     saving.current=true;
@@ -195,7 +207,7 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
         receive([data],true);
         if(!poll && isRayQuestion(text)) {
           if(approvedDraft===outgoing && request.body.text===text && data?._id) {
-            void askRay(scope.current,data._id);
+            void askRay(scope.current,data._id,options);
           } else if(approvedDraft===undefined) {
             forwardChat("ray-sent",account,{roomId,message:data,action:"SEND"});
           }
@@ -227,7 +239,7 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
     }
   }
   const load=useCallback(older=>scope.current.load(older),[]);
-  return {...chat,asking,rayError,writers:Object.keys(writers),history,emojis,error,draft,reply:rayOpen?null:reply,sending,blocked,
+  return {...chat,clearRayContext,resetStatus,asking,rayError,writers:Object.keys(writers),history,emojis,error,draft,reply:rayOpen?null:reply,sending,blocked,
     moment:rayOpen?null:moment,attach:value=>{pending.current=null;setBlocked(false);setError("");setMoment(value);},
     edit,quote,send,change,read:()=>dispatch({type:"open"}),load};
 }

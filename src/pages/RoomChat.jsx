@@ -1,3 +1,5 @@
+import {roomMentions} from "../contexts/roomMentions";
+import RayCards from "./RayCards";
 import {isRayQuestion} from "./rayEngine";
 import LivePoll from "./LivePoll";
 import {useContext} from "react";
@@ -99,10 +101,31 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
   const [muted,mute]=useState(false);
   const c=useRoomChat(roomId,account,disconnect,panel,rayOpen);
   const outgoing=rayOpen && !/^@ray(?:\s|$)/i.test(c.draft.trim()) ? "@RAY "+c.draft : c.draft;
-  const invalid=rayOpen && (!isRayQuestion(outgoing) || outgoing.trim().length>500);
-  const [answers,setAnswers]=useState([]);
+  const members=features?.mentions && !rayOpen ? room.members
+    .filter(id=>names[id]?.username && names[id].isActive!==false)
+    .map(userId=>({userId,username:names[userId].username})) : [];
+  const limit=features?.maxMentionUsers??5;
+  const {mentions,overLimit}=roomMentions(outgoing.trim(),members,limit);
+  const invalid=overLimit || rayOpen && (!isRayQuestion(outgoing) || outgoing.trim().length>500);
+  const [receivedAnswers,setAnswers]=useState([]);
   const [dismissedTag,dismissTag]=useState(false);
   const showTag=!rayOpen && !dismissedTag && !menu && !c.sending && /^\s*@(?:r(?:ay?)?)?$/i.test(c.draft);
+  const [caret,setCaret]=useState(0);
+  const query=members.length>0 && !dismissedTag && !menu && !c.sending &&
+    /(?:^|\s)@\{?([^@{}\s]*)$/u.exec(c.draft.slice(0,caret));
+  const choices=query?members.filter(m=>m.userId!==account &&
+    m.username.toLowerCase().startsWith(query[1].toLowerCase())):[];
+  function tagMember(username){
+    const start=c.draft.lastIndexOf("@",caret-1);
+    const token=/\s/.test(username)||/^ray$/i.test(username)?"@{"+username+"}":"@"+username;
+    const prefix=c.draft.slice(0,start)+token+" ";
+    const tail=c.draft.slice(caret);
+    const next=prefix+tail.replace(c.draft.startsWith("@{",start)?/^}? ?/:/^ ?/,"");
+    if(next.length>500) return;
+    suggest(next);
+    dismissTag(true);
+    requestAnimationFrame(()=>input.current?.setSelectionRange(prefix.length,prefix.length));
+  }
   const taggedDraft="@RAY "+c.draft.trimStart().replace(/^@(?:r(?:ay?)?)?(?:\s+|$)/i,"");
   function tagRay(){
     if(c.sending || taggedDraft.length>500) return;
@@ -111,16 +134,26 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
   }
   const [approval,setApproval]=useState(null);
   const consentDialog=useRef(null);
+  const [remember,setContext]=useState(true);
+  const [personalize,setPersonalize]=useState(false);
+  useEffect(()=>{
+    events.dispatchEvent(new CustomEvent("ray-thinking",{detail:{roomId,active:c.asking>0}}));
+  },[events,roomId,c.asking]);
   const ai=features?.mascotAI===true;
   function decide(choice){
     const draft=approval;
     setApproval(null);
     consentDialog.current.close();
     if(choice==="cancel" || draft!==outgoing || !ai || !open) return;
-    c.send(undefined,choice==="ask"?draft:null,outgoing);
+    c.send(undefined,choice==="ask"?draft:null,outgoing,{useContext:remember,personalize},mentions);
   }
   const actions=useMessageActions(panel);
   const byId=new Map(c.messages.map(m=>[m._id,m]));
+  // The socket may deliver an answer before the original chat arrives.
+  const answers=receivedAnswers.map(a=>{
+    const question=byId.get(a.messageId);
+    return question ? {...a,after:question.sequence,at:Math.max(a.at,Date.parse(question.createdAt)||0)} : a;
+  });
   const selected=byId.get(actions.active?.id);
   const [wide,setWide]=useState(()=>matchMedia("(min-width:761px)").matches);
   const nextAnswer=useRef(0);
@@ -167,7 +200,7 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
   },[c.draft,open,rayOpen]);
   const escape=useEffectEvent(e=>{
     if(e.key!=="Escape" || e.isComposing || e.defaultPrevented || document.querySelector("dialog:modal")) return;
-    if(showTag) dismissTag(true);
+    if(showTag || choices.length) dismissTag(true);
     else if(actions.active) actions.dismiss();
     else if(menu) setMenu("");
     else close();
@@ -180,8 +213,10 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
     return ()=>window.removeEventListener("keydown",escape);
   },[open,rayOpen]);
   const writers=c.writers.map(id=>names[id]?.username||"Thành viên");
-  const triggerButton=<button ref={trigger} className="rc-trigger" aria-expanded={open} aria-label="Trò chuyện trong phòng" title="Trò chuyện trong phòng" onClick={open&&!embedded?close:show} aria-pressed={open}>
-      <MessageCircle size={17}/>{embedded?"Trò chuyện":""}{pollOpen && <i className="pv-dot" title="Đang có bình chọn" aria-label="Đang có bình chọn"/>}{!!c.unseen.length && <b key={c.unseen.length}>{c.unseen.length}</b>}
+  const mentioned=c.unseen.filter(id=>byId.get(id)?.mentions?.some(m=>m.userId===account)).length;
+  const chatLabel=mentioned?"Trò chuyện trong phòng · "+mentioned+" tin nhắc bạn":"Trò chuyện trong phòng";
+  const triggerButton=<button ref={trigger} className="rc-trigger" aria-expanded={open} aria-label={chatLabel} title={chatLabel} onClick={open&&!embedded?close:show} aria-pressed={open}>
+      <MessageCircle size={17}/>{embedded?"Trò chuyện":""}{pollOpen && <i className="pv-dot" title="Đang có bình chọn" aria-label="Đang có bình chọn"/>}{!!c.unseen.length && <b key={c.unseen.length}>{c.unseen.length}{mentioned>0 && " · @"+mentioned}</b>}
     </button>;
   return <>
     {embedded?createPortal(triggerButton,dock):triggerButton}
@@ -198,8 +233,16 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
       <h2 id="ray-question">Gửi câu hỏi này cho RAY?</h2>
       <blockquote>{approval}</blockquote>
       <p>Tin nhắn và câu trả lời của RAY hiển thị cho cả phòng. AI sẽ nhận câu hỏi đã lọc và có thể nhận tên bài, nghệ sĩ, thể loại, trạng thái phát cùng thông tin tối đa 5 bài gợi ý. Đừng nhập thông tin riêng tư.</p>
+      <label><input type="checkbox" checked={remember} onChange={e=>setContext(e.target.checked)}/> Nhớ bộ lọc và bài gợi ý trong phòng tối đa 10 phút. Bỏ chọn để xóa khi hỏi.</label>
+      <label><input type="checkbox" checked={personalize} onChange={e=>setPersonalize(e.target.checked)}/> Dùng lịch sử nghe và yêu thích của tôi cho gợi ý công khai lần này.</label>
+      <div className="ray-memory">
+        <button type="button" disabled={!!c.asking || c.resetStatus==="pending"} onClick={c.clearRayContext}>
+          {c.resetStatus==="pending"?"Đang xóa…":"Xóa bộ nhớ gợi ý của tôi"}
+        </button>
+        <small role="status">{c.resetStatus==="done"?"Đã xóa bộ nhớ gợi ý trong phòng. Tin nhắn vẫn được giữ.":c.resetStatus==="failed"?"Không xóa được bộ nhớ. Hãy thử lại.":"Chỉ áp dụng trong phòng này. Tin nhắn vẫn được giữ."}</small>
+      </div>
       <footer>
-        <button type="button" onClick={()=>decide("ask")}>Gửi và hỏi RAY</button>
+        <button type="button" disabled={c.resetStatus==="pending"} onClick={()=>decide("ask")}>Gửi và hỏi RAY</button>
         <button type="button" onClick={()=>decide("chat")}>Chỉ gửi chat</button>
         <button type="button" autoFocus onClick={()=>decide("cancel")}>Hủy</button>
       </footer>
@@ -228,11 +271,11 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
         <form onSubmit={e=>{e.preventDefault();
           if(invalid || c.sending || c.blocked || approval!==null) return;
           if(ai && isRayQuestion(outgoing)){
-            setApproval(outgoing);
+            setPersonalize(false);setApproval(outgoing);
             consentDialog.current.showModal();
             consentDialog.current.querySelector("button:last-child").focus();
-          } else c.send(undefined,undefined,outgoing);}}>
-          <div className="rc-status">{c.asking>0?<small role="status">Đang chờ RAY…</small>:c.rayError?<small role="alert">{c.rayError}</small>:invalid && c.draft?<small>Nhập câu hỏi tối đa 495 ký tự</small>:isRayQuestion(outgoing)&&!c.error?<small>{ai?"RAY · AI · Cần đồng ý trước khi gửi":"Gửi công khai trong phòng · RAY trả lời tại thiết bị"}</small>:c.error?<small role="alert">{c.error}</small>:!!writers.length &&
+          } else c.send(undefined,undefined,outgoing,undefined,mentions);}}>
+          <div className="rc-status">{c.asking>0?<small role="status">Đang chờ RAY…</small>:c.rayError?<small role="alert">{c.rayError}</small>:overLimit?<small role="alert">Tối đa {limit} thành viên và 100 lượt nhắc.</small>:invalid && c.draft?<small>Nhập câu hỏi tối đa 495 ký tự</small>:isRayQuestion(outgoing)&&!c.error?<small>{ai?"RAY Local · Cần đồng ý trước khi gửi":"Gửi công khai trong phòng · RAY trả lời tại thiết bị"}</small>:c.error?<small role="alert">{c.error}</small>:!!writers.length &&
             <small role="status">{writers.join(", ")} đang nhập<i/><i/><i/></small>}</div>
           {c.reply && <div className="rc-preview"><blockquote>{preview(byId.get(c.reply))}</blockquote>
             <button type="button" disabled={c.sending} aria-label="Hủy trả lời" onClick={()=>c.quote(null)}><X size={16}/></button></div>}
@@ -243,10 +286,14 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
               setMenu("");
             }}>{emoji}</button>)}</div>}
           {c.moment && <div className="rc-preview"><blockquote>♫ {formatPlaybackTime(c.moment.positionMs/1000)} · {room.queue[0]?._id===c.moment.queueItemId?song?.title:"Bài đã đổi"}</blockquote><button type="button" disabled={c.sending} onClick={()=>c.attach(null)}>Bỏ mốc</button></div>}
-          {showTag && <div className="rc-menu ray-mention">
-            <button type="button" onMouseDown={e=>e.preventDefault()} onClick={tagRay}>
-              <Radio size={20}/><strong>@RAY</strong><span>{ai?"Trợ lý AI":"Bot cục bộ"} · Hỏi trong phòng</span>
-            </button>
+          {(showTag || choices.length>0) && <div className="rc-menu ray-mention" data-lenis-prevent>
+            {showTag && <button type="button" onMouseDown={e=>e.preventDefault()} onClick={tagRay}>
+              <Radio size={20}/><strong>@RAY</strong><span>{ai?"RAY Local":"Bot cục bộ"} · Hỏi trong phòng</span>
+            </button>}
+            {choices.map(({userId,username})=><button key={userId} type="button"
+              onMouseDown={e=>e.preventDefault()} onClick={()=>tagMember(username)}>
+              <strong>@{username}</strong><span>Thành viên</span>
+            </button>)}
           </div>}
           <div className="rc-compose">
             {!rayOpen && features?.momentToleranceMs && song && length>0 && room.queue[0] && <button type="button" disabled={c.sending} aria-label="Gắn mốc nhạc" title="Gắn mốc nhạc hiện tại" onClick={()=>{
@@ -255,8 +302,9 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
             }}><Music2 size={18}/></button>}
             <button type="button" className="rc-toggle" aria-label="Chọn emoji" aria-expanded={menu==="emoji"} onClick={()=>setMenu(menu==="emoji"?"":"emoji")}><Smile size={21}/></button>
             <textarea ref={input} aria-label="Tin nhắn" rows={1} readOnly={c.sending} maxLength={500}
-              placeholder={rayOpen?"Hỏi RAY về âm nhạc…":"Nhắn tin hoặc gõ @ để hỏi RAY"} value={c.draft} onChange={e=>{dismissTag(false);c.edit(e.target.value);}}
+              placeholder={rayOpen?"Hỏi RAY về âm nhạc…":"Nhắn tin hoặc gõ @ để nhắc tên"} value={c.draft} onSelect={e=>setCaret(e.currentTarget.selectionStart)} onChange={e=>{setCaret(e.target.selectionStart);dismissTag(false);c.edit(e.target.value);}}
               onKeyDown={e=>{
+                if(!showTag && choices.length && e.key==="Tab" && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();tagMember(choices[0].username);return;}
                 if(showTag && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode!==229 &&
                     (e.key==="Tab" || (e.key==="Enter" && !/ray$/i.test(c.draft)))){
                   e.preventDefault();
@@ -295,7 +343,7 @@ function RayThread({answers,messages,account,ai,open,suggest,busy}){
     <div role="log" aria-label="Hội thoại với RAY">
       {items.map(item=><div className="ray-line" data-bot={!!item.bot} key={item.id}>
         <b>{item.bot?"RAY · "+item.bot:item.author}</b>
-        <div>{item.text}</div>
+        <div>{item.text}</div><RayCards cards={item.cards}/>
       </div>)}
     </div>
     {!busy && <div className="ray-prompts">

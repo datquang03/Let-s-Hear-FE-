@@ -174,3 +174,10 @@
 
 .rc-list .ray-line {overflow-wrap:anywhere;flex:none}
 .rc-panel .ray-line button {display:block;color:#efce99;font-size:12px;padding:0;text-decoration:underline}
+
+.ray-consent label {display:flex;gap:9px;margin-top:12px;font-size:14px;align-items:baseline}
+.ray-consent input {accent-color:#f4d6a7}
+.ray-memory {margin-top:12px;border-top:1px solid #ffffff20;padding-top:8px}
+.ray-consent .ray-memory button {padding:6px 0;color:#efcd99;background:none;text-decoration:underline}
+.ray-memory small {display:block;color:#ccc3d3}
+.ray-consent button:disabled {opacity:.55}

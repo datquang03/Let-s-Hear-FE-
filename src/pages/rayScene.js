@@ -1,3 +1,4 @@
+import {studioEnergy} from "../components/studio/studioMeter";
 import * as T from "three";
 import {RoundedBoxGeometry} from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -47,17 +48,17 @@ export function mountRay(canvas,pose,pointer,lite,onFailure){
     const t=reduced.matches?0:now/1000;
     const damp=(a,b)=>T.MathUtils.damp(a,b,12,dt);
     const mood=pose.current;
-    const excited=mood==="EXCITED" || mood==="CELEBRATING";
-    const bounce=excited?.17:mood==="VIBING"?.075:.025;
+    const excited=mood==="LAUGHING" || mood==="EXCITED" || mood==="CELEBRATING";
+    const bounce=excited?.17:mood==="VIBING"?.06+studioEnergy()*.15:.025;
     ray.position.y=damp(ray.position.y,Math.sin(t*(excited?10:mood==="VIBING"?4:1.7))*bounce);
     ray.rotation.y=damp(ray.rotation.y,-.17+pointer.x*.28);
     ray.rotation.x=damp(ray.rotation.x,.1+pointer.y*.18);
     ray.rotation.z=damp(ray.rotation.z,mood==="THINKING"?.17:mood==="SLEEPY"?-.12:Math.sin(t*4)*bounce*.6);
-    antenna.rotation.z=damp(antenna.rotation.z,-.53+Math.sin(t*13)*(mood==="SURPRISED"?.46:bounce));
+    antenna.rotation.z=damp(antenna.rotation.z,-.53+Math.sin(t*13)*(mood==="ANNOYED"?.55:mood==="THINKING"?.14:mood==="SURPRISED"?.46:bounce));
     for(let i=0;i<eyes.length;i++){
       const eye=eyes[i];
       const blink=t>0 && t%4.4<.13;
-      eye.scale.y=damp(eye.scale.y,blink||mood==="SLEEPY"?.09:mood==="ANNOYED"?.38:mood==="SURPRISED"?1.4:1);
+      eye.scale.y=damp(eye.scale.y,mood==="THINKING"?.45+.35*Math.sin(t*6+i*3):blink||mood==="SLEEPY"?.09:mood==="ANNOYED"?.38:mood==="SURPRISED"?1.4:1);
       eye.rotation.z=damp(eye.rotation.z,(i?1:-1)*(mood==="ANNOYED"?.55:mood==="HAPPY"?-.35:0));
     }
     mouth.scale.y=damp(mouth.scale.y,mood==="TALKING"?1.9+Math.sin(t*18)*1.4:excited||mood==="SURPRISED"?3:1);

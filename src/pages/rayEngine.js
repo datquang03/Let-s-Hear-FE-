@@ -24,7 +24,7 @@ export function opinion(track,question=""){
 }
 
 export function rayController(emit){
-  let timer,thinking,until=0,priority=0,clicks=[],lastAuto=-Infinity;
+  let timer,thinking,until=0,priority=0,clicks=[],cooldown=0,lastAuto=-Infinity;
   function respond(emotion,message="",level=1,duration=2600){
     const now=performance.now();
     if(now<until && level<priority) return;
@@ -47,8 +47,10 @@ export function rayController(emit){
     },
     touch(part){
       const now=performance.now();
+      if(now<cooldown) return;
       clicks=clicks.filter(t=>now-t<2400);
       clicks.push(now);
+      if(clicks.length>=5) cooldown=now+3500;
       if(clicks.length>=5) respond("ANNOYED","Từ từ thôi, anten của tui chóng mặt rồi!",4);
       else if(part==="antenna") respond("SURPRISED","Bắt được sóng rồi!",4);
       else if(part==="speaker") respond("EXCITED","Bùm, bùm!",4);
@@ -96,4 +98,20 @@ export function rayInbox(roomId, show, signal) {
     }
     return true;
   };
+}
+
+const rayFailures=new Map([
+  ["RAY_NOT_CONFIGURED","Máy chủ chưa bật RAY cho phòng này."],
+  ["RAY_INVALID_RESPONSE","RAY chưa tạo được câu trả lời hợp lệ."],
+  ["RAY_TIMEOUT","RAY đã hết thời gian trả lời."],
+  ["RAY_TRACK_CHANGED","Bài hát đã thay đổi. Bạn có thể hỏi lại về bài đang phát."],
+  ["RAY_INTERNAL","RAY gặp lỗi xử lý trên máy chủ."]
+]);
+
+export function rayFailure(status,code){
+  if(status===403) return "RAY không thể trả lời câu này.";
+  if(status===404) return "Tin nhắn hoặc phòng không còn khả dụng.";
+  if(status===429) return "Câu hỏi đã gửi hoặc đã đạt giới hạn. Hãy chờ một chút.";
+  if(status===503 && rayFailures.has(code)) return rayFailures.get(code);
+  return "RAY tạm thời chưa trả lời được.";
 }

@@ -14,9 +14,10 @@ export function roomChatApi(roomId, signal) {
   };
   return {
     history: before => call("get","",undefined,{limit:30,before}),
-    askRay: async messageId => {
+    clearRayContext: () => api.delete("/rooms/"+encodeURIComponent(roomId)+"/mascot/context",{signal,timeout:10000}),
+    askRay: async (messageId,options) => {
       const {data}=await api.post("/rooms/"+encodeURIComponent(roomId)+"/mascot/ask",
-        {messageId,consent:true},{signal,timeout:10000});
+        {messageId,consent:true,useContext:options?.useContext,personalize:options?.personalize},{signal,timeout:10000});
       return data?.data;
     },
     send: body => call("post","",body),

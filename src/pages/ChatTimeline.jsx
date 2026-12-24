@@ -1,3 +1,5 @@
+import {resolvedTags} from "../utils/mentions";
+import RayCards from "./RayCards";
 import {isRayQuestion} from "./rayEngine";
 import {Link} from "react-router-dom";
 import {readPoll} from "../contexts/roomSocial";
@@ -18,6 +20,24 @@ function dayLabel(date) {
   return date.toDateString()===today.toDateString()?"Hôm qua":date.toLocaleDateString("vi-VN");
 }
 
+function MessageText({message,account}){
+  const {text,mentions}=message;
+  const parts=[];
+  let cursor=0;
+  if(isRayQuestion(text)){
+    cursor=text.indexOf("@")+4;
+    parts.push(<strong key="ray" className="ray-tag">{text.slice(0,cursor)}</strong>);
+  }
+  const tags=Array.isArray(mentions)?mentions.map(m=>({...m,user:m?.userId})):[];
+  for(const {start,end,user} of resolvedTags(text,tags)){
+    if(start<cursor || !/^[a-f0-9]{24}$/i.test(user)) continue;
+    parts.push(text.slice(cursor,start),<Link key={start} className="rc-mention"
+      to={account===user?"/profile":"/profile/"+user}>{text.slice(start,end)}</Link>);
+    cursor=end;
+  }
+  return <p>{parts}{text.slice(cursor)}</p>;
+}
+
 const MessageRow=memo(function MessageRow({message:m,original,mine,account,grouped,options}) {
   const poll=readPoll(m.text,options);
   const counts=new Map();
@@ -36,7 +56,7 @@ const MessageRow=memo(function MessageRow({message:m,original,mine,account,group
             {m.moment.coverImage && <img loading="lazy" alt="" src={getMediaUrl(m.moment.coverImage)}/>}
             <span><b>{m.moment.title}</b><small>{m.moment.artist} · {formatPlaybackTime(m.moment.positionMs/1000)}</small></span></Link>}
           {poll?<div className="pv-poll"><b>{poll.title}</b>{poll.choices.map(({emoji,label})=>
-            <button key={emoji} data-emoji={emoji} aria-pressed={m.reactions.some(r=>r.user===account&&r.emoji===emoji)}>{emoji} {label}<b>{counts.get(emoji)||0}</b></button>)}<small>Chọn một cảm xúc để bỏ phiếu</small></div>:<p>{isRayQuestion(m.text)?<><strong className="ray-tag">{m.text.trimStart().slice(0,4)}</strong>{m.text.trimStart().slice(4)}</>:m.text}</p>}
+            <button key={emoji} data-emoji={emoji} aria-pressed={m.reactions.some(r=>r.user===account&&r.emoji===emoji)}>{emoji} {label}<b>{counts.get(emoji)||0}</b></button>)}<small>Chọn một cảm xúc để bỏ phiếu</small></div>:<MessageText message={m} account={account}/>}
         </div>
         {!poll && !!counts.size && <footer>{[...counts].map(([emoji,count])=>
           <button key={emoji+count} data-emoji={emoji} aria-pressed={m.reactions.some(r=>r.emoji===emoji && r.user===account)}>
@@ -116,7 +136,7 @@ export default function ChatTimeline({answers,tagRay,tagDisabled,c,account,event
     return answers.filter(a=>a.after===after).map(a=>
       <div key={a.id} className="ray-line" data-bot="true" role="status">
         <b>RAY · {a.bot}</b>
-        <div>{a.text}<button disabled={tagDisabled} onClick={tagRay}>Trả lời</button></div>
+        <RayCards cards={a.cards}/><div>{a.text}<button disabled={tagDisabled} onClick={tagRay}>Trả lời</button></div>
       </div>);
   }
   function system(after) {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {isRayQuestion,rayInbox,opinion} from "./rayEngine.js";
+import {isRayQuestion,rayInbox,opinion,rayFailure} from "./rayEngine.js";
 
 const reply={roomId:"room",eventId:"123",message:"Hello",emotion:"VIBING",
   animation:"nod",reaction:"🎵",displayDurationMs:1500};
@@ -39,4 +39,13 @@ test("local RAY answers greetings and mood requests even with an empty queue",()
     assert.match(opinion(null,"@RAY "+greeting),/Chào bạn/);
   assert.match(opinion(null,"@RAY giờ buồn quá nghe gì giờ"),/piano/);
   assert.match(opinion({title:"Reality",artist:"Lost Frequencies"},"@ray ai hát bài này?"),/Reality — Lost Frequencies/);
+});
+
+test("Local 2.0 distinguishes service failures and ignores unknown server text",()=>{
+  const codes=["NOT_CONFIGURED","INVALID_RESPONSE","TIMEOUT","TRACK_CHANGED","INTERNAL"];
+  const notices=codes.map(code=>rayFailure(503,"RAY_"+code));
+  assert.equal(new Set(notices).size,5);
+  assert.match(notices[3],/Bài hát đã thay đổi/);
+  assert.equal(rayFailure(503,"unknown"),rayFailure());
+  assert.equal(rayFailure(403,"RAY_TIMEOUT"),rayFailure(403));
 });

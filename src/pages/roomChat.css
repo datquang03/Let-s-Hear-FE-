@@ -142,3 +142,8 @@ header .rc-menu {top:90%}
 .rc-panel .ray-mention button {width:100%;justify-content:flex-start;min-height:44px;color:var(--accent);font-size:14px}
 .ray-mention span {font-size:12px;color:var(--muted);text-align:left}
 .rc-message .ray-tag {color:#ffdc9f;background:#ebbe741a;border-radius:5px;padding:1px 3px}
+
+.rc-panel .ray-mention {display:grid;grid-template-columns:minmax(0,1fr);overscroll-behavior:contain}
+.rc-panel .ray-mention strong {overflow-wrap:anywhere;min-width:0}
+.rc-panel .ray-mention span {flex:none}
+.rc-panel .rc-message .rc-mention {color:#ffe2ac;text-decoration:underline;text-underline-offset:3px;font-weight:600}

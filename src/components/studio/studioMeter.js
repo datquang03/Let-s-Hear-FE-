@@ -1,10 +1,15 @@
 import { smoothStudioBands } from "./studioBands";
 import { createDecodedStudioMeter } from "./decodedStudioMeter";
 
+let currentSignal;
+export function studioEnergy(){
+  return currentSignal?.available ? Math.min(1,currentSignal.rms*3+currentSignal.bass*.5) : 0;
+}
 export function createStudioMeter(element) {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   const capture = element.captureStream ?? element.mozCaptureStream;
   const signal = { bass: 0, mid: 0, treble: 0, rms: 0, transient: 0, spectrum: null, waveform: null, available: false };
+  currentSignal=signal;
   if (!Context) return { read: () => signal, activate() {}, deactivate() {}, dispose() {} };
 
   if (!capture) return createDecodedStudioMeter(element, Context, signal);
