@@ -1,3 +1,4 @@
+import {submitOrder} from "../contexts/roomReorder.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {moveQueueItem} from "./queueOrder.js";
@@ -27,4 +28,24 @@ test("allows interleaving albums and rearranging tracks within a batch",()=>{
 test("returns null for no-op or missing queue items",()=>{
   assert.equal(moveQueueItem(queue,"single","single"),null);
   assert.equal(moveQueueItem(queue,"missing","current"),null);
+});
+
+test("only retry an old server rejection for a host moving one album in place", async () => {
+  const room = {queue, host:"h", account:"h", version:3};
+  const body = {action:"REORDER",version:3,itemIds:["a2","a1","single","b1","b2"]};
+  const calls = [];
+  const signal = new AbortController().signal;
+  const failure = {response:{status:400,data:{message:"Dữ liệu không hợp lệ"}}};
+  const send = async payload => {
+    calls.push(payload);
+    if (payload.action === "REORDER") throw failure;
+    return true;
+  };
+  assert.equal(await submitOrder(send,room,body,signal),true);
+  assert.deepEqual(calls[1],{action:"REORDER_ALBUM",version:3,albumBatchId:"album-a",itemIds:["a2","a1"]});
+  await assert.rejects(submitOrder(send,{...room,account:"guest"},body,signal));
+  await assert.rejects(submitOrder(send,room,{...body,itemIds:["single","a1","a2","b1","b2"]},signal));
+  failure.response.status = 409;
+  await assert.rejects(submitOrder(send,room,body,signal));
+  assert.equal(calls.length,5);
 });

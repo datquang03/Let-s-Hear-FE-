@@ -1,3 +1,4 @@
+import { submitOrder, orderError } from "./roomReorder";
 import {reactionWindow} from "./roomSocial";
 import {token} from "./playbackContract";
 import { roomChanges, reactionBudget, remoteReaction } from "./partyEvents";
@@ -56,7 +57,10 @@ export default function useRoom(account) {
     }
     const sent = Date.now();
     try {
-      const result = await roomsApi(key, path, body, signal);
+      const send = payload => roomsApi(key, path, payload, signal);
+      const result = body?.action === "REORDER"
+        ? await submitOrder(send, room, body, signal)
+        : await send(body);
       if (signal.aborted || epoch !== scope.epoch || (!entering && scope.current?._id !== key)) return;
       if (path === "/reactions") return true;
       const data = result?.data;
@@ -91,7 +95,8 @@ export default function useRoom(account) {
         toast.info("Phòng đã đóng hoặc bạn đã rời phòng.");
       } else if (write) {
         const albumError = body?.action === "ADD_ALBUM" && [400,404,409].includes(status) && error.response?.data?.message;
-        toast.error(albumError || (status === 409 ? "Phòng vừa thay đổi. Đang đồng bộ lại." : "Không thể hoàn tất yêu cầu phòng nghe."));
+        if (body?.action === "REORDER") toast.error(orderError(status, error.response?.data?.message));
+        else toast.error(albumError || (status === 409 ? "Phòng vừa thay đổi. Đang đồng bộ lại." : "Không thể hoàn tất yêu cầu phòng nghe."));
         if (path === "/commands") void request(key, "", null);
       }
     } finally {
