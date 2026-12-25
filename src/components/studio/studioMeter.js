@@ -2,6 +2,7 @@ import { smoothStudioBands } from "./studioBands";
 import { createDecodedStudioMeter } from "./decodedStudioMeter";
 
 let currentSignal;
+export function studioSignal(){return currentSignal;}
 export function studioEnergy(){
   return currentSignal?.available ? Math.min(1,currentSignal.rms*3+currentSignal.bass*.5) : 0;
 }

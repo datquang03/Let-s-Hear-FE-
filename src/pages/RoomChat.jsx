@@ -1,6 +1,6 @@
 import {roomMentions} from "../contexts/roomMentions";
 import RayCards from "./RayCards";
-import {isRayQuestion} from "./rayEngine";
+import {isRayQuestion,opinion} from "./rayEngine";
 import LivePoll from "./LivePoll";
 import {useContext} from "react";
 import {RoomSocial} from "../contexts/roomSocial";
@@ -90,7 +90,7 @@ function useViewport(panel,open,songId) {
   },[panel,open,songId]);
 }
 
-export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,host,names,disconnect,room,events,synced,song,playing,cover,open,onOpenChange}) {
+export default function RoomChat({recommend,rayOpen,dock,chatSlot,duration,roomId,account,host,names,disconnect,room,events,synced,song,playing,cover,open,onOpenChange}) {
   const length=song?.durationSeconds||duration;
   const {features}=useContext(RoomSocial);
   const panel=useRef(null);
@@ -132,20 +132,20 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
     setMenu("");
     suggest(taggedDraft);
   }
-  const [approval,setApproval]=useState(null);
-  const consentDialog=useRef(null);
   const [remember,setContext]=useState(true);
-  const [personalize,setPersonalize]=useState(false);
   useEffect(()=>{
     events.dispatchEvent(new CustomEvent("ray-thinking",{detail:{roomId,active:c.asking>0}}));
   },[events,roomId,c.asking]);
   const ai=features?.mascotAI===true;
-  function decide(choice){
-    const draft=approval;
-    setApproval(null);
-    consentDialog.current.close();
-    if(choice==="cancel" || draft!==outgoing || !ai || !open) return;
-    c.send(undefined,choice==="ask"?draft:null,outgoing,{useContext:remember,personalize},mentions);
+  const askingRay=ai && isRayQuestion(outgoing);
+  const disabled=invalid || c.sending || c.blocked || !c.draft.trim() ||
+    (askingRay && c.resetStatus==="pending");
+  function submit(choice="ask"){
+    if(!open || disabled) return;
+    setMenu("");
+    if(!askingRay) return c.send(undefined,undefined,outgoing,undefined,mentions);
+    c.send(undefined,choice==="chat"?null:outgoing,outgoing,
+      {useContext:remember,personalize:choice==="personal"},mentions);
   }
   const actions=useMessageActions(panel);
   const byId=new Map(c.messages.map(m=>[m._id,m]));
@@ -154,6 +154,10 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
     const question=byId.get(a.messageId);
     return question ? {...a,after:question.sequence,at:Math.max(a.at,Date.parse(question.createdAt)||0)} : a;
   });
+  // Only the asker sees the fallback. A late server reply supersedes it.
+  const failure=c.rayError && !answers.some(a=>a.messageId===c.rayError.messageId) ? c.rayError : null;
+  const failedQuestion=byId.get(failure?.messageId);
+  const fallback=failure?.local && failedQuestion && !failedQuestion.deletedAt;
   const selected=byId.get(actions.active?.id);
   const [wide,setWide]=useState(()=>matchMedia("(min-width:761px)").matches);
   const nextAnswer=useRef(0);
@@ -228,25 +232,6 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
         })}
       </aside>}
     </>,document.body)}
-    <dialog ref={consentDialog} className="ray-consent" aria-labelledby="ray-question"
-      onCancel={()=>setApproval(null)}>
-      <h2 id="ray-question">Gửi câu hỏi này cho RAY?</h2>
-      <blockquote>{approval}</blockquote>
-      <p>Tin nhắn và câu trả lời của RAY hiển thị cho cả phòng. AI sẽ nhận câu hỏi đã lọc và có thể nhận tên bài, nghệ sĩ, thể loại, trạng thái phát cùng thông tin tối đa 5 bài gợi ý. Đừng nhập thông tin riêng tư.</p>
-      <label><input type="checkbox" checked={remember} onChange={e=>setContext(e.target.checked)}/> Nhớ bộ lọc và bài gợi ý trong phòng tối đa 10 phút. Bỏ chọn để xóa khi hỏi.</label>
-      <label><input type="checkbox" checked={personalize} onChange={e=>setPersonalize(e.target.checked)}/> Dùng lịch sử nghe và yêu thích của tôi cho gợi ý công khai lần này.</label>
-      <div className="ray-memory">
-        <button type="button" disabled={!!c.asking || c.resetStatus==="pending"} onClick={c.clearRayContext}>
-          {c.resetStatus==="pending"?"Đang xóa…":"Xóa bộ nhớ gợi ý của tôi"}
-        </button>
-        <small role="status">{c.resetStatus==="done"?"Đã xóa bộ nhớ gợi ý trong phòng. Tin nhắn vẫn được giữ.":c.resetStatus==="failed"?"Không xóa được bộ nhớ. Hãy thử lại.":"Chỉ áp dụng trong phòng này. Tin nhắn vẫn được giữ."}</small>
-      </div>
-      <footer>
-        <button type="button" disabled={c.resetStatus==="pending"} onClick={()=>decide("ask")}>Gửi và hỏi RAY</button>
-        <button type="button" onClick={()=>decide("chat")}>Chỉ gửi chat</button>
-        <button type="button" autoFocus onClick={()=>decide("cancel")}>Hủy</button>
-      </footer>
-    </dialog>
     {createPortal(<dialog data-lenis-prevent className="rc-panel" ref={panel} open={open} aria-label="Trò chuyện trong phòng"
         onPointerDown={e=>{if(!e.target.closest(".rc-menu,.rc-toggle")) setMenu("");}}>
         <header>
@@ -258,7 +243,7 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
           {menu==="options" && <div className="rc-menu"><button onClick={()=>{mute(!muted);setMenu("");}}>{muted?"Hiện":"Ẩn"} bong bóng khi đóng chat</button>
             {host && (features?.polls ? !pollOpen : c.emojis.length>=2) && <button disabled={!features?.polls && (c.sending||!!c.draft||!!c.moment||!!c.reply)} onClick={()=>setMenu("poll")}>Tạo bình chọn</button>}</div>}
         </header>
-        {rayOpen?<RayThread {...{answers,ai,account,open}} messages={c.messages} suggest={suggest} busy={c.sending||!!c.draft}/>:<>
+        {rayOpen?<RayThread {...{recommend,answers,ai,account,open}} messages={c.messages} suggest={suggest} busy={c.sending||!!c.draft}/>:<>
         {!features?.polls && menu==="poll" && <QuickPoll emojis={c.emojis} close={()=>setMenu("")} send={c.send}/>}
         <NowPlaying {...{song,playing,cover}}/>
         {features?.polls && <LivePoll report={setPollOpen} {...{account,roomId,host}} creating={menu==="poll"} close={()=>setMenu("")}/>}
@@ -268,15 +253,27 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
             actions.dismiss();c.quote(id);input.current.focus();
           }}/>}
         </>}
-        <form onSubmit={e=>{e.preventDefault();
-          if(invalid || c.sending || c.blocked || approval!==null) return;
-          if(ai && isRayQuestion(outgoing)){
-            setPersonalize(false);setApproval(outgoing);
-            consentDialog.current.showModal();
-            consentDialog.current.querySelector("button:last-child").focus();
-          } else c.send(undefined,undefined,outgoing,undefined,mentions);}}>
-          <div className="rc-status">{c.asking>0?<small role="status">Đang chờ RAY…</small>:c.rayError?<small role="alert">{c.rayError}</small>:overLimit?<small role="alert">Tối đa {limit} thành viên và 100 lượt nhắc.</small>:invalid && c.draft?<small>Nhập câu hỏi tối đa 495 ký tự</small>:isRayQuestion(outgoing)&&!c.error?<small>{ai?"RAY Local · Cần đồng ý trước khi gửi":"Gửi công khai trong phòng · RAY trả lời tại thiết bị"}</small>:c.error?<small role="alert">{c.error}</small>:!!writers.length &&
+        {fallback && <div className="ray-line ray-private" data-bot="true" role="status">
+          <b>RAY · Dự phòng trên thiết bị · Chỉ bạn thấy</b>
+          <div>{opinion(room.queue.length?song:null,failedQuestion.text)}</div>
+        </div>}
+        <form onSubmit={e=>{e.preventDefault();submit();}}>
+          {askingRay && menu==="ray" && <div className="rc-menu ray-options">
+            <small>RAY xử lý câu hỏi và thông tin nhạc trên máy chủ. Cả phòng thấy câu hỏi và câu trả lời. Đừng nhập thông tin riêng tư.</small>
+            <label><input type="checkbox" checked={remember} onChange={e=>setContext(e.target.checked)}/>Nhớ bộ lọc và bài gợi ý tối đa 10 phút. Bỏ chọn để xóa khi hỏi.</label>
+            <button type="button" disabled={disabled} onClick={()=>submit("personal")}>Hỏi với lịch sử nghe và yêu thích của tôi lần này</button>
+            <button type="button" disabled={disabled} onClick={()=>submit("chat")}>Chỉ gửi chat</button>
+      <div className="ray-memory">
+        <button type="button" disabled={!!c.asking || c.resetStatus==="pending"} onClick={c.clearRayContext}>
+          {c.resetStatus==="pending"?"Đang xóa…":"Xóa bộ nhớ gợi ý của tôi"}
+        </button>
+        <small role="status">{c.resetStatus==="done"?"Đã xóa bộ nhớ gợi ý trong phòng. Tin nhắn vẫn được giữ.":c.resetStatus==="failed"?"Không xóa được bộ nhớ. Hãy thử lại.":"Chỉ áp dụng trong phòng này. Tin nhắn vẫn được giữ."}</small>
+      </div>
+          </div>}
+          <div className="rc-status">{c.asking>0?<small role="status">Đang chờ RAY…</small>:failure?<small role="alert">{failure.notice}</small>:overLimit?<small role="alert">Tối đa {limit} thành viên và 100 lượt nhắc.</small>:invalid && c.draft?<small>Nhập câu hỏi tối đa 495 ký tự</small>:isRayQuestion(outgoing)&&!ai&&!c.error?<small>Gửi công khai trong phòng · RAY trả lời tại thiết bị</small>:c.error?<small role="alert">{c.error}</small>:!!writers.length &&
             <small role="status">{writers.join(", ")} đang nhập<i/><i/><i/></small>}</div>
+          {askingRay && <button type="button" className="rc-toggle ray-settings" aria-expanded={menu==="ray"}
+            onClick={()=>setMenu(menu==="ray"?"":"ray")}>Công khai trong phòng · Tùy chọn RAY ▾</button>}
           {c.reply && <div className="rc-preview"><blockquote>{preview(byId.get(c.reply))}</blockquote>
             <button type="button" disabled={c.sending} aria-label="Hủy trả lời" onClick={()=>c.quote(null)}><X size={16}/></button></div>}
           {menu==="emoji" && <div className="rc-menu">{["👋","🎶","🥰","😮","🤩","💜",...c.emojis].map(emoji=>
@@ -316,14 +313,14 @@ export default function RoomChat({rayOpen,dock,chatSlot,duration,roomId,account,
                   if(!e.repeat && !c.blocked && !c.sending && c.draft.trim()) e.currentTarget.form.requestSubmit();
                 }
               }}/>
-            <button className="rc-send" aria-label="Gửi tin" disabled={invalid||c.sending||c.blocked||!c.draft.trim()}>{c.sending?"…":<Send size={18}/>}</button>
+            <button className="rc-send" data-ray={askingRay} aria-label={askingRay?"Hỏi RAY":"Gửi tin"} disabled={disabled}>{c.sending?"…":askingRay?"Hỏi RAY":<Send size={18}/>}</button>
           </div>
         </form>
       </dialog>,embedded?chatSlot:document.body)}
   </>;
 }
 
-function RayThread({answers,messages,account,ai,open,suggest,busy}){
+function RayThread({recommend,answers,messages,account,ai,open,suggest,busy}){
   const list=useRef(null);
   const questions=messages.filter(m=>!m.deletedAt && m.text && isRayQuestion(m.text)).map(m=>({
     at:Date.parse(m.createdAt),id:m._id,author:m.sender?._id===account?"Bạn":nameOf(m),
@@ -338,7 +335,7 @@ function RayThread({answers,messages,account,ai,open,suggest,busy}){
     <div className="ray-intro">
       <Radio size={26}/>
       <strong>{ai?"RAY · Trợ lý âm nhạc":"RAY · Bot cục bộ"}</strong>
-      <p>Cả phòng xem được câu hỏi của bạn. Câu trả lời chỉ lưu trong lần tham gia này.</p>
+      <p>{recommend?"Chọn một chủ đề rồi nhấn Hỏi RAY để nhận gợi ý công khai.":"Cả phòng xem được câu hỏi của bạn. Câu trả lời chỉ lưu trong lần tham gia này."}</p>
     </div>
     <div role="log" aria-label="Hội thoại với RAY">
       {items.map(item=><div className="ray-line" data-bot={!!item.bot} key={item.id}>
@@ -347,7 +344,7 @@ function RayThread({answers,messages,account,ai,open,suggest,busy}){
       </div>)}
     </div>
     {!busy && <div className="ray-prompts">
-      {(ai?["Ai hát bài này?","Gợi ý bài tương tự","Tìm nhạc Pop"]:["Ai hát bài này?","Buồn thì nghe gì?","Piano hay Phonk?"]).map(q=>
+      {(recommend && ai?["Gợi ý nhạc chill","Tìm nhạc piano","Gợi ý nhạc sôi động"]:ai?["Ai hát bài này?","Gợi ý bài tương tự","Tìm nhạc Pop"]:["Ai hát bài này?","Buồn thì nghe gì?","Piano hay Phonk?"]).map(q=>
         <button type="button" key={q} onClick={()=>suggest(q)}>{q}</button>)}
     </div>}
   </div>;

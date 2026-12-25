@@ -24,5 +24,14 @@ test("rapid taps take priority over background reactions",()=>{
 test("local opinions use available music metadata",()=>{
   assert.match(opinion({genre:"Piano"}),/piano/);
   assert.match(opinion(null),/hàng đợi/);
+  assert.match(opinion(null,"@RAY Gợi ý bài tương tự"),/so sánh/);
+  assert.match(opinion(null,"@RAY ê"),/Chào/);
   assert.match(opinion({},"Piano hay phonk?"),/bình chọn/);
+});
+test("local RAY handles its sample banter without fabricating music results",()=>{
+  assert.match(opinion(null,"@RAY Tao đẹp trai không?"),/chấm nhan sắc/);
+  assert.match(opinion(null,"@RAY RAY biết yêu không?"),/bắt sóng tình yêu/);
+  assert.match(opinion(null,"@RAY Sao mày lag vậy?"),/kiểm tra kết nối/);
+  assert.match(opinion(null,"@RAY Cho tao bài nhạc chill"),/chưa tra được bài cụ thể/);
+  assert.match(opinion(null,"@RAY Mày ngu quá"),/giả vờ không nghe/);
 });

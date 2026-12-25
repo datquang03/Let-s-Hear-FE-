@@ -51,5 +51,5 @@ export function createMixer() {
     void context?.close();
     context = null;
   }
-  return { unlock, apply, dispose, setVolume };
+  return { unlock, apply, dispose, setVolume, isConnected: element => slots.has(element) };
 }

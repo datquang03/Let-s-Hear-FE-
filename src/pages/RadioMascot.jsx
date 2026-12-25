@@ -1,44 +1,34 @@
+import {lineBank,rayPersonality} from "./rayLines";
+import "./rayStage.css";
 import {RoomSocial} from "../contexts/roomSocial";
 import {useContext,useEffect,useRef,useState} from "react";
 import {Radio,Settings2} from "lucide-react";
 import {opinion,rayController,isRayQuestion,rayInbox} from "./rayEngine";
 import {chatEvents} from "../services/roomChatApi";
 
-function RayModel({mood,touch,lite}){
-  const canvas=useRef(null);
-  const pose=useRef(mood);
-  const [ready,setReady]=useState(false);
-  const [failed,fail]=useState(false);
-  const pointer=useRef({x:0,y:0});
-  useEffect(()=>{pose.current=mood;},[mood]);
+function RayModel({lite,...state}){
+  const root=useRef(null);
+  const props=useRef(state);
+  useEffect(()=>{props.current=state;});
   useEffect(()=>{
-    if(failed) return;
     let cancelled=false,dispose;
     import("./rayScene").then(({mountRay})=>{
-      if(cancelled) return;
-      dispose=mountRay(canvas.current,pose,pointer.current,lite,()=>fail(true));
-      if(dispose) setReady(true);
-    }).catch(()=>{if(!cancelled) fail(true);});
+      if(!cancelled) dispose=mountRay(root.current,props,lite);
+    });
     return ()=>{cancelled=true;dispose?.();};
-  },[lite,failed]);
-  return <div className="ray-model" onPointerMove={e=>{
-    const rect=e.currentTarget.getBoundingClientRect();
-    pointer.current.x=(e.clientX-rect.left)/rect.width-.5;
-    pointer.current.y=(e.clientY-rect.top)/rect.height-.5;
-  }} onPointerLeave={()=>{pointer.current.x=pointer.current.y=0;}}>
-    {(!ready||failed) && <div className="ray-flat"><i>{({ANNOYED:">_ <",SLEEPY:"– · –",SURPRISED:"O o O",THINKING:"· · ·",HAPPY:"^ ‿ ^"})[mood]||"• ◡ •"}</i>◉</div>}
-    <canvas hidden={failed} ref={canvas} aria-hidden="true"/>
-    <button aria-label="Chào RAY" onClick={()=>touch("body")}/>
-    <button aria-label="Chạm anten" onClick={()=>touch("antenna")}/>
-    <button aria-label="Chạm loa" onClick={()=>touch("speaker")}/>
+  },[lite]);
+  return <div className="ray-model" tabIndex={0} role="button" ref={root}
+    aria-label="Chào RAY" title="Kéo để di chuyển, vuốt đầu, chạm anten hoặc xoay núm">
+    <div className="ray-flat"><i>{({ANNOYED:">_ <",GRUMPY:"¬_¬",DIZZY:"@_@",SLEEPY:"– · –",SURPRISED:"O o O",THINKING:"· · ·",HAPPY:"^ ‿ ^",SMILING:"^ ‿ ^"})[state.mood]||"• ◡ •"}</i>◉</div>
+    <canvas aria-hidden="true"/>
   </div>;
 }
 
-export default function RadioMascot({room,openRay,chatOpen,song,account,events,playing}){
+export default function RadioMascot({room,openRay,song,account,events,playing}){
   const {features}=useContext(RoomSocial);
   const ai=features?.mascotAI===true;
   const [pose,set]=useState(null);
-  const [thinking,think]=useState(false);
+  const [thinking,think]=useState("");
   const [mode,choose]=useState(()=>{
     try {
       const saved=localStorage.getItem("lh-ray-mode");
@@ -46,7 +36,35 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
     } catch { /* Storage can be disabled. */ }
     return navigator.hardwareConcurrency<=4?"lite":"full";
   });
-  const [auto,toggle]=useState(false);
+  const [auto,toggle]=useState(true);
+  const [roam,setRoam]=useState(false);
+  const [reset,home]=useState(0);
+  const [style,setStyle]=useState(()=>{
+    try {
+      const saved=JSON.parse(localStorage.getItem("lh-ray-personality"));
+      if(typeof saved?.slangEnabled==="boolean" && typeof saved.profanityEnabled==="boolean" &&
+        Number.isFinite(saved.profanityLevel) && saved.profanityLevel>=0 && saved.profanityLevel<=1)
+        return {slangEnabled:saved.slangEnabled,profanityEnabled:saved.profanityEnabled,profanityLevel:saved.profanityLevel};
+    } catch { /* Optional preferences. */ }
+    const {slangEnabled,profanityEnabled,profanityLevel}=rayPersonality;
+    return {slangEnabled,profanityEnabled,profanityLevel};
+  });
+  const prefs=useRef(style);
+  function updateStyle(change){
+    const next={...style,...change};
+    prefs.current=next;
+    setStyle(next);
+    try{localStorage.setItem("lh-ray-personality",JSON.stringify(next));}catch{ /* Session only */ }
+  }
+  const [line]=useState(()=>{
+    const pick=lineBank();
+    return key=>pick(key,prefs.current);
+  });
+  const lastTouch=useRef(0);
+  const lastInvite=useRef(-Infinity);
+  const lastReaction=useRef(-Infinity);
+  const previous=useRef({track:song?._id,playing});
+  const track=song?._id;
   const [sleep,rest]=useState(false);
   const controller=useRef(null);
   const enabled=useRef(ai);
@@ -69,9 +87,15 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
     function react({detail:d}){
       if(d.roomId!==id || document.hidden) return;
       awake();
-      if(d.combo) engine.respond("EXCITED",d.emoji+" Cả phòng cùng nhịp!",2);
-      else if(d.action==="đã tham gia") engine.respond("SURPRISED","Có bạn mới kìa!",2);
-      else if(d.emoji) engine.respond("HAPPY","",1,1400);
+      const event=({
+        "đã tham gia":"memberJoin","đã rời phòng":"memberLeave",
+        "đã thêm một bài":"queueAdded","đã bình chọn":"vote"
+      })[d.action];
+      if(d.combo) engine.respond("CELEBRATING",line("celebrate"),2);
+      else if(event) engine.respond(event==="memberJoin"?"SURPRISED":"HAPPY",line(event),2);
+      else if(d.emoji && performance.now()-lastReaction.current>14000){
+        lastReaction.current=performance.now();engine.respond("HAPPY",line("reaction"),1,2200);
+      }
     }
     const seen=new Set();
 
@@ -96,7 +120,11 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
       engine.ask(text);
       answer(text,"Bot cục bộ",m.sequence);
     }
-    events.addEventListener("ray-thinking",({detail})=>{if(detail.roomId===id) think(detail.active);},{signal});
+    events.addEventListener("ray-thinking",({detail})=>{if(detail.roomId===id) think(detail.active?(line("thinking")||"Đang nghĩ…"):"");},{signal});
+    window.addEventListener("listening-room",({detail})=>{
+      if(typeof detail?.connection==="boolean" && !document.hidden)
+        engine.respond(detail.connection?"HAPPY":"CONFUSED",line(detail.connection?"connected":"reconnect"),1);
+    },{signal});
     events.addEventListener("activity",react);
     events.addEventListener("confirmed",react);
     chatEvents.addEventListener("chat",chat,{signal});
@@ -110,31 +138,73 @@ export default function RadioMascot({room,openRay,chatOpen,song,account,events,p
       events.removeEventListener("confirmed",react);
       controllerAbort.abort();
     };
-  },[account,id,events]);
+  },[account,id,events,line]);
   useEffect(()=>{
     if(peak>=3 && peak>lastPeak.current) controller.current.respond("CELEBRATING",peak+" phiếu cho một bài rồi!",3);
     lastPeak.current=peak;
   },[peak]);
   useEffect(()=>{
-    if(auto && song) controller.current.comment(opinion(song));
-  },[auto,song]);
+    const before=previous.current;
+    previous.current={track,playing};
+    if(!auto || mode==="off" || document.hidden) return;
+    if(track && before.track!==track) controller.current.comment(line("change"));
+    else if(before.playing!==playing) controller.current.comment(line(playing?"start":"pause"));
+  },[track,playing,auto,mode,line]);
+  useEffect(()=>{
+    if(!auto || playing || mode==="off" || thinking || pose) return;
+    function invite(){
+      const now=performance.now();
+      if(document.hidden || now-lastTouch.current<30000 || now-lastInvite.current<210000) return;
+      lastInvite.current=now;
+      const text=line(room.queue.length?"pause":"empty");
+      if(text) controller.current.respond("MUSIC_REQUEST",text,1,9000);
+    }
+    const timer=setInterval(invite,45000);
+    return ()=>clearInterval(timer);
+  },[auto,playing,mode,thinking,line,pose,room.queue.length]);
+  function say(key,face){
+    lastTouch.current=performance.now();
+    rest(false);
+    controller.current.respond(face,line(key),4,2400);
+  }
   const mood=thinking?"THINKING":pose?.emotion||(playing?"VIBING":sleep?"SLEEPY":"IDLE");
-  return <section className="ray" data-mood={mood} data-mode={mode}>
-    {mode!=="off" && <RayModel key={mode} mood={mood} touch={part=>controller.current.touch(part)} lite={mode==="lite"}/>}
-    <div className="ray-talk">
-      <strong><Radio size={14}/> RAY · {ai?"Local 2.0":"Bot cục bộ"}</strong>
-      {mode!=="off" && <div aria-live="polite">{(!chatOpen && pose?.message)||"Gọi @RAY trong chat hoặc hỏi về bài này."}</div>}
-      <div className="ray-actions">
-        <button onClick={openRay}>Chat với RAY</button>
-        <details><summary aria-label="Tùy chỉnh RAY"><Settings2 size={16}/></summary>
-          <div>{[["full","3D"],["lite","3D nhẹ"],["off","Ẩn RAY"]].map(([v,label])=>
-            <button key={v} aria-pressed={mode===v} onClick={e=>{choose(v);
-              try {localStorage.setItem("lh-ray-mode",v);} catch { /* Session only. */ }
-              e.currentTarget.closest("details").open=false;}}>{label}</button>)}
-            <label><input type="checkbox" checked={auto} onChange={e=>toggle(e.target.checked)}/> Bình luận khi đổi bài</label>
-          </div>
-        </details>
+  const visible=mode!=="off";
+  const invite=mood==="MUSIC_REQUEST";
+  return <section className="ray" data-mood={mood} data-mode={mode} data-roam={roam}>
+    {visible && <>
+      <canvas className="ray-fx" aria-hidden="true"/>
+      <div className="ray-shadow"/>
+      <RayModel key={mode} {...{mood,song,playing,roam,reset,say}} speaking={!!pose?.message && !invite && mood!=="THINKING" && mood!=="CELEBRATING"} lite={mode==="lite"}/>
+      <div className="ray-talk">
+        <strong><Radio size={14}/> RAY · {ai?"Local":"Bot cục bộ"}</strong>
+        <div aria-live="polite">{invite?<button onClick={()=>openRay(true)}>{pose.message}</button>:
+          thinking||pose?.message||"Thử vuốt đầu, kéo anten hoặc xoay núm nhé!"}</div>
       </div>
+    </>}
+    <div className="ray-actions">
+      <button onClick={()=>openRay(true)}>Gợi ý nhạc</button>
+      <button onClick={()=>openRay(false)}>Chat với RAY</button>
+      <button aria-label={visible?"Thu gọn RAY":"Hiện RAY"} onClick={()=>choose(visible?"off":"full")}>{visible?"−":"＋"}</button>
+      <details><summary aria-label="Tùy chỉnh RAY"><Settings2 size={16}/></summary>
+        <div>{[["full","3D"],["lite","Nhẹ"],["off","Ẩn RAY"]].map(([v,label])=>
+          <button key={v} aria-pressed={mode===v} onClick={()=>{choose(v);
+            try{localStorage.setItem("lh-ray-mode",v);}catch{ /* Session only */ }
+          }}>{label}</button>)}
+          <label><input type="checkbox" checked={roam} onChange={e=>setRoam(e.target.checked)}/> Di chuyển tự do</label>
+          <label><input type="checkbox" checked={auto} onChange={e=>toggle(e.target.checked)}/> Gợi ý tự động</label>
+          <fieldset className="ray-style">
+            <legend>Lời thoại trên thiết bị</legend>
+            <label><input type="checkbox" checked={style.slangEnabled} onChange={e=>updateStyle({slangEnabled:e.target.checked})}/> Tiếng lóng Gen Z</label>
+            <label><input type="checkbox" disabled={!style.slangEnabled} checked={style.profanityEnabled} onChange={e=>updateStyle({profanityEnabled:e.target.checked})}/> Chửi thề nhẹ</label>
+            <label>Mức độ · {Math.round(style.profanityLevel*100)}%
+              <input type="range" min="0" max="1" step="0.05" value={style.profanityLevel}
+                disabled={!style.slangEnabled || !style.profanityEnabled}
+                onChange={e=>updateStyle({profanityLevel:e.target.valueAsNumber})}/>
+            </label>
+          </fieldset>
+          <button onClick={e=>{setRoam(false);home(n=>n+1);e.currentTarget.closest("details").open=false;}}>Về vị trí ban đầu</button>
+        </div>
+      </details>
     </div>
   </section>;
 }

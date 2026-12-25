@@ -46,6 +46,7 @@ test("Local 2.0 distinguishes service failures and ignores unknown server text",
   const notices=codes.map(code=>rayFailure(503,"RAY_"+code));
   assert.equal(new Set(notices).size,5);
   assert.match(notices[3],/Bài hát đã thay đổi/);
-  assert.equal(rayFailure(503,"unknown"),rayFailure());
+  assert.match(rayFailure(503,"unknown"),/HTTP 503/);
+  assert.match(rayFailure(409),/409/);
   assert.equal(rayFailure(403,"RAY_TIMEOUT"),rayFailure(403));
 });

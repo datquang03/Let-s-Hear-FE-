@@ -1,4 +1,4 @@
-﻿import { useCallback, useLayoutEffect, useRef } from "react";
+import { useCallback, useLayoutEffect, useRef } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, Ellipsis, Pause, Play } from "lucide-react";
@@ -82,6 +82,7 @@ function AlbumStudio({ album, page }) {
   return <div style={{ "--album-gold": palette.accent, "--ambient": palette.ambient, "--secondary": palette.secondary }}>
     <AlbumScene album={album} tracks={tracks} active={active} loading={status === "loading"} ready={status === "ready"} />
     <section className="album-detail__songs" aria-labelledby="album-songs-heading">
+      {album.description && <p style={{whiteSpace:"pre-line",overflowWrap:"anywhere",maxWidth:"72ch",lineHeight:1.65,marginBottom:24}}>{album.description}</p>}
       <div className="album-section-title">
         <h2 id="album-songs-heading">Danh sách bài hát</h2>
         {pagination?.pages > 1 && <p>Trang {page} / {pagination.pages}</p>}

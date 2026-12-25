@@ -118,13 +118,14 @@ const artistProfileFields = [
 
 export function ArtistEditor({ artist, trigger, onClose, onSaved, Preview }) {
   const album = Boolean(Preview);
+  const fields = album ? [["description", "Mô tả album (công khai)", 2000]] : artistProfileFields;
   const entity = album ? "album" : "nghệ sĩ";
   const artworkField = album ? "coverImage" : "avatar";
   const artworkLabel = album ? "ảnh bìa" : "ảnh đại diện";
   const [progress, setProgress] = useState(null);
   const [name, setName] = useState(artist?.name ?? "");
   const [profile, setProfile] = useState(() =>
-    Object.fromEntries(artistProfileFields.map(([field]) => [field, artist?.[field] ?? ""])),
+    Object.fromEntries(fields.map(([field]) => [field, artist?.[field] ?? ""])),
   );
   const [selection, setSelection] = useState(null);
   const [remove, setRemove] = useState(false);
@@ -159,11 +160,9 @@ export function ArtistEditor({ artist, trigger, onClose, onSaved, Preview }) {
     if (!title || title.length > 100) { setError(`Tên ${entity} phải có từ 1 đến 100 ký tự.`); return; }
     const changes = {};
     if (title !== artist?.name) changes.name = title;
-    if (!album) {
-      for (const [field] of artistProfileFields) {
-        const value = profile[field].trim();
-        if (value !== (artist?.[field] ?? "")) changes[field] = value || null;
-      }
+    for (const [field] of fields) {
+      const value = profile[field].trim();
+      if (value !== (artist?.[field] ?? "")) changes[field] = value || null;
     }
     if (remove) changes[artworkField] = null;
     if (!selection && !Object.keys(changes).length) { setError(`Bạn chưa thay đổi thông tin ${entity}.`); return; }
@@ -194,7 +193,7 @@ export function ArtistEditor({ artist, trigger, onClose, onSaved, Preview }) {
 
   const label = artist ? `Chỉnh sửa ${entity}` : `Thêm ${entity}`;
   const dirty = name !== (artist?.name ?? "") || selection || remove ||
-    (!album && artistProfileFields.some(([field]) => profile[field] !== (artist?.[field] ?? "")));
+    (fields.some(([field]) => profile[field] !== (artist?.[field] ?? "")));
   const preview = selection?.url ?? (remove ? null : getMediaUrl(artist?.[artworkField]));
 
   const onPreviewLoad = event => {
@@ -218,14 +217,14 @@ export function ArtistEditor({ artist, trigger, onClose, onSaved, Preview }) {
             <label className="artist-name-label">Tên {entity} <input autoFocus required maxLength={100} value={name}
               placeholder={`Nhập tên ${entity}`} onChange={event => { setName(event.target.value); setError(""); }} /><small>{name.length}/100</small></label>
             {!album && <small>Thông tin hồ sơ bên dưới là tùy chọn và sẽ hiển thị công khai trên trang nghệ sĩ.</small>}
-            {!album && artistProfileFields.map(([field, label, maxLength]) => {
+            {fields.map(([field, label, maxLength]) => {
               const onChange = (event) => {
                 setProfile({ ...profile, [field]: event.target.value });
                 setError("");
               };
               return <label key={field} className="artist-name-label">
                 {label}
-                {field === "biography"
+                {field === "biography" || field === "description"
                   ? <textarea value={profile[field]} onChange={onChange} rows={5} maxLength={maxLength} />
                   : <input type={field === "birthDate" ? "date" : "text"} value={profile[field]} onChange={onChange} maxLength={maxLength} />}
               </label>;

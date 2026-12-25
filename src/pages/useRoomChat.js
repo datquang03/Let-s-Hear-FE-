@@ -25,7 +25,7 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
   const [sending,setSending] = useState(false);
   const dispatchAuth=useDispatch();
   const [asking,setAsking]=useState(0);
-  const [rayError,setRayError]=useState("");
+  const [rayError,setRayError]=useState(null);
   const saving=useRef(false);
   const scope = useRef(null);
   const pending = useRef(null);
@@ -141,7 +141,7 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
     pending.current=null;
     setBlocked(false);
     setError("");
-    setRayError("");
+    setRayError(null);
     setDraft(text);
     if(text.trim() && Date.now()-lastTyping.current>=3000) {
       lastTyping.current=Date.now();
@@ -171,11 +171,14 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
   async function askRay({api,signal},messageId,options) {
     setResetStatus("");
     setAsking(n=>n+1);
-    setRayError("");
+    setRayError(null);
     try {
       const result=await api.askRay(messageId,options);
       if(signal.aborted) return;
-      if(result?.roomId!==roomId || (result.messageId!=null && result.messageId!==messageId) || !validRay(result)) throw new Error("Invalid RAY response");
+      if(result?.roomId!==roomId || (result.messageId!=null && result.messageId!==messageId) || !validRay(result)) {
+        setRayError({messageId,notice:rayFailure(503,"RAY_UNEXPECTED_PAYLOAD"),local:true});
+        return;
+      }
       forwardChat("mascot",account,result);
     } catch(err) {
       if(signal.aborted) return;
@@ -183,7 +186,9 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
       if(status===401) return dispatchAuth(clearCurrentUser());
       if(status===404) window.dispatchEvent(new CustomEvent("listening-room"));
       const timeout=!err.response && ["ECONNABORTED","ETIMEDOUT"].includes(err.code);
-      setRayError(timeout?rayFailure(503,"RAY_TIMEOUT"):rayFailure(status,err.response?.data?.code));
+      const code=err.response?.data?.code;
+      const notice=timeout?rayFailure(503,"RAY_TIMEOUT"):rayFailure(status,code);
+      setRayError({messageId,notice,local:(!status || status>=500) && code!=="RAY_TRACK_CHANGED"});
     } finally {
       if(!signal.aborted) setAsking(n=>n-1);
     }

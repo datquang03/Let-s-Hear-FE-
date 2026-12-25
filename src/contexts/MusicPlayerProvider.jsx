@@ -1,3 +1,4 @@
+import { setTrackSource } from "./trackSource";
 import {RecapSignals} from "../pages/PartyRecap";
 import RoomSocialProvider from "./RoomSocialProvider";
 import useRoom from "./useRoom";
@@ -29,23 +30,6 @@ const selectAccountId = (state) => {
 
 const getAccountId = (store) => selectAccountId(store.getState());
 const FAVORITES_PAGE_SIZE = 100;
-
-function supportsAnonymousCapture(source) {
-  try {
-    const url = new URL(source);
-    return url.pathname.startsWith("/uploads/songs/") || url.protocol === "https:" &&
-      (url.hostname.endsWith(".public.blob.vercel-storage.com") || url.origin === import.meta.env.VITE_R2_PUBLIC_ORIGIN) &&
-      url.pathname.startsWith("/songs/");
-  } catch {
-    return false;
-  }
-}
-
-function setTrackSource(element, source) {
-  if (supportsAnonymousCapture(source)) element.crossOrigin = "anonymous";
-  else element.removeAttribute("crossorigin");
-  element.src = source;
-}
 
 export default function MusicPlayerProvider({ children }) {
   const requirePlayback = usePlaybackAccess();
@@ -419,7 +403,7 @@ export default function MusicPlayerProvider({ children }) {
   useEffect(() => { switchSource(); }, [activeSource, queueId]);
 
   function retryWithoutCapture(player) {
-    if (!player.hasAttribute("crossorigin") || player.currentTime > 0 || !player.error) return false;
+    if (mixer.isConnected(player) || !player.hasAttribute("crossorigin") || player.currentTime > 0 || !player.error) return false;
     const source = player.src;
     player.removeAttribute("crossorigin");
     player.src = source;
@@ -493,7 +477,7 @@ export default function MusicPlayerProvider({ children }) {
     // Retry on the incoming slot without interrupting the outgoing track.
     void next.play().catch(reason => {
       if (transitionVersion.current !== transition || reason.name === "AbortError" ||
-          !next.error || !next.hasAttribute("crossorigin")) throw reason;
+          mixer.isConnected(next) || !next.error || !next.hasAttribute("crossorigin")) throw reason;
       next.removeAttribute("crossorigin");
       next.src = source;
       return next.play();
