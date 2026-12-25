@@ -1,5 +1,7 @@
 ﻿import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
+import { Link, useMatch } from "react-router-dom";
+import { ArrowUpRight, Radio } from "lucide-react";
 import { Flip } from "gsap/Flip";
 import { ChevronUp, Disc3, ListMusic, Maximize2, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, X } from "lucide-react";
 import { useMusicPlayer } from "../contexts/musicPlayerContext";
@@ -16,6 +18,19 @@ gsap.registerPlugin(Flip);
 const animated = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const parts = node => node.querySelectorAll("[data-studio-flip-id]");
 
+function RoomReturn({ listening }) {
+  const inRoom = useMatch("/rooms");
+  const { room, synced } = listening;
+  if (!room || inRoom) return null;
+  const name = room.name || "Phòng · " + room._id.slice(-6);
+  return <Link className="mini-room-return" to="/rooms" data-synced={synced}
+    title={name} aria-label={`Quay về phòng ${name} · ${synced ? "Live" : "Mất kết nối"}`}>
+    <strong><Radio size={15} aria-hidden="true"/>{synced ? "LIVE" : "OFFLINE"}</strong>
+    <span>{name}</span>
+    <b>Về phòng <ArrowUpRight size={15} aria-hidden="true"/></b>
+  </Link>;
+}
+
 function MiniPlayerBar({ barRef, expand, open, art, gesture, hidden }) {
   const player = useMusicPlayer();
   const { song, playing, error } = player;
@@ -23,6 +38,7 @@ function MiniPlayerBar({ barRef, expand, open, art, gesture, hidden }) {
   return <aside ref={barRef} className="music-mini" aria-label="Trình phát nhạc thu nhỏ"
     data-playing={playing} data-covered={hidden} style={art.colors} {...gesture}>
     <PlayerSurface art={art}/>
+    {!hidden && <RoomReturn listening={player.listening}/>}
     <button type="button" className="mini-track" ref={expand} onClick={() => open("sheet")}
       aria-haspopup="dialog" aria-label={"Mở rộng trình phát · " + song.title + " · " + song.artist}>
       <span className="mini-cover" data-flip-id="studio-art" data-studio-flip-id="art">
@@ -31,7 +47,7 @@ function MiniPlayerBar({ barRef, expand, open, art, gesture, hidden }) {
         <span className="mini-eq" aria-hidden="true"><i/><i/><i/><i/></span>
       </span>
       <span className="mini-copy" data-flip-id="studio-title" data-studio-flip-id="title">
-        <strong key={song._id}>{player.listening.room && "Nghe chung · "}{song.title}</strong>
+        <strong key={song._id}>{song.title}</strong>
         <small>{song.artistDetails?.name || song.artist}</small>
       </span>
       <ChevronUp size={16}/>
@@ -275,6 +291,6 @@ function MiniStudioDock() {
 }
 
 export default function MusicMiniPlayer() {
-  const { song } = useMusicPlayer();
-  return song ? <MiniStudioDock/> : null;
+  const { song, listening } = useMusicPlayer();
+  return song ? <MiniStudioDock/> : <RoomReturn listening={listening}/>;
 }
