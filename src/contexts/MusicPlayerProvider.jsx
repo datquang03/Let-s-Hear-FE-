@@ -962,7 +962,7 @@ export default function MusicPlayerProvider({ children }) {
     if (player !== audio.current || !player.ended) return;
     if (room) {
       setPlaying(false);
-      if (host && room.playing) void listening.command("NEXT");
+      if (host && room.playing) void listening.trackEnded();
       return;
     }
     behavior("COMPLETE");

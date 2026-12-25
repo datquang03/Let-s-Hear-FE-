@@ -1,4 +1,5 @@
 import { submitOrder, orderError } from "./roomReorder";
+import { markEnded, flushEnded } from "./roomEnd";
 import {reactionWindow} from "./roomSocial";
 import {token} from "./playbackContract";
 import { roomChanges, reactionBudget, remoteReaction } from "./partyEvents";
@@ -42,7 +43,7 @@ export default function useRoom(account) {
     events.dispatchEvent(new CustomEvent("activity", { detail }));
   }, [events]);
 
-  async function request(key, path, body) {
+  async function request(key, path, body, autoEnd) {
     const scope = session.current;
     const { signal } = scope.controller;
     const epoch = scope.epoch;
@@ -94,13 +95,22 @@ export default function useRoom(account) {
         disconnect();
         toast.info("Phòng đã đóng hoặc bạn đã rời phòng.");
       } else if (write) {
+        const refreshed = path === "/commands" && await request(key, "", null);
+        if (refreshed && autoEnd?.retry && status === 409) {
+          scope.pendingEnd = { ...autoEnd, retry: false };
+          return;
+        }
         const albumError = body?.action === "ADD_ALBUM" && [400,404,409].includes(status) && error.response?.data?.message;
         if (body?.action === "REORDER") toast.error(orderError(status, error.response?.data?.message));
         else toast.error(albumError || (status === 409 ? "Phòng vừa thay đổi. Đang đồng bộ lại." : "Không thể hoàn tất yêu cầu phòng nghe."));
-        if (path === "/commands") void request(key, "", null);
       }
     } finally {
-      if (exclusive && !signal.aborted) { scope.lock = false; setBusy(false); if (entering) setEntering(""); }
+      if (exclusive && !signal.aborted) {
+        scope.lock = false;
+        setBusy(false);
+        if (entering) setEntering("");
+        void flushEnded(scope, request);
+      }
     }
   }
 
@@ -166,6 +176,11 @@ export default function useRoom(account) {
     track: loaded?._id === songId ? loaded : null,
     enter: (key, invite) => request(key, invite ? "/join" : "", invite ? { invite } : key ? null : {}),
     command: (action, fields = {}) => request(id, "/commands", { action, version: room.version, ...fields }),
+    trackEnded() {
+      const scope = session.current;
+      markEnded(scope, room);
+      return flushEnded(scope, request);
+    },
     events,
     react(emoji,origin) {
       const scope = session.current;
