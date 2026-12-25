@@ -26,7 +26,7 @@ function LiveReactionLayer({ events, roomId }) {
         "--twist":(Math.random()*36-18)+"deg", "--size":.89+Math.random()*.35
       };
       for (const [key,value] of Object.entries(vars)) node.style.setProperty(key,value);
-      const count = sparks+3 <= maxSparks && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 3 : 0;
+      const count = sparks+3 <= maxSparks && !root.closest("[data-reduce=true]") && !matchMedia("(prefers-reduced-motion: reduce)").matches ? 3 : 0;
       for (let i=0;i<count;i++) {
         const particle = document.createElement("i");
         particle.textContent = spark;
@@ -79,14 +79,14 @@ export function Activity({events,roomId,names}) {
     events.addEventListener("activity",update);
     return ()=>events.removeEventListener("activity",update);
   },[events,roomId,names]);
-  return <section className="lr-activity">
-    <h2>Hoạt động</h2>
+  return <details className="lr-activity" open>
+    <summary>Hoạt động</summary>
     {!list.length && <p>Hoạt động mới trong phòng sẽ hiện ở đây.</p>}
     {list.map(item=><p key={item.id}>
       {item.user && <b>{item.name || names[item.user]?.username || item.user.slice(-6)} </b>}
       {item.action || <>đã gửi {item.emoji}{item.count && " ×"+item.count}</>}
     </p>)}
-  </section>;
+  </details>;
 }
 
 export default function ReactionDock({ listening }) {

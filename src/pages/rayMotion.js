@@ -30,6 +30,8 @@ export function rhythm(){
 const bands=["bass","mid","treble","rms"];
 // eye height, brow slope, smile, lean, arm lift, knee lift, antenna, LED colour, motif
 export const faces={
+ HURT:[.08,-.62,-1.1,.14,1.7,.15,-.65,0xffafa4,"!"],
+ CRYING:[.74,-.46,-1.2,-.09,.12,.03,-.72,0x98deff,"💧"],
  IDLE:[1,0,.15,0,0,0,0,0xabf5de,"·"],
  CURIOUS:[1.13,.22,.2,.12,.4,.06,.3,0xa1ecee,"?"],
  HAPPY:[.72,.18,1,.06,.7,.15,.1,0xffdea2,"✦"],
@@ -37,6 +39,7 @@ export const faces={
  LAUGHING:[.13,.18,1,.14,1,.22,-.25,0xffc797,"✧"],
  SMILING:[.1,.06,.92,-.1,.26,.02,.13,0xffb8c4,"♥"],
  VIBING:[.6,.15,.53,.04,.45,.13,.12,0x90eee7,"♪"],
+ SINGING:[.43,.22,.88,-.04,1.35,.12,-.14,0xffdfa6,"♫"],
  DANCING:[.83,.25,.9,-.06,.8,.2,-.2,0xbfe5ff,"♫"],
  CHILL:[.38,.02,.42,.09,.12,.04,.2,0x92ded9,"♩"],
  SLEEPY:[.23,-.05,-.1,-.13,.05,.03,-.25,0xc1baf4,"z"],
@@ -59,6 +62,7 @@ export const faces={
 };
 // Presets mix lateral travel, lift, roll, arm swing, stepping and antenna flex.
 export const dances={
+ sing:[.12,.14,.105,.78,.15,.17],
  sway:[.13,.03,.12,.15,.04,.08],bob:[0,.13,.02,.15,.06,.12],
  sideStep:[.25,.1,.07,.44,.26,.12],bounce:[0,.22,.09,.65,.18,.16],
  groove:[.08,.08,.06,.3,.07,.42],disco:[.13,.1,.17,1.3,.16,.2],
@@ -70,6 +74,15 @@ export const dances={
  jump:[.02,.29,.05,1.5,.24,.25],float:[.12,.14,.06,.42,.02,.13],
  christmas:[.18,.16,.13,.89,.2,.24],cinema:[.14,.055,.1,.34,.05,.11]
 };
+export function showMicrophone(performance,singing){
+  return performance ? performance.mic===true : singing;
+}
+
+// Four beats of footwork, eight on the mic, then twelve to dance.
+export function singingAt(beat, style){
+  const bar=beat%24;
+  return style!=="spin" && bar>=4 && bar<12;
+}
 export function playlist(song){
   const text=[song?.title,song?.genre,song?.tags,song?.moods,song?.energy].join(" ");
   if(/christmas|noel|giáng sinh/i.test(text)) return ["christmas","wave","jump","clap"];

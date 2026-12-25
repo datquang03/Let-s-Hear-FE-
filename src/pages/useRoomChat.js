@@ -1,6 +1,6 @@
 import {useDispatch} from "react-redux";
 import {clearCurrentUser} from "../features/auth/authSlice";
-import {isRayQuestion,rayFailure,validRay} from "./rayEngine";
+import {askSavedRay,isRayQuestion,rayFailure} from "./rayEngine";
 import {useCallback,useEffect,useReducer,useRef,useState} from "react";
 import {chatEvents,forwardChat,roomChatApi} from "../services/roomChatApi";
 import {roomConnected} from "../services/roomsApi";
@@ -173,13 +173,14 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
     setAsking(n=>n+1);
     setRayError(null);
     try {
-      const result=await api.askRay(messageId,options);
+      const result=await askSavedRay(api.askRay,roomId,messageId,options);
       if(signal.aborted) return;
-      if(result?.roomId!==roomId || (result.messageId!=null && result.messageId!==messageId) || !validRay(result)) {
+      if(!result) {
         setRayError({messageId,notice:rayFailure(503,"RAY_UNEXPECTED_PAYLOAD"),local:true});
         return;
       }
-      forwardChat("mascot",account,result);
+      if(result.notice) setRayError({messageId,notice:result.notice,queueRejected:true});
+      forwardChat("mascot",account,result.payload);
     } catch(err) {
       if(signal.aborted) return;
       const status=err.response?.status;
@@ -210,7 +211,7 @@ export function useRoomChat(roomId,account,disconnect,dialog,rayOpen) {
       const {data}=await api.send(request.body);
       if(!signal.aborted) {
         receive([data],true);
-        if(!poll && isRayQuestion(text)) {
+        if(!poll && isRayQuestion(text) && typeof data?.text==="string" && isRayQuestion(data.text)) {
           if(approvedDraft===outgoing && request.body.text===text && data?._id) {
             void askRay(scope.current,data._id,options);
           } else if(approvedDraft===undefined) {

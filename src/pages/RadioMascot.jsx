@@ -1,30 +1,52 @@
 import {lineBank,rayPersonality} from "./rayLines";
+import "@fontsource/be-vietnam-pro/400.css";
+import "@fontsource/be-vietnam-pro/600.css";
 import "./rayStage.css";
 import {RoomSocial} from "../contexts/roomSocial";
-import {useContext,useEffect,useRef,useState} from "react";
-import {Radio,Settings2} from "lucide-react";
+import {createPortal} from "react-dom";
+import {useContext,useEffect,useId,useRef,useState} from "react";
+import {ChevronUp,MessageCircle,Minus,Music2,Radio,Settings2,X} from "lucide-react";
 import {opinion,rayController,isRayQuestion,rayInbox} from "./rayEngine";
 import {chatEvents} from "../services/roomChatApi";
 
+function RaySpeech({text,invite,openRay}){
+  const id=useId();
+  const [reading,setReading]=useState("");
+  return <div className="ray-speech">
+    <div className="ray-line-preview" aria-live="polite" aria-atomic="true">
+      {invite?<button onClick={()=>openRay(true)}>{text}</button>:<span key={text}>{text}</span>}
+    </div>
+    {text.length>20 && <button className="ray-expand" onClick={()=>setReading(text)} popoverTarget={id} aria-label="Đọc đầy đủ lời RAY" title="Đọc đầy đủ"><ChevronUp size={16}/></button>}
+    <section popover="auto" id={id} className="ray-full" aria-label="Lời RAY" data-lenis-prevent>
+      <strong>RAY</strong>
+      <button popoverTarget={id} popoverTargetAction="hide" aria-label="Đóng"><X size={16}/></button>
+      <p>{reading}</p>
+    </section>
+  </div>;
+}
+
 function RayModel({lite,...state}){
   const root=useRef(null);
+  const anchor=useRef(null);
   const props=useRef(state);
   useEffect(()=>{props.current=state;});
   useEffect(()=>{
     let cancelled=false,dispose;
     import("./rayScene").then(({mountRay})=>{
-      if(!cancelled) dispose=mountRay(root.current,props,lite);
+      if(!cancelled) dispose=mountRay(root.current,props,lite,anchor.current);
     });
     return ()=>{cancelled=true;dispose?.();};
   },[lite]);
-  return <div className="ray-model" tabIndex={0} role="button" ref={root}
+  return <><div ref={anchor} className="ray-anchor" aria-hidden="true"/>
+    {createPortal(<div className="ray-model ray-flight" tabIndex={0} role="button" ref={root}
     aria-label="Chào RAY" title="Kéo để di chuyển, vuốt đầu, chạm anten hoặc xoay núm">
     <div className="ray-flat"><i>{({ANNOYED:">_ <",GRUMPY:"¬_¬",DIZZY:"@_@",SLEEPY:"– · –",SURPRISED:"O o O",THINKING:"· · ·",HAPPY:"^ ‿ ^",SMILING:"^ ‿ ^"})[state.mood]||"• ◡ •"}</i>◉</div>
     <canvas aria-hidden="true"/>
-  </div>;
+    <span className="ray-ouch" role="status"/>
+  </div>,document.body)}</>;
 }
 
-export default function RadioMascot({room,openRay,song,account,events,playing}){
+export default function RadioMascot({room,openRay,minimized,onVisibility,reduced,song,account,events,playing}){
   const {features}=useContext(RoomSocial);
   const ai=features?.mascotAI===true;
   const [pose,set]=useState(null);
@@ -32,12 +54,12 @@ export default function RadioMascot({room,openRay,song,account,events,playing}){
   const [mode,choose]=useState(()=>{
     try {
       const saved=localStorage.getItem("lh-ray-mode");
-      if(["full","lite","off"].includes(saved)) return saved;
+      if(["full","lite"].includes(saved)) return saved;
     } catch { /* Storage can be disabled. */ }
     return navigator.hardwareConcurrency<=4?"lite":"full";
   });
   const [auto,toggle]=useState(true);
-  const [roam,setRoam]=useState(false);
+  const [roam,setRoam]=useState(true);
   const [reset,home]=useState(0);
   const [style,setStyle]=useState(()=>{
     try {
@@ -70,6 +92,8 @@ export default function RadioMascot({room,openRay,song,account,events,playing}){
   const enabled=useRef(ai);
   useEffect(()=>{enabled.current=ai;},[ai]);
   const songRef=useRef(song);
+  const offset=useRef(room.offset);
+  useEffect(()=>{offset.current=room.offset;},[room.offset]);
   const id=room._id;
   const peak=Math.max(0,...room.queue.map(item=>item.votes.length));
   const lastPeak=useRef(peak);
@@ -106,10 +130,11 @@ export default function RadioMascot({room,openRay,song,account,events,playing}){
       events.dispatchEvent(new CustomEvent("ray-answer",{detail:{id,text,bot,after,cards:data?.cards,messageId:data?.messageId}}));
     }
     const broadcast=rayInbox(id,data=>{
-      const text=(data.reaction||"")+" "+data.message;
-      engine.respond(data.pose?.emotion==="laughing"?"LAUGHING":data.emotion,text,5,data.displayDurationMs);
-      answer(text,"Local",undefined,data);
-    },signal);
+      awake();
+      const text=data.displayDurationMs ? [data.reaction,data.message].filter(Boolean).join(" ") : "";
+      engine.respond(data.pose?.emotion==="laughing"?"LAUGHING":data.emotion,text,5,data.displayDurationMs,data.act);
+      if(text) answer(text,"Local",undefined,data);
+    },signal,account,()=>Number.isFinite(offset.current)?offset.current:0);
     function chat({detail:{account:user,payload}}){
       if(enabled.current || account!==user || payload?.roomId!==id || payload.action!=="SEND") return;
       const m=payload.message;
@@ -165,32 +190,31 @@ export default function RadioMascot({room,openRay,song,account,events,playing}){
   function say(key,face){
     lastTouch.current=performance.now();
     rest(false);
-    controller.current.respond(face,line(key),4,2400);
+    if(key==="hurt") controller.current.respond(face,"đau quó",4,4400);
+    else controller.current.respond(face,line(key),4,2400);
   }
-  const mood=thinking?"THINKING":pose?.emotion||(playing?"VIBING":sleep?"SLEEPY":"IDLE");
-  const visible=mode!=="off";
-  const invite=mood==="MUSIC_REQUEST";
-  return <section className="ray" data-mood={mood} data-mode={mode} data-roam={roam}>
+  const mood=pose?.emotion||(thinking?"THINKING":playing?"VIBING":sleep?"SLEEPY":"IDLE");
+  const visible=!minimized && mode!=="off";
+  const invite=mood==="MUSIC_REQUEST" && !!pose?.message;
+  const speech=pose?.message||thinking||(playing?"Nghe gì tiếp nè?":"Mình nghe nhạc nhé?");
+  return <section className="ray" data-mood={mood} data-mode={visible?mode:"off"} data-roam={roam}>
     {visible && <>
       <canvas className="ray-fx" aria-hidden="true"/>
       <div className="ray-shadow"/>
-      <RayModel key={mode} {...{mood,song,playing,roam,reset,say}} speaking={!!pose?.message && !invite && mood!=="THINKING" && mood!=="CELEBRATING"} lite={mode==="lite"}/>
-      <div className="ray-talk">
-        <strong><Radio size={14}/> RAY · {ai?"Local":"Bot cục bộ"}</strong>
-        <div aria-live="polite">{invite?<button onClick={()=>openRay(true)}>{pose.message}</button>:
-          thinking||pose?.message||"Thử vuốt đầu, kéo anten hoặc xoay núm nhé!"}</div>
-      </div>
+      <RayModel key={mode} {...{mood,song,playing,roam,reset,say}} reduced={reduced} act={pose?.act} speaking={!!pose?.message && !invite && mood!=="THINKING" && mood!=="CELEBRATING"} lite={mode==="lite"}/>
     </>}
-    <div className="ray-actions">
-      <button onClick={()=>openRay(true)}>Gợi ý nhạc</button>
-      <button onClick={()=>openRay(false)}>Chat với RAY</button>
-      <button aria-label={visible?"Thu gọn RAY":"Hiện RAY"} onClick={()=>choose(visible?"off":"full")}>{visible?"−":"＋"}</button>
+    <div className="ray-bubble">
+      <div className="ray-heading">
+        <strong title={ai?"RAY Local":"Bot cục bộ"}><Radio size={15} aria-hidden="true"/> RAY</strong>
+        <button aria-label="Thu gọn RAY" title="Thu gọn RAY" onClick={()=>onVisibility(false)}><Minus size={16}/></button>
       <details><summary aria-label="Tùy chỉnh RAY"><Settings2 size={16}/></summary>
-        <div>{[["full","3D"],["lite","Nhẹ"],["off","Ẩn RAY"]].map(([v,label])=>
-          <button key={v} aria-pressed={mode===v} onClick={()=>{choose(v);
+        <div className="ray-preferences" data-lenis-prevent>
+          <p>Thử vuốt đầu, kéo anten hoặc xoay núm của RAY.</p>
+          {[["full","3D"],["lite","Nhẹ"],["off","Ẩn RAY"]].map(([v,label])=>
+          <button key={v} aria-pressed={(visible?mode:"off")===v} onClick={()=>{if(v!=="off") choose(v);onVisibility(v!=="off");
             try{localStorage.setItem("lh-ray-mode",v);}catch{ /* Session only */ }
           }}>{label}</button>)}
-          <label><input type="checkbox" checked={roam} onChange={e=>setRoam(e.target.checked)}/> Di chuyển tự do</label>
+          <label><input type="checkbox" checked={roam} onChange={e=>setRoam(e.target.checked)}/> Lơ lửng nhẹ tại chỗ</label>
           <label><input type="checkbox" checked={auto} onChange={e=>toggle(e.target.checked)}/> Gợi ý tự động</label>
           <fieldset className="ray-style">
             <legend>Lời thoại trên thiết bị</legend>
@@ -202,9 +226,15 @@ export default function RadioMascot({room,openRay,song,account,events,playing}){
                 onChange={e=>updateStyle({profanityLevel:e.target.valueAsNumber})}/>
             </label>
           </fieldset>
-          <button onClick={e=>{setRoam(false);home(n=>n+1);e.currentTarget.closest("details").open=false;}}>Về vị trí ban đầu</button>
+          <button onClick={e=>{home(n=>n+1);e.currentTarget.closest("details").open=false;}}>Về vị trí ban đầu</button>
         </div>
       </details>
+      </div>
+      <RaySpeech text={speech} invite={invite} openRay={openRay}/>
+      <div className="ray-links">
+        <button onClick={()=>openRay(true)}><Music2 size={14}/>Gợi ý nhạc</button>
+        <button aria-label="Chat với RAY" onClick={()=>openRay(false)}><MessageCircle size={14}/>Trò chuyện</button>
+      </div>
     </div>
   </section>;
 }

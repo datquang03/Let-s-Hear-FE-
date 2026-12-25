@@ -1,4 +1,4 @@
-import {clamp} from "./rayMotion";
+import {clamp} from "./rayMotion.js";
 
 export function installGestures(el,v,rig,act,signal){
   let hold,tap,g,hover;
@@ -15,7 +15,7 @@ export function installGestures(el,v,rig,act,signal){
   signal.addEventListener("abort",()=>{cancel();clearTimeout(tap);},{once:true});
   document.addEventListener("visibilitychange",()=>{if(document.hidden) cancel();},{signal});
   on("pointerdown",e=>{
-    if(g || e.button!==0) return;
+    if(g || e.button!==0 || !e.isPrimary) return;
     const [x,y]=relative(e);
     const part=rig?rig.pick(x,y):y<.29?"antenna":y<.42?"head":x>.61?"knob":"body";
     if(!part) return;
@@ -23,16 +23,19 @@ export function installGestures(el,v,rig,act,signal){
     el.setPointerCapture(e.pointerId);
     g={id:e.pointerId,part,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,
       ox:v.x,oy:v.y,time:e.timeStamp,last:e.timeStamp,turns:0,sign:0,angle:v.dial};
-    v.held=true;
+    v.held=true;v.released=false;
     hold=setTimeout(()=>{
       if(!g || g.moved) return;
       g.long=true;act("longPress","AMAZED");
     },470);
   });
+  let lastHover=-Infinity;
   on("pointermove",e=>{
-    const [x,y]=relative(e);
-    v.lookX=clamp(x-.5,-.5,.5);v.lookY=clamp(y-.5,-.5,.5);
+    if(!g && e.timeStamp-lastHover<16) return;
+    if(!g) lastHover=e.timeStamp;
     if(!g){
+      const [x,y]=relative(e);
+      v.lookX=clamp(x-.5,-.5,.5);v.lookY=clamp(y-.5,-.5,.5);
       const over=rig?!!rig.pick(x,y):true;
       if(over && !v.hover && e.pointerType==="mouse"){
         clearTimeout(hover);
@@ -46,13 +49,14 @@ export function installGestures(el,v,rig,act,signal){
     if(!g.moved && Math.hypot(dx,dy)<6) return;
     clearTimeout(hold);
     const elapsed=Math.max(8,e.timeStamp-g.last);
-    const sx=e.clientX-g.px;
+    const sx=e.clientX-g.px,sy=e.clientY-g.py;
     if(Math.abs(sx)>3){
       if(g.sign && g.sign!==Math.sign(sx) && elapsed<140) g.turns++;
       g.sign=Math.sign(sx);
     }
-    g.vx=1000*sx/elapsed;g.vy=1000*(e.clientY-g.py)/elapsed;
+    g.vx=1000*sx/elapsed;g.vy=1000*sy/elapsed;
     g.last=e.timeStamp;g.px=e.clientX;g.py=e.clientY;
+    const wasDragging=v.drag;
     if(!g.moved){
       clearTimeout(tap);tap=null;g.moved=true;
       if(g.part==="head" && Math.abs(dx)>Math.abs(dy)*1.4){
@@ -61,11 +65,19 @@ export function installGestures(el,v,rig,act,signal){
       else if(g.part==="knob"){v.adjust=true;act("knob","PLAYFUL");}
       else {v.drag=true;act("grab","SURPRISED");}
     }
+    // A short stroke belongs to the part. A longer pull grabs the whole model.
+    if(!v.drag && Math.hypot(dx,dy)>v.size*.55){
+      v.pull=v.adjust=v.pet=false;
+      v.drag=true;
+      act("grab","SURPRISED");
+    }
     if(v.pull) v.bend=clamp(-dx*.023,-.86,1.2);
-    else if(g.part==="knob") v.dial=g.angle+(dx-dy)*.042;
+    else if(v.adjust) v.dial=g.angle+(dx-dy)*.042;
     else if(v.pet){v.stroke=clamp(dx*.004,-.18,.18);}
     else {
-      v.tx=clamp(g.ox+dx,-v.w,v.w);v.ty=clamp(g.oy+dy,-v.h,0);
+      // Discard distance pushed into a wall so reversing immediately frees RAY.
+      v.tx=wasDragging?v.tx+sx:g.ox+dx;
+      v.ty=wasDragging?v.ty+sy:g.oy+dy;
       if(!g.spoke && e.timeStamp-g.time>800){act("drag","AMAZED");g.spoke=true;}
     }
   });
@@ -74,6 +86,9 @@ export function installGestures(el,v,rig,act,signal){
     const {part,moved,long,turns,last,vx,vy}=g;
     const fast=e.timeStamp-last<100 && Math.hypot(vx,vy)>650;
     if(v.drag){
+      v.tx+=e.clientX-g.px;
+      v.ty+=e.clientY-g.py;
+      v.released=true;
       v.vx=fast?clamp(vx,-740,740):v.vx*.6;
       v.vy=fast?Math.min(-100,clamp(vy,-570,0)):v.vy;
       v.recover=.48;

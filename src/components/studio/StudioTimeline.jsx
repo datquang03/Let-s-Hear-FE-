@@ -13,7 +13,7 @@ function Waveform({ data }) {
   </svg>;
 }
 
-export default function StudioTimeline({ player, mini = false, covered = false }) {
+export default function StudioTimeline({ player, mini = false, covered = false, roomStage=false }) {
   const time = usePosition();
   const position = player.inactive ? 0 : time;
   const { duration, song, seek } = player;
@@ -27,7 +27,8 @@ export default function StudioTimeline({ player, mini = false, covered = false }
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
   }, []);
-  const canSeek = !player.roomLocked && Number.isFinite(duration) && duration > 0;
+  const sharedRoom=!!player.listening?.room || roomStage;
+  const canSeek = (!sharedRoom || player.listening.host) && !player.roomLocked && Number.isFinite(duration) && duration > 0;
   const metadataDuration = Number.isFinite(song.durationSeconds) && song.durationSeconds > 0 ? song.durationSeconds : 0;
   const total = duration > 0 ? duration : metadataDuration;
   const progress = total ? Math.max(0, Math.min(100, ((draft ?? position) / total) * 100)) : 0;
@@ -99,7 +100,7 @@ export default function StudioTimeline({ player, mini = false, covered = false }
           dragging.current = true;
           event.currentTarget.setPointerCapture(event.pointerId);
           const next = timeAtPointer(event);
-          if (next !== null) { setDraft(next); seek(next); }
+          if (next !== null) { setDraft(next); if(!sharedRoom) seek(next); }
         }}
         onPointerUp={(event) => {
           if (!dragging.current) return;
@@ -118,7 +119,7 @@ export default function StudioTimeline({ player, mini = false, covered = false }
         onPointerMove={(event) => {
           if (dragging.current) {
             const next = timeAtPointer(event);
-            if (next !== null) { setDraft(next); seek(next); }
+            if (next !== null) { setDraft(next); if(!sharedRoom) seek(next); }
             return;
           }
           if (!canSeek || event.pointerType !== "mouse") return;

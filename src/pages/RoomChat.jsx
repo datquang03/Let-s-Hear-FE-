@@ -133,6 +133,10 @@ export default function RoomChat({recommend,rayOpen,dock,chatSlot,duration,roomI
     suggest(taggedDraft);
   }
   const [remember,setContext]=useState(true);
+  const [personality,setPersonality]=useState("");
+  const [slang,setSlang]=useState(true);
+  const [profanity,setProfanity]=useState(false);
+  const v4=features?.mascotEngine==="ray-local-v4";
   useEffect(()=>{
     events.dispatchEvent(new CustomEvent("ray-thinking",{detail:{roomId,active:c.asking>0}}));
   },[events,roomId,c.asking]);
@@ -145,7 +149,8 @@ export default function RoomChat({recommend,rayOpen,dock,chatSlot,duration,roomI
     setMenu("");
     if(!askingRay) return c.send(undefined,undefined,outgoing,undefined,mentions);
     c.send(undefined,choice==="chat"?null:outgoing,outgoing,
-      {useContext:remember,personalize:choice==="personal"},mentions);
+      {useContext:remember,personalize:choice==="personal",
+        ...(v4 && personality ? {personality,slangEnabled:slang,profanityEnabled:slang && profanity}:{})},mentions);
   }
   const actions=useMessageActions(panel);
   const byId=new Map(c.messages.map(m=>[m._id,m]));
@@ -155,7 +160,7 @@ export default function RoomChat({recommend,rayOpen,dock,chatSlot,duration,roomI
     return question ? {...a,after:question.sequence,at:Math.max(a.at,Date.parse(question.createdAt)||0)} : a;
   });
   // Only the asker sees the fallback. A late server reply supersedes it.
-  const failure=c.rayError && !answers.some(a=>a.messageId===c.rayError.messageId) ? c.rayError : null;
+  const failure=c.rayError && (c.rayError.queueRejected || !answers.some(a=>a.messageId===c.rayError.messageId)) ? c.rayError : null;
   const failedQuestion=byId.get(failure?.messageId);
   const fallback=failure?.local && failedQuestion && !failedQuestion.deletedAt;
   const selected=byId.get(actions.active?.id);
@@ -247,7 +252,7 @@ export default function RoomChat({recommend,rayOpen,dock,chatSlot,duration,roomI
         {!features?.polls && menu==="poll" && <QuickPoll emojis={c.emojis} close={()=>setMenu("")} send={c.send}/>}
         <NowPlaying {...{song,playing,cover}}/>
         {features?.polls && <LivePoll report={setPollOpen} {...{account,roomId,host}} creating={menu==="poll"} close={()=>setMenu("")}/>}
-        <ChatTimeline tagRay={tagRay} tagDisabled={c.sending||taggedDraft.length>500} {...{answers,c,account,events,roomId,names,open,choose}} actions={{...actions,suggest}}/>
+        <ChatTimeline hostId={room.host} tagRay={tagRay} tagDisabled={c.sending||taggedDraft.length>500} {...{answers,c,account,events,roomId,names,open,choose}} actions={{...actions,suggest}}/>
         {selected && !selected.deletedAt && <ChatActions key={selected._id}
           {...{actions,account,host,c,choose}} message={selected} reply={id=>{
             actions.dismiss();c.quote(id);input.current.focus();
@@ -260,7 +265,18 @@ export default function RoomChat({recommend,rayOpen,dock,chatSlot,duration,roomI
         <form onSubmit={e=>{e.preventDefault();submit();}}>
           {askingRay && menu==="ray" && <div className="rc-menu ray-options">
             <small>RAY xử lý câu hỏi và thông tin nhạc trên máy chủ. Cả phòng thấy câu hỏi và câu trả lời. Đừng nhập thông tin riêng tư.</small>
-            <label><input type="checkbox" checked={remember} onChange={e=>setContext(e.target.checked)}/><span>Nhớ bộ lọc và bài gợi ý tối đa 10 phút. Bỏ chọn để xóa khi hỏi.</span></label>
+            <label><input type="checkbox" checked={remember} onChange={e=>setContext(e.target.checked)}/><span>Dùng ngữ cảnh trong phòng (tối đa 10 lượt trong 10 phút). Bỏ chọn để hỏi riêng từng lượt.</span></label>
+            {v4 && <>
+              <label>Phong cách RAY <select value={personality} onChange={e=>setPersonality(e.target.value)}>
+                <option value="">Theo máy chủ</option>
+                {["GEN_Z","CHAOTIC","SAVAGE","CHILL","DJ","SHY","COOL","DRAMATIC","NERD","WHOLESOME"].map(name=>
+                  <option key={name} value={name}>{name.replace("_"," ")}</option>)}
+              </select></label>
+              {personality && <>
+                <label><input type="checkbox" checked={slang} onChange={e=>setSlang(e.target.checked)}/>Tiếng lóng</label>
+                <label><input type="checkbox" disabled={!slang} checked={slang && profanity} onChange={e=>setProfanity(e.target.checked)}/>Chửi thề nhẹ</label>
+              </>}
+            </>}
             <button type="button" disabled={disabled} onClick={()=>submit("personal")}>Hỏi với lịch sử nghe và yêu thích của tôi lần này</button>
             <button type="button" disabled={disabled} onClick={()=>submit("chat")}>Chỉ gửi chat</button>
       <div className="ray-memory">

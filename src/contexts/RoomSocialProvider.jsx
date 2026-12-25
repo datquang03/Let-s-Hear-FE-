@@ -85,10 +85,10 @@ function usePresence(room,state){
     window.addEventListener("pageshow",()=>{suspended=false;void sync();},{signal});
     api.get(base+"/features",{signal,timeout:8000}).then(({data:{data}})=>{
       if(signal.aborted) return;
-      const mascotAI=data?.mascotAI===true && data?.mascotEngine==="ray-local-v2";
+      const mascotAI=data?.mascotAI===true && ["ray-local-v2","ray-local-v4"].includes(data?.mascotEngine);
       if(data?.version!==4) {
         // RAY is negotiated independently of the presence protocol.
-        setFeatures({id,account,data:{mascotAI}});
+        setFeatures({id,account,data:{mascotAI,mascotEngine:data?.mascotEngine}});
         return;
       }
       setFeatures({id,account,data:{...data,mascotAI}});

@@ -40,17 +40,7 @@
 .ray-flat {position:absolute;inset:29% 12% 14%;display:flex;justify-content:space-around;align-items:center;background:linear-gradient(150deg,#ffdea1,#ad7846);color:#231c1c;border-radius:14px}
 .ray-flat i {padding:6px;background:#201e26;color:#baffed;border-radius:10px;font-style:normal}
 .ray-flat:before {content:"";position:absolute;bottom:98%;right:25%;width:3px;height:20px;background:#ffe2ac;transform:rotate(25deg);transform-origin:bottom}
-.ray-talk {font-size:12px;line-height:1.4;color:#dfdce2;flex:1}
-.ray-talk>strong,.ray-actions {display:flex;align-items:center;gap:7px;color:var(--gold)}
-.ray-talk>strong {margin-bottom:4px;letter-spacing:.025em}
-.ray-actions {margin-top:5px}
-.ray-actions summary {display:grid;place-items:center;cursor:pointer;width:32px;height:32px}
-.ray-actions details>div {position:absolute;bottom:35px;right:0;border:1px solid var(--edge);padding:10px;border-radius:18px;background:#24232c;z-index:4}
-.ray-actions label {display:block;margin:9px}
-.ls-studio .ray-actions button {padding:4px 10px;min-height:30px;font-size:12px}
-.ls-studio .ray-actions [aria-pressed=true] {color:#241a12;background:var(--gold)}
 .ray[data-mode=off] {justify-content:center}
-.ray[data-mode=off] .ray-talk {display:flex;justify-content:center;align-items:center}
 @media(min-width:761px){
   .ls-studio .lr-grid {grid-template-columns:clamp(240px,19vw,280px) minmax(0,1fr) clamp(340px,27vw,400px);gap:clamp(14px,1.6vw,26px)}
   .ls-interactions,.ls-studio .lr-members {height:clamp(415px,calc(100dvh - 295px),820px)}
@@ -73,7 +63,6 @@
   .ls-interactions .lr-queue {padding:16px}
   .ls-studio .lr-dock button {width:40px;min-height:44px}
   .ls-studio .lr-stage .lr-record {width:48%;margin:20px auto}
-  .ray-actions summary,.ls-studio .ray-actions button {min-height:44px}
 }
 @media(prefers-reduced-motion:no-preference){
   .ls-studio {transition:--ls-light 1s ease;animation:ls-rise .45s ease-out}
@@ -95,7 +84,6 @@
   .ls-studio .lr-grid:not([data-tab="1"]) .ls-interactions {display:none}
 }
 
-.ray-talk>div[aria-live] {max-height:62px;overflow:auto;scrollbar-width:thin}
 @media(max-height:730px){
   .ls-center {--cover-size:clamp(115px,calc(100dvh - 560px),167px)}
   .ls-studio .lr-stage .lr-orbit {margin-block:2px}
@@ -127,7 +115,6 @@
   .ls-studio .lr-grid {padding-top:8px}
 }
 
-.ray-talk {min-width:0;overflow-wrap:anywhere}
 
 .rc-panel button.ray-switch,.ray-prompts button {
   color:#f4d5aa;background:#eaba7712;border:1px solid #ecc99338;
@@ -156,6 +143,8 @@
 
 .rc-panel .ray-options label {display:grid;grid-template-columns:18px minmax(0,1fr);gap:10px;align-items:start;margin-block:6px;font-size:14px;line-height:1.45;cursor:pointer}
 .rc-panel .ray-options input {accent-color:#f4d6a7}
+.rc-panel .ray-options label:has(select) {grid-template-columns:auto 1fr;align-items:center}
+.rc-panel .ray-options select {min-width:0;padding:6px;border-radius:8px;color:inherit;background:#322d3a}
 .ray-memory {margin-top:12px;border-top:1px solid #ffffff20;padding-top:8px}
 .rc-panel .ray-options .ray-memory button {padding:6px 0;color:#efcd99;background:none;text-decoration:underline}
 .ray-memory small {display:block;color:#ccc3d3}
@@ -176,3 +165,11 @@
 .lr-queue .lr-row button.lr-reorder[aria-expanded=true] {color:var(--gold);background:#efce9920}
 .rc-panel .ray-options small {line-height:1.45;white-space:normal}
 .rc-panel .ray-options .ray-memory {min-width:0;margin-top:4px}
+
+/* Keep controls opaque enough to read without resampling the animated stage. */
+body:has(.ls-studio) .site-nav {backdrop-filter:none;background-color:#f2eefffa}
+body:has(.ls-studio) .music-mini {backdrop-filter:none;background-color:#17151e}
+.ls-studio .lr-members,.ls-studio .lr-dock {
+  backdrop-filter:none;
+  background:linear-gradient(140deg,color-mix(in srgb,var(--ls-light) 13%,#1b1923),#14141eea);
+}

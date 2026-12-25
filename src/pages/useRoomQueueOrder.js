@@ -7,6 +7,16 @@ const queueIds=queue=>queue.map(item=>String(item._id));
 export default function useRoomQueueOrder(queue,busy,command){
   const [expanded,expand]=useState(null);
   const dragged=useRef(false);
+  const [preview,setPreview]=useState(null);
+  async function commit(current,ordered){
+    expand(null);
+    setPreview({base:current.queue,ordered});
+    try{
+      await current.command("REORDER",{itemIds:ordered.slice(1).map(item=>item._id)});
+    }finally{
+      setPreview(p=>p?.ordered===ordered?null:p);
+    }
+  }
   function toggle(id,keyboard){
     if(keyboard || !dragged.current) expand(prev=>prev===id?null:id);
     dragged.current=false;
@@ -20,7 +30,7 @@ export default function useRoomQueueOrder(queue,busy,command){
     const current=latest.current;
     if(current.busy) return;
     const ordered=moveQueueItem(current.queue,movingId,targetId,after);
-    if(ordered) void current.command("REORDER",{itemIds:ordered.slice(1).map(item=>item._id)});
+    if(ordered) void commit(current,ordered);
   }
 
   function onKeyDown(event,index){
@@ -47,7 +57,19 @@ export default function useRoomQueueOrder(queue,busy,command){
     const startX=event.clientX,startY=event.clientY;
     const pointerId=event.pointerId;
     const startIds=queueIds(initial);
-    let ordered=null;
+    let ordered=null,ghost,frame;
+    const rect=row.getBoundingClientRect();
+    let pointer;
+    function scroll(){
+      const bounds=list.getBoundingClientRect();
+      const y=pointer.clientY;
+      const delta=y<bounds.top+38?-8:y>bounds.bottom-38?8:0;
+      if(delta && y>=bounds.top-10 && y<=bounds.bottom+10){
+        list.scrollTop+=delta;
+        mark(pointer);
+      }
+      frame=requestAnimationFrame(scroll);
+    }
     handle.setPointerCapture(pointerId);
     row.dataset.dragging="true";
 
@@ -61,6 +83,8 @@ export default function useRoomQueueOrder(queue,busy,command){
       handle.removeEventListener("lostpointercapture",cancel);
       window.removeEventListener("blur",cancel);
       document.removeEventListener("keydown",escape);
+      cancelAnimationFrame(frame);
+      ghost?.remove();
       clearMarker();
       row.removeAttribute("data-dragging");
       if(handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
@@ -77,7 +101,22 @@ export default function useRoomQueueOrder(queue,busy,command){
       if(event.pointerId!==pointerId) return;
       if(!dragged.current && Math.hypot(event.clientX-startX,event.clientY-startY)<6) return;
       dragged.current=true;
-      expand(null);
+      pointer=event;
+      if(!ghost){
+        expand(null);
+        ghost=row.cloneNode(true);
+        ghost.inert=true;
+        ghost.removeAttribute("data-dragging");
+        ghost.removeAttribute("data-queue-item-id");
+        ghost.classList.add("cin-ghost");
+        ghost.style.width=rect.width+"px";
+        document.body.append(ghost);
+        frame=requestAnimationFrame(scroll);
+      }
+      ghost.style.transform="translate3d("+(rect.left+event.clientX-startX)+"px,"+(rect.top+event.clientY-startY)+"px,0)";
+      mark(event);
+    }
+    function mark(event){
       const target=document.elementFromPoint(event.clientX,event.clientY)?.closest("[data-queue-item-id]");
       clearMarker();
       ordered=null;
@@ -88,9 +127,6 @@ export default function useRoomQueueOrder(queue,busy,command){
         ordered=moveQueueItem(latest.current.queue,movingId,targetId,after);
         if(ordered) target.dataset.drop=targetId===String(latest.current.queue[0]?._id)?"after":after?"after":"before";
       }
-      const bounds=list.getBoundingClientRect();
-      if(event.clientY<bounds.top+36) list.scrollTop-=12;
-      else if(event.clientY>bounds.bottom-36) list.scrollTop+=12;
     }
     function finish(event){
       if(event.pointerId!==pointerId) return;
@@ -102,7 +138,7 @@ export default function useRoomQueueOrder(queue,busy,command){
       clean();
       if(!result) return;
       if(!unchanged){toast.info("Hàng đợi vừa thay đổi. Hãy kéo bài lại.");return;}
-      if(!current.busy) void current.command("REORDER",{itemIds:result.slice(1).map(item=>item._id)});
+      if(!current.busy) void commit(current,result);
     }
     cleanup.current=clean;
     handle.addEventListener("pointermove",move);
@@ -113,5 +149,5 @@ export default function useRoomQueueOrder(queue,busy,command){
     document.addEventListener("keydown",escape);
   }
 
-  return {onKeyDown,onPointerDown,expanded,toggle,submit};
+  return {rows:preview?.base===queue?preview.ordered:queue,close:()=>expand(null),onKeyDown,onPointerDown,expanded,toggle,submit};
 }

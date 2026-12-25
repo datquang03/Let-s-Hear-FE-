@@ -47,14 +47,23 @@ export function opinion(track,question=""){
 
 export function rayController(emit){
   let timer,thinking,until=0,priority=0,clicks=[],cooldown=0,lastAuto=-Infinity;
-  function respond(emotion,message="",level=1,duration=2600){
+  let transition;
+  function respond(emotion,message="",level=1,duration=2600,act=null){
     if(message===null) return;
     const now=performance.now();
     if(now<until && level<priority) return;
     clearTimeout(timer);clearTimeout(thinking);
-    priority=level;until=now+duration;
-    emit({emotion,message});
-    timer=setTimeout(()=>{priority=0;emit(null);},duration);
+    clearTimeout(transition);
+    const motionMs=act ? act.durationMs-act.elapsed : 0;
+    const total=Math.max(duration,motionMs);
+    priority=level;until=now+total;
+    if(act){
+      emit({emotion:act.emotion,message,act});
+      if(duration!==motionMs && duration) transition=setTimeout(()=>{
+        emit(duration>motionMs ? {emotion,message} : {emotion:act.emotion,message:"",act});
+      },Math.min(duration,motionMs));
+    }else emit({emotion,message});
+    timer=setTimeout(()=>{priority=0;emit(null);},total);
   }
   return {
     respond,
@@ -80,46 +89,101 @@ export function rayController(emit){
       else if(part==="speaker") respond("EXCITED","Bùm, bùm!",4);
       else respond("HAPPY","Ơ, chào bạn nha!",4);
     },
-    dispose(){clearTimeout(timer);clearTimeout(thinking);}
+    dispose(){clearTimeout(timer);clearTimeout(transition);clearTimeout(thinking);}
   };
 }
 
-const moods=new Set(["IDLE","VIBING","HAPPY","EXCITED","SURPRISED","THINKING","TALKING","ANNOYED","SLEEPY","CELEBRATING"]);
+const moods=new Set(["IDLE","VIBING","HAPPY","EXCITED","SURPRISED","THINKING","TALKING","ANNOYED","SLEEPY","CELEBRATING",
+  "SLEEPING","CHILL","SINGING","DANCING","PLAYFUL","EMBARRASSED","LAUGHING","CONFUSED","DIZZY","MUSIC_REQUEST","PROUD"]);
+const performances={
+  sing:[10000,"SINGING"],dance:[8000,"DANCING"],rap:[10000,"SINGING"],jump:[1800,"EXCITED"],
+  spin:[2500,"PLAYFUL"],laugh:[3200,"LAUGHING"],wave:[2500,"HAPPY"],blush:[3500,"EMBARRASSED"],
+  dizzy:[3000,"DIZZY"],heart:[4000,"SMILING"],sleep:[8000,"SLEEPING"],celebrate:[4500,"CELEBRATING"]
+};
+function readAct(p){
+  if(typeof p?.type!=="string" || !Object.hasOwn(performances,p.type) ||
+    (p.animation!=null && p.animation!==p.type) || (p.prop!=null && p.prop!=="microphone")) return null;
+  const [defaultMs,face]=performances[p.type];
+  const durationMs=p.durationMs??defaultMs;
+  if(!Number.isInteger(durationMs) || durationMs<=0 || durationMs>10000) return null;
+  return {type:p.type,durationMs,emotion:moods.has(p.emotion)?p.emotion:face,
+    mic:["sing","rap"].includes(p.type) && p.prop==="microphone",syncToBeat:p.syncToBeat===true,
+    intensity:Number.isFinite(p.intensity)?Math.max(0,Math.min(1,p.intensity)):1};
+}
 export function validRay(data){
   return typeof data?.eventId==="string" && !!data.eventId.trim() && data.eventId.length<=100 &&
     typeof data.message==="string" && !!data.message.trim() && data.message.length<=350 &&
     moods.has(data.emotion) && ["talk","wave","nod","celebrate"].includes(data.animation) &&
-    [null,"❤️","🔥","👏","🎵","😂","👍"].includes(data.reaction) &&
+    [null,"❤️","🔥","👏","🎵","😂","👍"].includes(data.reaction??null) &&
     Number.isInteger(data.displayDurationMs) && data.displayDurationMs>=1500 && data.displayDurationMs<=10000;
 }
 
 export const isRayQuestion = text => /^@RAY\s+\S/i.test(text.trim());
 
-export function rayInbox(roomId, show, signal) {
-  const seen = new Map();
+const queueFailures=new Map([
+  ["host-only","Chỉ chủ phòng mới có thể yêu cầu RAY thêm bài."],
+  ["no-card","RAY chưa tìm được bài phù hợp để thêm."],
+  ["full-or-duplicate","Hàng đợi đã đầy hoặc đã có bài này."]
+]);
+
+// Only the asker's HTTP response produces a private notice. ADD comes via room:changed.
+export async function askSavedRay(ask,roomId,messageId,options){
+  const payload=await ask(messageId,options);
+  if(payload?.roomId!==roomId || (payload.messageId!=null && payload.messageId!==messageId) || !validRay(payload)) return null;
+  const action=payload.queueAction;
+  let notice=null;
+  if(action?.added===false){
+    const message=typeof action.message==="string"?action.message.trim():"";
+    notice=message && message.length<=350 ? message :
+      queueFailures.get(action.reason) ?? "RAY chưa thể thêm bài vào hàng đợi.";
+  }
+  return {payload,notice};
+}
+
+const seen=new Map();
+export function rayInbox(roomId, show, signal, account="", clockOffset=()=>0) {
   const queue = [];
   let timer;
   function next() {
-    const item = queue.shift();
     timer = undefined;
-    if (!item || signal.aborted) return;
-    show(item);
-    timer = setTimeout(next, item.displayDurationMs);
+    while(queue.length && !signal.aborted){
+      const {item,start,action}=queue.shift();
+      const elapsed=start==null?0:Math.max(0,Date.now()-start);
+      const displayDurationMs=Math.max(0,item.displayDurationMs-elapsed);
+      const act=action && elapsed<action.durationMs ? {...action,elapsed,start:start??Date.now()} : null;
+      if(!displayDurationMs && !act) continue;
+      // Keep server actions out of the renderer regardless of delivery channel.
+      const {eventId,roomId,messageId,message,emotion,animation,reaction,cards,pose}=item;
+      show({eventId,roomId,messageId,message,emotion,animation,reaction,cards,pose,displayDurationMs,act});
+      if(displayDurationMs){
+        timer=setTimeout(next,displayDurationMs);
+        break;
+      }
+    }
   }
   signal.addEventListener("abort", () => {
     clearTimeout(timer);
     queue.length = 0;
-    seen.clear();
   }, {once:true});
   return item => {
     if (signal.aborted || item?.roomId !== roomId || !validRay(item)) return false;
     const now = Date.now();
     for (const [id, until] of seen) if (until <= now) seen.delete(id);
-    if (!seen.has(item.eventId)) {
-      seen.set(item.eventId, now + 300000);
-      queue.push(item);
-      if (timer === undefined) next();
+    const key=JSON.stringify([account,roomId,item.eventId]);
+    if(seen.has(key)) return true;
+    let start=null;
+    if(item.startedAt!=null){
+      const started=Date.parse(item.startedAt);
+      const roomNow=now+clockOffset();
+      const server=item.serverTime==null?roomNow:Date.parse(item.serverTime);
+      if(!Number.isFinite(started) || !Number.isFinite(server)) return false;
+      start=now-Math.max(0,server-started,roomNow-started);
     }
+    seen.set(key,now+300000);
+    const action=readAct(item.performance) ?? (["wave","celebrate"].includes(item.animation)
+      ? readAct({type:item.animation,durationMs:item.displayDurationMs,emotion:item.emotion}) : null);
+    queue.push({item,start,action});
+    if(timer===undefined) next();
     return true;
   };
 }

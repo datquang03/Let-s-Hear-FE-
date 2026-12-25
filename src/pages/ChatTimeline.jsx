@@ -38,7 +38,7 @@ function MessageText({message,account}){
   return <p>{parts}{text.slice(cursor)}</p>;
 }
 
-const MessageRow=memo(function MessageRow({message:m,original,mine,account,grouped,options}) {
+const MessageRow=memo(function MessageRow({message:m,original,hostId,mine,account,grouped,options}) {
   const poll=readPoll(m.text,options);
   const counts=new Map();
   for(const {emoji} of m.reactions) counts.set(emoji,(counts.get(emoji)||0)+1);
@@ -46,7 +46,7 @@ const MessageRow=memo(function MessageRow({message:m,original,mine,account,group
     {!grouped && <span className="rc-avatar">{m.sender.avatar?
       <img loading="lazy" src={getMediaUrl(m.sender.avatar)} alt=""/>:nameOf(m)[0]}</span>}
     <div>
-      {!grouped && <small>{mine?"Bạn":nameOf(m)} <time dateTime={m.createdAt}>{clock.format(new Date(m.createdAt))}</time></small>}
+      {!grouped && <small>{mine?"Bạn":nameOf(m)} {m.sender._id===hostId && <b className="cin-host">Chủ phòng</b>} <time dateTime={m.createdAt}>{clock.format(new Date(m.createdAt))}</time></small>}
       {m.deletedAt?<em>Tin nhắn đã xóa</em>:<>
         <div className="rc-message" tabIndex={0} aria-haspopup="true" title={clock.format(new Date(m.createdAt))}>
           {m.replyTo && <button className="rc-quote" data-jump={m.replyTo} disabled={!!original?.deletedAt}>
@@ -75,7 +75,7 @@ function Skeleton() {
   </div>;
 }
 
-export default function ChatTimeline({answers,tagRay,tagDisabled,c,account,events,roomId,names,open,actions,choose}) {
+export default function ChatTimeline({hostId,answers,tagRay,tagDisabled,c,account,events,roomId,names,open,actions,choose}) {
   const list=useRef(null);
   const anchor=useRef(null);
 
@@ -101,7 +101,7 @@ export default function ChatTimeline({answers,tagRay,tagDisabled,c,account,event
   },[events,last,roomId]);
 
   useLayoutEffect(()=>{
-    if(!open) { anchor.current=null; return; }
+    if(!open) return;
     const el=list.current;
     const restore=()=>{
       if(!anchor.current) el.scrollTop=el.scrollHeight;
@@ -186,12 +186,12 @@ export default function ChatTimeline({answers,tagRay,tagDisabled,c,account,event
           !updates.some(u=>u.after===prev.sequence) && !answers.some(a=>a.after===prev.sequence);
         return <Fragment key={m._id}>
           {newDay && <div className="rc-date">{dayLabel(date)}</div>}
-          <MessageRow options={c.emojis} message={m} original={byId.get(m.replyTo)} mine={m.sender._id===account} account={account} grouped={grouped}/>
+          <MessageRow hostId={hostId} options={c.emojis} message={m} original={byId.get(m.replyTo)} mine={m.sender._id===account} account={account} grouped={grouped}/>
           {system(m.sequence)}
           {rayReplies(m.sequence)}
         </Fragment>;
       })}
     </section>
-    {!!unread && <button className="rc-jump" onClick={bottom}><ArrowDown size={15}/>Tin nhắn mới · {unread}</button>}
+    {(!!unread || seen!=null) && <button className="rc-jump" onClick={bottom}><ArrowDown size={15}/>{unread?"Tin nhắn mới · "+unread:"Về cuối"}</button>}
   </>;
 }

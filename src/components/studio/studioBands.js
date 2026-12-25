@@ -1,7 +1,7 @@
 ﻿/** @type {Array<[string, number, number]>} */
 const bands = [
   ["sub", 20, 60], ["bassBand", 60, 250], ["lowMid", 250, 500],
-  ["middle", 500, 2000], ["highMid", 2000, 4000], ["presence", 4000, 6000], ["high", 6000, 20000],
+  ["middle", 500, 2000], ["highMid", 2000, 4000], ["presence", 4000, 6000], ["high", 6000, Infinity],
 ];
 
 export function smoothStudioBands(signal, dt) {
