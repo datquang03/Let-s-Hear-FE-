@@ -7,7 +7,7 @@ import ReactionDock, { Activity, MemberBubble } from "./LiveReactionLayer";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowLeft, Crown, Disc3, Heart, ListMusic, Pause, Play, Plus, Settings2, SkipForward, UserPlus, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowLeft, Crown, Disc3, GripVertical, Heart, ListMusic, Pause, Play, Plus, Settings2, SkipForward, UserPlus, Volume2, VolumeX, X } from "lucide-react";
 import { usePosition } from "../contexts/musicPlayerContext";
 import { formatPlaybackTime } from "../utils/formatPlaybackTime";
 import { getMediaUrl } from "../utils/mediaUrl";
@@ -15,6 +15,7 @@ import { usePalette } from "./songs/useSongAtmosphere";
 import { nextItem } from "../contexts/roomClock";
 import { useDetails } from "./roomData";
 import RoomDialogs from "./RoomDialogs";
+import useRoomQueueOrder from "./useRoomQueueOrder";
 
 function Names({ track }) {
   const artistId = track.artistDetails?._id ?? track.artistId;
@@ -62,6 +63,7 @@ function QueueCover({url}){
 function Queue({ listening, account, names, picker }) {
   const { room, track, host, busy, command } = listening;
   const [limit,more] = useState(10);
+  const reorder=useRoomQueueOrder(room.queue,busy,command);
   const rows = room.queue.slice(0,limit);
   const songs = useDetails("song",rows.slice(1).map(x=>x.song).filter(id=>id!==track?._id));
   const next = nextItem(room.queue);
@@ -70,13 +72,18 @@ function Queue({ listening, account, names, picker }) {
       <button aria-label="Thêm bài hát hoặc album" onClick={picker}><Plus size={19}/></button></header>
     {!rows.length ? <div className="lr-blank"><ListMusic size={34}/><p>Chưa có bài hát trong hàng đợi.</p>
       <button onClick={picker}>Thêm bài hát hoặc album</button></div> : <>
-      <p>Bài nhiều phiếu nhất sẽ phát tiếp.</p>
+      <p>Kéo tay nắm hoặc chạm để đổi thứ tự cho cả phòng.</p>
       <div className="lr-list" data-lenis-prevent>
         <AnimatePresence initial={false}>{rows.map((item,index)=>{
           const song = item.song===track?._id ? track : index ? songs[item.song] : listening.failed ? null : undefined;
           const voted = item.votes.includes(account);
-          return <motion.div className="lr-row" key={item._id} layout="position" data-current={!index}
+          return <motion.div className="lr-row" key={item._id} layout="position" data-current={!index} data-queue-item-id={item._id}
             initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{layout:{type:"spring",stiffness:360,damping:38}}}>
+            {index>0 && <button className="lr-reorder" disabled={busy} title="Kéo, chạm hoặc dùng phím ↑ ↓ để đổi thứ tự" aria-expanded={reorder.expanded===item._id} onClick={e=>reorder.toggle(item._id,e.detail===0)}
+              aria-label={"Sắp xếp "+(song?.title??"bài")+" trong hàng đợi"} aria-keyshortcuts="ArrowUp ArrowDown"
+              onPointerDown={event=>reorder.onPointerDown(event,item._id)} onKeyDown={event=>reorder.onKeyDown(event,index)}>
+              <GripVertical size={17}/>
+            </button>}
             {song===undefined ? <div className="lr-skeleton"/> : <>
               <QueueCover key={song?.coverImage} url={song?.coverImage}/>
               <div>{!index ? <em>{room.playing?"Đang phát":"Đang chọn"}</em> : next?._id===item._id && <em>Tiếp theo</em>}
@@ -86,6 +93,11 @@ function Queue({ listening, account, names, picker }) {
             </>}
             {index>0 && <button className="lr-vote" aria-pressed={voted} aria-label={(voted?"Hủy bình chọn ":"Bình chọn ")+(song?.title??"")} disabled={busy}
               onClick={()=>command(voted?"UNVOTE":"VOTE",{itemId:item._id})}><Heart size={15} fill={voted?"currentColor":"none"}/><b key={item.votes.length}>{item.votes.length}</b></button>}
+            {index>0 && reorder.expanded===item._id && <div className="lr-order-actions" data-order>
+              <button disabled={busy||index===1} onClick={()=>reorder.submit(item._id,room.queue[0]._id)}>Phát tiếp</button>
+              <button disabled={busy||index===1} onClick={()=>reorder.submit(item._id,room.queue[index-1]._id)}>↑ Lên</button>
+              <button disabled={busy||index===room.queue.length-1} onClick={()=>{if(index===limit-1) more(n=>n+10);reorder.submit(item._id,room.queue[index+1]._id,true);}}>↓ Xuống</button>
+            </div>}
             {host && <button disabled={busy} title="Gỡ khỏi hàng đợi" aria-label={"Gỡ "+(song?.title??"bài")} onClick={()=>command("REMOVE",{itemId:item._id})}><X size={15}/></button>}
           </motion.div>;
         })}</AnimatePresence>

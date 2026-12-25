@@ -9,5 +9,5 @@ export function parseInvite(code) {
 }
 
 export function nextItem(queue) {
-  return queue.slice(1).reduce((best,item) => !best || item.votes.length > best.votes.length ? item : best, null);
+  return queue[1] || null;
 }

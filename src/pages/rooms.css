@@ -65,6 +65,12 @@
 .lr-members details[open] summary {float:left}
 .lr-queue p {font-size:13px}
 .lr-queue .lr-row {gap:6px}
+.lr-queue .lr-row[data-dragging=true] {opacity:.38}
+.lr-queue .lr-row[data-drop=before]::before,.lr-queue .lr-row[data-drop=after]::after {content:"";position:absolute;left:0;right:0;height:2px;background:var(--gold);z-index:2;pointer-events:none}
+.lr-queue .lr-row[data-drop=before]::before {top:0}
+.lr-queue .lr-row[data-drop=after]::after {bottom:0}
+.lr-queue .lr-row button.lr-reorder {min-width:28px;cursor:grab;touch-action:none;user-select:none}
+.lr-queue .lr-row button.lr-reorder:active {cursor:grabbing}
 .lr-row em,.lr-row button[aria-pressed=true],.lr-row[data-current=true] div>a {color:var(--gold)}
 .lr-row em {display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;font-style:normal}
 .lr-blank {text-align:center;padding:28px 5px}

@@ -260,7 +260,7 @@ export default function RoomChat({recommend,rayOpen,dock,chatSlot,duration,roomI
         <form onSubmit={e=>{e.preventDefault();submit();}}>
           {askingRay && menu==="ray" && <div className="rc-menu ray-options">
             <small>RAY xử lý câu hỏi và thông tin nhạc trên máy chủ. Cả phòng thấy câu hỏi và câu trả lời. Đừng nhập thông tin riêng tư.</small>
-            <label><input type="checkbox" checked={remember} onChange={e=>setContext(e.target.checked)}/>Nhớ bộ lọc và bài gợi ý tối đa 10 phút. Bỏ chọn để xóa khi hỏi.</label>
+            <label><input type="checkbox" checked={remember} onChange={e=>setContext(e.target.checked)}/><span>Nhớ bộ lọc và bài gợi ý tối đa 10 phút. Bỏ chọn để xóa khi hỏi.</span></label>
             <button type="button" disabled={disabled} onClick={()=>submit("personal")}>Hỏi với lịch sử nghe và yêu thích của tôi lần này</button>
             <button type="button" disabled={disabled} onClick={()=>submit("chat")}>Chỉ gửi chat</button>
       <div className="ray-memory">

@@ -18,9 +18,9 @@ test("invitations preserve the two private fields exactly", () => {
   assert.equal(parseInvite(id+" "+token.slice(1)),null);
   assert.equal(parseInvite(id+" "+token.replace("_","/")),null);
 });
-test("next winner skips current, respects vote ties and preserves server order", () => {
+test("next item follows queue order and leaves vote counts informational", () => {
   const queue = [5,0,2,2].map((n,i)=>({_id:i,votes:Array(n)}));
-  assert.equal(nextItem(queue)._id,2);
+  assert.equal(nextItem(queue)._id,1);
   assert.deepEqual(queue.map(t=>t._id),[0,1,2,3]);
   assert.equal(nextItem(queue.slice(0,1)),null);
 });
